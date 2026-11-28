@@ -1,0 +1,535 @@
+package com.sportsman.api.entity.course;
+
+import com.sportsman.api.entity.common.AuditedEntity;
+import com.sportsman.api.entity.location.LocationEntity;
+import com.sportsman.api.entity.provider.ProviderEntity;
+import com.sportsman.api.entity.reference.BranchEntity;
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+import com.sportsman.api.entity.course.enums.BillingPeriod;
+import com.sportsman.api.entity.course.enums.CourseDisabilityApproach;
+import com.sportsman.api.entity.course.enums.CourseGender;
+import com.sportsman.api.entity.course.enums.CourseLevel;
+import com.sportsman.api.entity.course.enums.CourseStatus;
+import com.sportsman.api.entity.course.enums.LocationMode;
+import com.sportsman.api.entity.course.enums.PeriodType;
+
+/**
+ * One concrete offering of a provider (doc 12, section 6).
+ * <p>CHECK constraints for the migration:
+ * <ul>
+ * <li>exactly one of {@code branch_id} / {@code custom_branch_name} is set
+ * <li>{@code location_id} is required when {@code location_mode = VENUE}
+ * <li>{@code age_max >= age_min} (age_max null = open)
+ * <li>{@code start_date} and {@code end_date} required for SEASONAL / FIXED_DURATION
+ * <li>{@code price_amount} required when not free
+ * <li>if {@code equipment_needed}, at least one of provided / buy / rent is true; {@code equipment_description} required if buy or rent
+ * </ul>
+ * <p>Indexes for the migration: B-tree on {@code (status, branch_id, gender, age_min, age_max)}; trigram GIN on {@code name} and {@code custom_branch_name}.
+ * <p>Service rule: at least one {@code course_disability_type} when the approach is not STANDARD.
+ */
+@Entity
+@Table(name = "course")
+public class CourseEntity extends AuditedEntity {
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Integer version;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "provider_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
+    private ProviderEntity provider;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private CourseStatus status;
+
+    @Column(name = "name", nullable = false, length = 150)
+    private String name;
+
+    @Column(name = "description", length = 5000)
+    private String description;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "branch_id")
+    private BranchEntity branch;
+
+    @Column(name = "custom_branch_name", length = 80)
+    private String customBranchName;
+
+    @Column(name = "is_para", nullable = false)
+    private Boolean para;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "location_mode", nullable = false, length = 30)
+    private LocationMode locationMode;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "location_id")
+    private LocationEntity location;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gender", nullable = false, length = 30)
+    private CourseGender gender;
+
+    @Column(name = "age_min", nullable = false)
+    private Short ageMin;
+
+    @Column(name = "age_max")
+    private Short ageMax;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "level", length = 30)
+    private CourseLevel level;
+
+    @Column(name = "tryout_required", nullable = false)
+    private Boolean tryoutRequired;
+
+    @Column(name = "free_trial", nullable = false)
+    private Boolean freeTrial = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "disability_approach", nullable = false, length = 30)
+    private CourseDisabilityApproach disabilityApproach;
+
+    @Column(name = "adaptations_text", length = 1000)
+    private String adaptationsText;
+
+    @Column(name = "companion_allowed")
+    private Boolean companionAllowed;
+
+    @Column(name = "health_warnings", length = 1000)
+    private String healthWarnings;
+
+    @Column(name = "health_report_required", nullable = false)
+    private Boolean healthReportRequired;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "period_type", nullable = false, length = 30)
+    private PeriodType periodType;
+
+    @Column(name = "start_date")
+    private LocalDate startDate;
+
+    @Column(name = "end_date")
+    private LocalDate endDate;
+
+    @Column(name = "is_free", nullable = false)
+    private Boolean free;
+
+    @Column(name = "price_amount", precision = 10, scale = 2)
+    private BigDecimal priceAmount;
+
+    @Column(name = "currency", length = 3, columnDefinition = "char(3)")
+    private String currency = "TRY";
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "billing_period", length = 30)
+    private BillingPeriod billingPeriod;
+
+    @Column(name = "price_notes", length = 300)
+    private String priceNotes;
+
+    @Column(name = "equipment_needed", nullable = false)
+    private Boolean equipmentNeeded;
+
+    @Column(name = "equipment_provided")
+    private Boolean equipmentProvided;
+
+    @Column(name = "equipment_buy")
+    private Boolean equipmentBuy;
+
+    @Column(name = "equipment_rent")
+    private Boolean equipmentRent;
+
+    @Column(name = "equipment_description", length = 500)
+    private String equipmentDescription;
+
+    @Column(name = "equipment_cost_note", length = 200)
+    private String equipmentCostNote;
+
+    @Column(name = "has_other_fees", nullable = false)
+    private Boolean hasOtherFees;
+
+    @Column(name = "capacity")
+    private Integer capacity;
+
+    @Column(name = "accepting_applications", nullable = false)
+    private Boolean acceptingApplications = true;
+
+    @Column(name = "instructor_count")
+    private Short instructorCount;
+
+    @Column(name = "instructor_names", length = 300)
+    private String instructorNames;
+
+    @Column(name = "published_at")
+    private Instant publishedAt;
+
+    @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CourseScheduleSlotEntity> scheduleSlots = new ArrayList<>();
+
+    @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CourseOtherFeeEntity> otherFees = new ArrayList<>();
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
+
+    public ProviderEntity getProvider() {
+        return provider;
+    }
+
+    public void setProvider(ProviderEntity provider) {
+        this.provider = provider;
+    }
+
+    public CourseStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(CourseStatus status) {
+        this.status = status;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
+    }
+
+    public BranchEntity getBranch() {
+        return branch;
+    }
+
+    public void setBranch(BranchEntity branch) {
+        this.branch = branch;
+    }
+
+    public String getCustomBranchName() {
+        return customBranchName;
+    }
+
+    public void setCustomBranchName(String customBranchName) {
+        this.customBranchName = customBranchName;
+    }
+
+    public Boolean getPara() {
+        return para;
+    }
+
+    public void setPara(Boolean para) {
+        this.para = para;
+    }
+
+    public LocationMode getLocationMode() {
+        return locationMode;
+    }
+
+    public void setLocationMode(LocationMode locationMode) {
+        this.locationMode = locationMode;
+    }
+
+    public LocationEntity getLocation() {
+        return location;
+    }
+
+    public void setLocation(LocationEntity location) {
+        this.location = location;
+    }
+
+    public CourseGender getGender() {
+        return gender;
+    }
+
+    public void setGender(CourseGender gender) {
+        this.gender = gender;
+    }
+
+    public Short getAgeMin() {
+        return ageMin;
+    }
+
+    public void setAgeMin(Short ageMin) {
+        this.ageMin = ageMin;
+    }
+
+    public Short getAgeMax() {
+        return ageMax;
+    }
+
+    public void setAgeMax(Short ageMax) {
+        this.ageMax = ageMax;
+    }
+
+    public CourseLevel getLevel() {
+        return level;
+    }
+
+    public void setLevel(CourseLevel level) {
+        this.level = level;
+    }
+
+    public Boolean getTryoutRequired() {
+        return tryoutRequired;
+    }
+
+    public void setTryoutRequired(Boolean tryoutRequired) {
+        this.tryoutRequired = tryoutRequired;
+    }
+
+    public Boolean getFreeTrial() {
+        return freeTrial;
+    }
+
+    public void setFreeTrial(Boolean freeTrial) {
+        this.freeTrial = freeTrial;
+    }
+
+    public CourseDisabilityApproach getDisabilityApproach() {
+        return disabilityApproach;
+    }
+
+    public void setDisabilityApproach(CourseDisabilityApproach disabilityApproach) {
+        this.disabilityApproach = disabilityApproach;
+    }
+
+    public String getAdaptationsText() {
+        return adaptationsText;
+    }
+
+    public void setAdaptationsText(String adaptationsText) {
+        this.adaptationsText = adaptationsText;
+    }
+
+    public Boolean getCompanionAllowed() {
+        return companionAllowed;
+    }
+
+    public void setCompanionAllowed(Boolean companionAllowed) {
+        this.companionAllowed = companionAllowed;
+    }
+
+    public String getHealthWarnings() {
+        return healthWarnings;
+    }
+
+    public void setHealthWarnings(String healthWarnings) {
+        this.healthWarnings = healthWarnings;
+    }
+
+    public Boolean getHealthReportRequired() {
+        return healthReportRequired;
+    }
+
+    public void setHealthReportRequired(Boolean healthReportRequired) {
+        this.healthReportRequired = healthReportRequired;
+    }
+
+    public PeriodType getPeriodType() {
+        return periodType;
+    }
+
+    public void setPeriodType(PeriodType periodType) {
+        this.periodType = periodType;
+    }
+
+    public LocalDate getStartDate() {
+        return startDate;
+    }
+
+    public void setStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    public LocalDate getEndDate() {
+        return endDate;
+    }
+
+    public void setEndDate(LocalDate endDate) {
+        this.endDate = endDate;
+    }
+
+    public Boolean getFree() {
+        return free;
+    }
+
+    public void setFree(Boolean free) {
+        this.free = free;
+    }
+
+    public BigDecimal getPriceAmount() {
+        return priceAmount;
+    }
+
+    public void setPriceAmount(BigDecimal priceAmount) {
+        this.priceAmount = priceAmount;
+    }
+
+    public String getCurrency() {
+        return currency;
+    }
+
+    public void setCurrency(String currency) {
+        this.currency = currency;
+    }
+
+    public BillingPeriod getBillingPeriod() {
+        return billingPeriod;
+    }
+
+    public void setBillingPeriod(BillingPeriod billingPeriod) {
+        this.billingPeriod = billingPeriod;
+    }
+
+    public String getPriceNotes() {
+        return priceNotes;
+    }
+
+    public void setPriceNotes(String priceNotes) {
+        this.priceNotes = priceNotes;
+    }
+
+    public Boolean getEquipmentNeeded() {
+        return equipmentNeeded;
+    }
+
+    public void setEquipmentNeeded(Boolean equipmentNeeded) {
+        this.equipmentNeeded = equipmentNeeded;
+    }
+
+    public Boolean getEquipmentProvided() {
+        return equipmentProvided;
+    }
+
+    public void setEquipmentProvided(Boolean equipmentProvided) {
+        this.equipmentProvided = equipmentProvided;
+    }
+
+    public Boolean getEquipmentBuy() {
+        return equipmentBuy;
+    }
+
+    public void setEquipmentBuy(Boolean equipmentBuy) {
+        this.equipmentBuy = equipmentBuy;
+    }
+
+    public Boolean getEquipmentRent() {
+        return equipmentRent;
+    }
+
+    public void setEquipmentRent(Boolean equipmentRent) {
+        this.equipmentRent = equipmentRent;
+    }
+
+    public String getEquipmentDescription() {
+        return equipmentDescription;
+    }
+
+    public void setEquipmentDescription(String equipmentDescription) {
+        this.equipmentDescription = equipmentDescription;
+    }
+
+    public String getEquipmentCostNote() {
+        return equipmentCostNote;
+    }
+
+    public void setEquipmentCostNote(String equipmentCostNote) {
+        this.equipmentCostNote = equipmentCostNote;
+    }
+
+    public Boolean getHasOtherFees() {
+        return hasOtherFees;
+    }
+
+    public void setHasOtherFees(Boolean hasOtherFees) {
+        this.hasOtherFees = hasOtherFees;
+    }
+
+    public Integer getCapacity() {
+        return capacity;
+    }
+
+    public void setCapacity(Integer capacity) {
+        this.capacity = capacity;
+    }
+
+    public Boolean getAcceptingApplications() {
+        return acceptingApplications;
+    }
+
+    public void setAcceptingApplications(Boolean acceptingApplications) {
+        this.acceptingApplications = acceptingApplications;
+    }
+
+    public Short getInstructorCount() {
+        return instructorCount;
+    }
+
+    public void setInstructorCount(Short instructorCount) {
+        this.instructorCount = instructorCount;
+    }
+
+    public String getInstructorNames() {
+        return instructorNames;
+    }
+
+    public void setInstructorNames(String instructorNames) {
+        this.instructorNames = instructorNames;
+    }
+
+    public Instant getPublishedAt() {
+        return publishedAt;
+    }
+
+    public void setPublishedAt(Instant publishedAt) {
+        this.publishedAt = publishedAt;
+    }
+
+    public List<CourseScheduleSlotEntity> getScheduleSlots() {
+        return scheduleSlots;
+    }
+
+    public void setScheduleSlots(List<CourseScheduleSlotEntity> scheduleSlots) {
+        this.scheduleSlots = scheduleSlots;
+    }
+
+    public List<CourseOtherFeeEntity> getOtherFees() {
+        return otherFees;
+    }
+
+    public void setOtherFees(List<CourseOtherFeeEntity> otherFees) {
+        this.otherFees = otherFees;
+    }
+}

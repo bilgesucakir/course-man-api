@@ -55,7 +55,7 @@ Responsibilities are split clearly:
 - The lead creates and moves cards as work progresses, and links commits / PRs to issues.
 - The board covers the **API first**. Client work gets cards later.
 - Board URL: https://github.com/users/bilgesucakir/projects/5/views/1 (user project #5)
-- Repo: https://github.com/bilgesucakir/sport-man-api
+- Repo: https://github.com/bilgesucakir/sports-man-api (renamed from `sport-man-api` on 2026-11-28; the local folder is still named `sport-man-api`)
 - Each contributor commits under their **own** GitHub identity. Set it per repo (`git config --local user.name` / `user.email`) and check it before the first commit, because a machine's global git identity may belong to someone else.
 - Board access is through the `gh` CLI (`gh project …`), which needs the `project` scope.
 
@@ -83,6 +83,15 @@ Adapted from the user's [everything-mds](https://github.com/bilgesucakir/everyth
 - Plural nouns for collections, ids in the path, no verbs in URLs except for clear state transitions (decided in phase 3).
 - **Feature gating by plan:** provider features are switched on / off per plan through data (entitlements), checked on the server. Never hard-code plan or provider-type checks for paid features. User features are never gated (doc 08).
 - **Activity log:** every state-changing action writes an append-only activity log entry in the same transaction (doc 11). No sensitive values in it.
+
+### Code layout (decided 2026-11-28)
+- Base package `com.sportsman.api`. **Layered by type at the top, by area below:**
+  - `entity/<area>/`: JPA entities and their `@Embeddable` id classes. Shared base classes in `entity/common/`.
+  - `entity/<area>/enums/`: the enums of that area (e.g. `entity/course/enums/CourseGender.java`). Shared enums in `entity/common/enums/`. The package is `enums`, not `enum`, because `enum` is a reserved Java word.
+  - Later: `repository/<area>/`, `service/<area>/`, `controller/<area>/`, `dto/<area>/` beside it.
+  - Areas: account, provider, location, reference, course, application, coursespace, review, chat, notification, plan, stats, activitylog.
+- **Entity classes end in `Entity`** (`AccountEntity`, `CourseEntity`, `ApplicationEntity`). Enums and id classes keep plain names (`ApplicationStatus`, `ProviderMemberId`). Every entity has an explicit `@Table(name = …)`, so table names never depend on class names.
+- Entities are never returned from or bound to the API: request / response DTOs only (security rule above).
 
 ### Privacy (see [docs/checklists/privacy-data-checklist.md](docs/checklists/privacy-data-checklist.md) and [docs/07-privacy-kvkk.md](docs/07-privacy-kvkk.md))
 - No personal data in logs or error reports. Much of the data is about minors.

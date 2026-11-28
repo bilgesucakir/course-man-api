@@ -1,0 +1,29 @@
+# Sportsman API
+
+Sportsman is a platform that brings both sides of sports courses into one place: users (students and their families) search, compare and apply, and providers (clubs, schools, individual coaches) publish their courses. This repository is the backend API that serves the iOS, Android and web clients. It is a Spring Boot application on PostgreSQL + PostGIS.
+
+## Requirements
+
+- Java 21
+- Maven (use the included wrapper: `./mvnw`, or `mvnw.cmd` on Windows)
+- A PostgreSQL database with PostGIS and citext (Supabase works)
+
+## Build
+
+```
+./mvnw -DskipTests package
+```
+
+## Settings (environment variables)
+
+Copy `.env.example` to `.env` for local use. The `.env` file is git-ignored.
+
+| Variable | Meaning |
+|---|---|
+| `DB_URL` | JDBC URL of the database, e.g. `jdbc:postgresql://localhost:5432/sportsman` |
+| `DB_USERNAME` | Database user |
+| `DB_PASSWORD` | Database password |
+
+## Documentation
+
+Product and design docs live in [docs/](docs/). The data model is in [docs/12-data-model.md](docs/12-data-model.md).

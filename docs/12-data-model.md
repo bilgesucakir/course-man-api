@@ -1,0 +1,485 @@
+# 12: Data Model (Phase 2)
+
+The entities, fields and relations behind docs 01–11. **PostgreSQL + PostGIS on Supabase**, accessed from Spring Boot (JPA / JDBC), with Flyway migrations.
+
+> Status: **all Phase 2 questions answered (2026-11-28)**, pending a final review. Not a migration yet. Names are indicative. Types are Postgres types.
+
+---
+
+## 0. Conventions
+
+| Topic | Decision (proposed) | Why |
+|---|---|---|
+| Primary keys | `uuid`, **UUIDv7 generated in the app**. Exceptions: reference tables (`city`, `district`, `branch`, `sub_branch`) use `int` identity ids (small, seeded, public, and `search_log.branch_ids` is `int[]`); `activity_log` and `search_log` use `bigint` identity | Non-guessable in URLs (a second layer behind ownership checks); v7 is time-ordered, so index inserts stay fast |
+| Timestamps | `timestamptz`, stored in UTC. Every table has `created_at`, and mutable tables `updated_at` | One time zone in the DB; the client shows Europe/Istanbul |
+| Optimistic locking | `version int` on entities edited by several people (provider, course, location, application) | Two managers editing the same course don't silently overwrite each other |
+| Enums | `varchar` + `CHECK`, mapped to Java enums | Adding a value is a simple migration (Postgres `ENUM` types are awkward to change) |
+| Money | `numeric(10,2)` + `currency char(3)` (default `TRY`) | No floating point for money |
+| Text limits | Every text column has a max length (`varchar(n)` or a `CHECK`) | Matches the validation rule in the attack checklist |
+| Deletion | **Hard delete** with `ON DELETE CASCADE` where data belongs to a parent. No general soft delete. | KVKK expects real deletion (doc 07). Exceptions are named explicitly. |
+| Age | Never stored. Computed from `birth_date` | Doc 03 |
+| Geo | `geography(Point, 4326)` + GiST index | "Near me" with `ST_DWithin` in metres |
+| Names | Tables `snake_case` singular (`course`), FK columns `<table>_id` | |
+
+---
+
+## 1. Overview diagram
+
+```mermaid
+erDiagram
+    ACCOUNT ||--o{ AUTH_IDENTITY : "signs in with"
+    ACCOUNT ||--o{ REFRESH_TOKEN : has
+    ACCOUNT ||--o{ DEVICE_TOKEN : has
+    ACCOUNT ||--o{ PROVIDER_MEMBER : "is manager via"
+    PROVIDER ||--o{ PROVIDER_MEMBER : "has managers"
+    PROVIDER }o--|| PLAN : "is on"
+    PLAN ||--o{ PLAN_ENTITLEMENT : grants
+    PROVIDER ||--o{ LOCATION : has
+    PROVIDER ||--o{ COURSE : offers
+    PROVIDER ||--o{ IMAGE : has
+    LOCATION ||--o{ LOCATION_ACCESSIBILITY : answers
+    LOCATION ||--o{ LOCATION_TRANSIT_STOP : near
+    LOCATION }o--|| DISTRICT : in
+    DISTRICT }o--|| CITY : in
+    COURSE }o--o| LOCATION : "takes place at"
+    COURSE }o--o| BRANCH : "is a"
+    COURSE ||--o{ COURSE_SCHEDULE_SLOT : "meets at"
+    COURSE ||--o{ COURSE_OTHER_FEE : lists
+    COURSE ||--o{ APPLICATION : receives
+    ACCOUNT ||--o{ APPLICATION : submits
+    APPLICATION ||--o| APPLICATION_HEALTH : "sensitive part"
+    COURSE ||--o{ ANNOUNCEMENT : "space has"
+    COURSE ||--o{ COURSE_EVENT : "space has"
+    COURSE ||--o{ REVIEW : "is reviewed in"
+    PROVIDER ||--o{ CONVERSATION : chats
+    ACCOUNT ||--o{ CONVERSATION : chats
+    CONVERSATION ||--o{ MESSAGE : contains
+    PROVIDER ||--o{ ACTIVITY_LOG : "history of"
+```
+
+---
+
+## 2. Accounts and authentication
+
+### `account`
+One row per person. **One account = one type** (doc 01).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| account_type | varchar | `USER` \| `PROVIDER_MANAGER` \| `ADMIN`. Set at sign-up, never changeable through the API |
+| email | citext UNIQUE NOT NULL | Login + notifications |
+| email_verified_at | timestamptz | Must be set before applying / creating a provider (attack checklist §11d) |
+| first_name, last_name | varchar(100) NOT NULL | |
+| phone | varchar(20) | E.164 format |
+| birth_date | date NOT NULL | 18+ check at sign-up (`CHECK` can't do "today", so it's validated in the service) |
+| status | varchar | `ACTIVE` \| `DISABLED` (admin) |
+| token_version | int NOT NULL default 0 | Bumped on password change / "log out everywhere", which invalidates old access tokens |
+| home_city_id, home_district_id | FK, nullable | Users: location preference (search default + "course near you" notifications) |
+| created_at, updated_at | | |
+
+### `auth_identity`
+How the account signs in. One account can have several (email + Google, doc 08).
+
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| account_id | FK → account, cascade | |
+| method | varchar | `EMAIL_PASSWORD` \| `GOOGLE` \| `APPLE` |
+| subject | varchar | Google / Apple user id (`sub`); for email it's the email |
+| password_hash | varchar | Only for `EMAIL_PASSWORD` (bcrypt / argon2) |
+| UNIQUE (method, subject) | | |
+
+### `refresh_token`
+| id, account_id (cascade), **token_hash** (never the token itself), family_id (for rotation / reuse detection), expires_at, revoked_at, created_at |
+
+### `one_time_code`
+Email verification and password reset (login checklist §6).
+| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD`), code_hash, expires_at, used_at, failed_attempts |
+
+### `device_token`
+Push notification targets.
+| id, account_id (cascade), platform (`IOS` \| `ANDROID` \| `WEB`), token (unique), last_seen_at |
+
+### `consent_record`
+KVKK consents with the version of the text the person agreed to (docs 07, 11).
+| id, account_id (cascade), application_id (nullable, cascade), consent_type (`PRIVACY_NOTICE` \| `TERMS` \| `HEALTH_DATA` \| `GUARDIAN_FOR_MINOR` …), text_version, given_at, withdrawn_at |
+
+### User preferences
+- `account_branch_interest` (account_id, branch_id), PK both. Interested branches (doc 03).
+- `notification_preference` (account_id, notification_type, channel `PUSH`\|`EMAIL`, enabled), PK (account_id, notification_type, channel). Missing row = default.
+
+---
+
+## 3. Providers
+
+### `provider`
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| provider_type | varchar NOT NULL | `CLUB` \| `SCHOOL` \| `MUNICIPALITY` \| `INDIVIDUAL`. Drives the per-type rules (doc 02) |
+| name | varchar(150) NOT NULL | |
+| description | varchar(5000) | |
+| phone, email | varchar | **`CHECK (phone IS NOT NULL OR email IS NOT NULL)`** |
+| website | varchar(300) | `http(s)` only (validated) |
+| social_links | jsonb | `{ "instagram": "…", … }`, validated URLs |
+| working_hours_text | varchar(300) | Free text, e.g. "Weekdays 09:00–17:00". Structured hours aren't needed for search |
+| age_min, age_max | smallint | General range (optional) |
+| activities_text | varchar(2000) | Camps, tournaments… |
+| active_athlete_count | int | Self-reported |
+| works_with_disabilities | boolean | Optional (null = not answered) |
+| disability_approach | varchar | `INCLUSIVE` \| `DISABILITY_SPECIFIC` \| `BOTH` (provider level) |
+| staff_experience_text, disability_notes | varchar(2000) | |
+| logo_image_id | FK → image, nullable | |
+| plan_id | FK → plan NOT NULL | Default plan in the first release |
+| created_at, updated_at, version | | |
+
+**Branches offered** are **derived** from the provider's courses (not stored), so they can't drift.
+
+### `provider_member`
+Managers of a provider and their level (doc 02).
+| provider_id (cascade), account_id (cascade), role (`OWNER` \| `STAFF`), created_at. PK (provider_id, account_id) |
+
+- Rule: at least one `OWNER` per provider (checked in the service; the last owner can't be removed or demoted).
+- ✅ **Q-DM1 (decided 2026-11-28): one provider per manager account**, enforced with `UNIQUE (account_id)`. Someone working for two clubs uses two accounts.
+- ✅ **Q-DM5:** when a provider is deleted, its manager accounts **stay**, as accounts with no provider. The owner can then **open a new provider** (still only one at a time).
+
+### `provider_key_person`
+Founders / key people (optional).
+| id, provider_id (cascade), name, title, phone, email, sort_order |
+
+### `provider_disability_type`
+| provider_id (cascade), disability_type (enum). PK both |
+
+### `provider_service_area`
+Individuals without a venue (doc 02).
+| provider_id (cascade), district_id. PK both |
+
+### `image`
+Logos and photos, stored in R2 (doc 08).
+| id, provider_id (cascade), kind (`LOGO` \| `PROVIDER_PHOTO` \| `LOCATION_PHOTO`), location_id (nullable), storage_key (random), content_type, width, height, size_bytes, sort_order, created_at |
+
+When a row is deleted, the R2 object is deleted too (by an after-commit hook or a cleanup job).
+
+---
+
+## 4. Locations and reference geography
+
+### `city`, `district`
+Seeded reference data: Turkish provinces (*il*) and districts (*ilçe*).
+| city: id, name, slug · district: id, city_id, name, slug, centroid geography(Point) |
+
+### `location`
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| provider_id | FK, cascade | |
+| label | varchar(100) | "Kadıköy branch" |
+| address_line | varchar(300) NOT NULL | |
+| district_id | FK NOT NULL | (city via district) |
+| geo | geography(Point,4326) NOT NULL | GiST index |
+| is_primary | boolean | Partial unique index: one primary per provider |
+| created_at, updated_at, version | | |
+
+### `location_accessibility`
+**Answering every feature is required, having it is not** (doc 02). It's a table, not columns, because "the list can grow".
+| location_id (cascade), feature (`STEP_FREE_ACCESS` \| `LIFT_OR_SINGLE_FLOOR` \| `ACCESSIBLE_TOILET` \| `ACCESSIBLE_CHANGING_ROOM` \| `ACCESSIBLE_PARKING`), available boolean NOT NULL. PK (location_id, feature) |
+
+- The service rejects saving a location unless **every active feature** has a row.
+- When a new feature is added later, existing locations show "please answer the new question" to their provider. Search treats a missing answer as "unknown".
+- `location.other_accessibility_text varchar(500)` holds the free-text "other measures".
+
+### `location_transit_stop`
+Nearby public transport (research doc).
+| id, location_id (cascade), stop_name, mode (`METRO` \| `BUS` \| `TRAM` \| `FERRY` \| `TRAIN` \| `OTHER`), line_refs text[] (e.g. `{M4}`, `{500T,19}`), distance_m int, wheelchair (`YES` \| `NO` \| `UNKNOWN`), source (`OSM` \| `GTFS` \| `MANUAL`), confirmed_by_provider boolean, refreshed_at |
+
+---
+
+## 5. Branches
+
+### `branch`, `sub_branch`
+Admin-managed fixed list (doc 02).
+| branch: id, slug, name_tr, name_en, active · sub_branch: id, branch_id, slug, name_tr, name_en, active |
+
+**"Other" branches** are typed by hand on the course: `course.branch_id` is null and `course.custom_branch_name` is filled (`CHECK` exactly one of the two). The admin can later promote a popular custom name into `branch` and remap the courses.
+
+---
+
+## 6. Courses
+
+### `course`
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| provider_id | FK, cascade | |
+| status | varchar | `DRAFT` \| `PUBLISHED` (✅ Q-DM2: providers can save a draft, not visible in search, then publish it themselves) |
+| name | varchar(150) NOT NULL | |
+| description | varchar(5000) | |
+| branch_id | FK nullable | ┐ exactly one of these (CHECK) |
+| custom_branch_name | varchar(80) | ┘ |
+| is_para | boolean NOT NULL | Para / adapted flag |
+| location_mode | varchar NOT NULL | `VENUE` \| `CLIENT_HOME` \| `OUTDOORS` \| `ONLINE` \| `TO_BE_AGREED` |
+| location_id | FK nullable | Required when `location_mode = VENUE` (CHECK) |
+| **Audience** | | |
+| gender | varchar NOT NULL | `ALL` \| `MALE` \| `FEMALE` |
+| age_min | smallint NOT NULL | |
+| age_max | smallint | null = open ("18+"). CHECK age_max ≥ age_min |
+| level | varchar | `BEGINNER` \| `INTERMEDIATE` \| `ADVANCED` (optional) |
+| tryout_required | boolean NOT NULL | |
+| free_trial | boolean NOT NULL default false | |
+| **Disability and health** | | |
+| disability_approach | varchar NOT NULL | `STANDARD` \| `INCLUSIVE` \| `DISABILITY_SPECIFIC` |
+| adaptations_text | varchar(1000) | |
+| companion_allowed | boolean | |
+| health_warnings | varchar(1000) | Shown prominently + must be acknowledged |
+| health_report_required | boolean NOT NULL | Info only |
+| **Time** | | |
+| period_type | varchar NOT NULL | `ALL_YEAR` \| `SEASONAL` \| `FIXED_DURATION` |
+| start_date, end_date | date | Required for SEASONAL / FIXED_DURATION (CHECK) |
+| **Price** | | |
+| is_free | boolean NOT NULL | |
+| price_amount | numeric(10,2) | Required if not free (CHECK) |
+| currency | char(3) default 'TRY' | |
+| billing_period | varchar | `ONE_TIME` \| `MONTHLY` \| `PER_TERM` \| `YEARLY` \| `PER_SESSION` |
+| price_notes | varchar(300) | |
+| **Equipment** (all required) | | |
+| equipment_needed | boolean NOT NULL | |
+| equipment_provided, equipment_buy, equipment_rent | boolean | At least one true if needed (CHECK) |
+| equipment_description | varchar(500) | Required if buy or rent |
+| equipment_cost_note | varchar(200) | Optional |
+| has_other_fees | boolean NOT NULL | Names in `course_other_fee` |
+| **Capacity** | | |
+| capacity | int | Total only (doc 02) |
+| accepting_applications | boolean NOT NULL default true | Manual switch |
+| instructor_count | smallint | |
+| instructor_names | varchar(300) | |
+| published_at, created_at, updated_at, version | | |
+
+### Course children
+- `course_sub_branch` (course_id cascade, sub_branch_id), PK both
+- `course_disability_type` (course_id cascade, disability_type), PK both. **Required ≥ 1 when approach ≠ STANDARD** (service rule)
+- `course_schedule_slot` (id, course_id cascade, day_of_week 1–7, start_time time, end_time time, CHECK end > start). Weekly hours are derived from these
+- `course_other_fee` (id, course_id cascade, name varchar(80), sort_order). Names only
+
+### Search (doc 04)
+- Filters are combined: different filters with **AND**, values inside one filter with **OR**.
+- One SQL query built with JPA Specifications / Criteria (attack checklist §1). It joins `course` → `location` (geo) → `location_accessibility` → `course_schedule_slot` (EXISTS subqueries for day / time).
+- "Near me": `ST_DWithin(location.geo, :point, :radius)`. Individuals without a venue match through `provider_service_area` when the searched district is in their area.
+- Indexes: GiST on `location.geo`; B-tree on `course (status, branch_id, gender, age_min, age_max)`; trigram (`pg_trgm`) GIN on `course.name`, `custom_branch_name` and `provider.name` for text search.
+- If search becomes slow, a **denormalised `course_search` table / materialised view**, refreshed on change. Not in the first step.
+
+---
+
+## 7. Applications
+
+### `application`
+| Column | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| course_id | FK, **nullable, ON DELETE SET NULL** | When the course is deleted, the application stays for the user with status `COURSE_DELETED` (✅ Q-DM3) |
+| course_name_snapshot, provider_name_snapshot | varchar | Copied at submission, so Başvurularım can still show "Volleyball 8–12 · X Club (deleted)" after the course is gone |
+| account_id | FK → account (the submitter), cascade | Account deletion deletes applications |
+| status | varchar NOT NULL | `SUBMITTED` \| `IN_REVIEW` \| `TRYOUT_PENDING` \| `ACCEPTED` \| `REJECTED` \| `WITHDRAWN` \| `LEFT` \| `REMOVED` \| **`COURSE_DELETED`** |
+| **Applicant** (a snapshot, filled in fresh each time) | | |
+| applicant_first_name, applicant_last_name | varchar(100) NOT NULL | |
+| applicant_birth_date | date NOT NULL | |
+| applicant_gender | varchar NOT NULL | `MALE` \| `FEMALE` only (✅ Q-DM7) |
+| applicant_phone | varchar(20) | |
+| relationship | varchar NOT NULL | `SELF` \| `CHILD` \| `OTHER` |
+| **Guardian** (required if the applicant is under 18 at submission, checked in the service) | | |
+| guardian_first_name, guardian_last_name, guardian_phone | varchar | |
+| guardian_relationship | varchar | `MOTHER` \| `FATHER` \| `LEGAL_GUARDIAN` |
+| notes | varchar(2000) | |
+| health_warnings_acknowledged_at | timestamptz | Required if the course has warnings |
+| **Tryout** (only while `TRYOUT_PENDING` is shown to the user) | | |
+| tryout_at | timestamptz | |
+| tryout_place | varchar(200) | |
+| tryout_notes | varchar(500) | |
+| **Decision** | | |
+| rejection_reason | varchar | `DID_NOT_ATTEND_TRYOUT` \| `AGE_NOT_SUITABLE` \| `TRYOUT_RESULT` \| `COURSE_FULL` \| `OTHER` (optional) |
+| rejection_note | varchar(500) | Optional free text |
+| removal_reason_note | varchar(500) | For `REMOVED` (optional) |
+| first_response_at | timestamptz | First status change by the provider, used for the "response time" stat |
+| final_status_at | timestamptz | When it reached REJECTED / WITHDRAWN / COURSE_DELETED (2-year retention clock) |
+| submitted_at, updated_at, version | | |
+
+**No duplicate active applications** (doc 05): a partial unique index on `(course_id, account_id, lower(applicant_first_name), lower(applicant_last_name), applicant_birth_date) WHERE status IN ('SUBMITTED','IN_REVIEW','TRYOUT_PENDING','ACCEPTED')`.
+
+**Status transitions** are enforced in **one place** (a state machine in the service), not by scattered `if`s:
+
+| From | To | By | Extra rule |
+|---|---|---|---|
+| SUBMITTED | IN_REVIEW | provider | |
+| SUBMITTED, IN_REVIEW | REJECTED | provider | |
+| IN_REVIEW | TRYOUT_PENDING | provider | only if `course.tryout_required`; requires `tryout_at` + `tryout_place` |
+| IN_REVIEW | ACCEPTED | provider | only if **not** `tryout_required` |
+| TRYOUT_PENDING | ACCEPTED, REJECTED | provider | |
+| SUBMITTED, IN_REVIEW, TRYOUT_PENDING | WITHDRAWN | user | |
+| ACCEPTED | LEFT | user | |
+| ACCEPTED | REMOVED | provider | |
+| any non-final | COURSE_DELETED | system | when the provider deletes the course. The user is notified. The provider no longer sees the application. |
+
+**Provider deleted (✅ Q-DM8):** the provider's applications are deleted outright, with the users notified. The snapshot / `COURSE_DELETED` path is **only** for single-course deletion. Because `course_id` is `SET NULL`, the provider-deletion service deletes the applications **explicitly, before** deleting the courses.
+
+**Course deleted (✅ Q-DM3, decided 2026-11-28):** the course and its children (schedule, fees, announcements, events, reviews) are deleted. Its applications are **kept for the user only**, shown in Başvurularım as "Course deleted", with the course and provider names from the snapshot. They follow the same 2-year retention as rejected / withdrawn ones. Their `application_health` row is **deleted immediately**, since nobody needs it any more.
+
+### `application_health`
+**Height, weight and support needs are kept separate** from the rest of the application (doc 07: possibly special-category data).
+| application_id PK/FK (cascade), height_cm smallint NOT NULL, weight_kg numeric(5,1) NOT NULL, has_support_needs boolean NOT NULL, support_needs_text **encrypted** (bytea or app-level encrypted text) |
+
+Why a separate table:
+- one place for stricter access (loaded only for the provider's application detail view, never in lists or stats)
+- left out of exports by default (doc 10)
+- field-level encryption of `support_needs_text` stays contained
+- easy to drop or change if the legal check says height and weight shouldn't be collected for every course
+
+---
+
+## 8. Course space
+
+**Members aren't stored separately.** A user is a member of a course's space while they have an `ACCEPTED` application to it. Provider managers of the course's provider always have access. (One parent with two accepted children = one member.)
+
+### `announcement`
+| id, course_id (cascade), author_account_id (set null), title varchar(150), body varchar(5000), pinned boolean, created_at, updated_at |
+
+### `course_event`
+| id, course_id (cascade), author_account_id (set null), title, starts_at timestamptz, ends_at, place varchar(200), description varchar(2000), link_url varchar(300), created_at, updated_at |
+
+The "Upcoming events" list in Kurslarım is a query: events of all courses where the user has an ACCEPTED application, with `starts_at >= now()`, sorted.
+
+---
+
+## 9. Reviews and reports
+
+### `review`
+| id, course_id (cascade), author_account_id (cascade), rating smallint CHECK 1–5, comment varchar(2000), provider_reply varchar(1000), provider_reply_at, provider_reply_by (set null), created_at, updated_at. **UNIQUE (course_id, author_account_id)** |
+
+- Allowed only if the author has (or had) an ACCEPTED / LEFT application to the course (service rule).
+- Display name "Ayşe K." is built from the account at read time, so it isn't copied.
+- The provider page average is a query (or a cached `rating_avg`, `rating_count` on course / provider if needed).
+
+### `report`
+Reports of reviews, chat messages, or wrong info.
+| id, reporter_account_id (set null), target_type (`REVIEW` \| `MESSAGE` \| `COURSE` \| `PROVIDER`), target_id uuid, reason varchar(500), status (`OPEN` \| `RESOLVED` \| `DISMISSED`), resolved_by, resolved_at, created_at |
+
+---
+
+## 10. Chat
+
+### `conversation`
+| id, provider_id (cascade), user_account_id (cascade), started_by (`USER` \| `PROVIDER`), course_id (nullable, set null; the course the chat started from), last_message_at, user_blocked_at, provider_blocked_at, created_at. **UNIQUE (provider_id, user_account_id)** |
+
+- ✅ **Q-DM4: one thread per user–provider pair** (decided 2026-11-28). Each message can optionally be tagged with a course.
+- A provider may create a conversation only if the user has an application to one of its courses (doc 06).
+
+### `message`
+| id, conversation_id (cascade), sender_account_id (set null), sender_side (`USER` \| `PROVIDER`), body varchar(2000), course_id (nullable tag), created_at |
+
+### `conversation_read_state`
+| conversation_id (cascade), account_id (cascade), last_read_at. PK both. Unread badge = messages after `last_read_at` |
+
+---
+
+## 11. Notifications
+
+### `notification`
+The in-app notification list (the bell icon).
+| id, account_id (cascade), type (`APPLICATION_STATUS` \| `NEW_APPLICATION` \| `TRYOUT_INVITE` \| `NEW_MESSAGE` \| `NEW_ANNOUNCEMENT` \| `NEW_EVENT` \| `NEW_COURSE_MATCH` \| …), payload jsonb (ids for deep links, no sensitive values), read_at, created_at |
+
+Push and email are **sent** from these (an outbox-style job), with retries. Old notifications are deleted after **90 days** (Q-DM6).
+
+---
+
+## 12. Plans and feature gating (doc 08)
+
+| Table | Columns |
+|---|---|
+| `plan` | id, code (`DEFAULT`, later e.g. `INDIVIDUAL`, `CLUB`), name, active |
+| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `COURSE_SPACE_EVENTS`, `CHAT` …), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
+
+- One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
+- The first release seeds one `DEFAULT` plan with everything enabled.
+- Billing tables (subscriptions, invoices) come later with pricing.
+
+---
+
+## 13. Stats data (doc 10)
+
+Stats about applications are queried from `application` (status, reasons, `first_response_at`, `final_status_at`). Two **anonymous** tables are added for what the app can't otherwise know:
+
+### `course_daily_counter`
+Funnel counts with **no user id and no IP**.
+| course_id (cascade), day date, impressions int, page_views int, contact_taps int, apply_starts int. PK (course_id, day) |
+
+The API increments these with an `INSERT … ON CONFLICT DO UPDATE` (batched in memory and flushed every few seconds, so a busy search doesn't cause a write per result).
+
+### `search_log`
+Anonymous searches, for demand insights.
+| id bigserial, occurred_at, city_id, district_id, branch_ids int[], age smallint, gender, filters jsonb (which filters were used, incl. disability filters), result_count int |
+
+- Aggregated nightly into `demand_daily` (district, branch, age band, day → search count, avg result count). **Raw rows deleted after 90 days** (Q-DM6).
+- Minimum group size (5) is applied when stats are **shown**, not when stored.
+
+### `export_job`
+| id, provider_id (cascade), requested_by (set null), kind (`APPLICANT_LIST_XLSX` \| `STATS_XLSX` \| `SUMMARY_PDF`), course_id, include_health boolean, status, storage_key, created_at, completed_at, expires_at |
+
+Files are kept for **24 h** in R2 (Q-DM6), then deleted. Every export also writes an activity log entry.
+
+---
+
+## 14. Activity log (doc 11)
+
+### `activity_log`
+| Column | Type | Notes |
+|---|---|---|
+| id | bigserial PK | Internal only, never in URLs |
+| occurred_at | timestamptz NOT NULL | |
+| actor_account_id | uuid, nullable | null = system |
+| actor_role | varchar | `USER` \| `OWNER` \| `STAFF` \| `ADMIN` \| `SYSTEM` |
+| provider_id | uuid, nullable | **Scope**: which provider's log this belongs to (what a provider can see) |
+| subject_account_id | uuid, nullable | **The user the entry is about**, so account deletion can remove it (doc 11) |
+| action | varchar | e.g. `COURSE_CREATED`, `COURSE_UPDATED`, `APPLICATION_STATUS_CHANGED`, `EXPORT_CREATED` … |
+| target_type, target_id | varchar, uuid | |
+| details | jsonb | e.g. `{ "field": "price_amount", "old": "1500", "new": "1750" }`. **Never** health or personal profile values |
+
+- **No foreign keys** on purpose: entries are append-only and must survive edits to the things they describe. Deletion is explicit:
+  - account deleted → `DELETE … WHERE actor_account_id = :id OR subject_account_id = :id`
+  - provider deleted → `DELETE … WHERE provider_id = :id`
+  - nightly: `DELETE … WHERE occurred_at < now() - interval '2 years'`
+- Written in the **same transaction** as the change.
+- Indexes: `(provider_id, occurred_at desc)`, `(target_type, target_id)`, `(subject_account_id)`, `(actor_account_id)`.
+- The DB user of the app can't `UPDATE` this table (grant `INSERT, SELECT, DELETE` only), so entries can't be edited.
+
+---
+
+## 15. Deletion map (KVKK)
+
+| When this is deleted… | …these go too |
+|---|---|
+| **User account** | auth identities, tokens, devices, consents, preferences, **applications + application_health**, reviews, conversations + messages, notifications, **activity log entries (actor or subject)** |
+| **Provider** | members (the manager accounts stay, as accounts without a provider), locations, courses (+ children), **all applications to its courses** (+ users notified), announcements, events, reviews of its courses, conversations, images (+ R2 objects), counters, export jobs, **its activity log** |
+| **Course** | schedule, fees, sub-branches, disability types, announcements, events, reviews, counters. **Applications stay for the user** as `COURSE_DELETED` (snapshot names, health row deleted) |
+| **Rejected / withdrawn application** | auto-deleted 2 years after `final_status_at` (+ its health row and log entries) |
+| **Activity log entries** | auto-deleted after 2 years |
+
+Anonymous aggregates (counters, demand stats) stay. They contain no personal data.
+
+---
+
+## 16. Open questions for this phase
+
+- ✅ **Q-DM1.** One provider per manager account.
+- ✅ **Q-DM2.** Draft courses: yes (`DRAFT` → `PUBLISHED`).
+- ✅ **Q-DM3.** Course deleted → its applications stay visible to the user as "Course deleted" (2-year retention).
+- ✅ **Q-DM4.** One chat thread per user–provider pair.
+- ✅ **Q-DM5.** Manager accounts stay after provider deletion. The owner can open a new provider (one at a time).
+- ✅ **Q-DM6. Retention of technical data:** notification list 90 days, raw search log 90 days (summaries kept), export files 24 h.
+- ✅ **Q-DM7.** Applicant gender male / female only.
+- ✅ **Q-DM8. Provider deleted:** its applications are **deleted** (as in doc 07), and users are notified. This is intentionally different from deleting a single course (Q-DM3), where applications stay as "Course deleted".
+
+## 17. What to revisit as the system grows
+
+- A search read model (denormalised table or OpenSearch) if the combined-filter queries get slow.
+- Moving `course_daily_counter` and `search_log` to a separate analytics store if volume grows.
+- Partitioning `activity_log` by month once it's large (it makes the 2-year cleanup cheap too).
+- Real-time chat (WebSocket) if polling isn't enough.

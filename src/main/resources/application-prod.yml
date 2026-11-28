@@ -1,0 +1,2 @@
+# Profile "prod": the live environment on Render (doc 08, "Environments").
+# All secrets come from environment variables. Nothing secret is stored in this file.

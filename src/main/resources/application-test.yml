@@ -1,0 +1,2 @@
+# Profile "test": automated tests and the shared test environment (doc 08, "Environments").
+# Tests must not need real credentials or network access.

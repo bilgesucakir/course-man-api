@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: sportsman-api
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema is managed by migrations (Flyway, added later). Hibernate never changes the schema.
+      ddl-auto: none
+  datasource:
+    # Supplied through environment variables only. No defaults on purpose.
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
