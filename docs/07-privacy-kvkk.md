@@ -1,0 +1,75 @@
+# 07: Privacy and KVKK
+
+The platform targets Turkey, so it has to comply with **KVKK** (Kişisel Verilerin Korunması Kanunu, Law No. 6698). It handles personal data, much of it about **minors**.
+
+> This is a product checklist, not legal advice. A legal review is needed before launch.
+
+## Right to deletion
+
+When a **user** or a **provider** asks for their data to be deleted, it has to be deleted.
+
+### User deletion
+- Delete the user account and personal profile.
+- **Delete all of their applications.** Applications hold personal data (often a child's), so they go with the account.
+- **Delete their activity log entries** (doc 11).
+- Remove them from course spaces. Decide what happens to anything they posted there.
+- Providers lose access to those applications. Open: is the provider notified ("an applicant deleted their account")?
+
+### Provider deletion
+- Delete the provider page, courses, locations, course spaces, announcements and events.
+- ✅ **Delete all applications to its courses too** (decided 2026-11-28). Affected users are notified ("This course is no longer on Sportsman").
+- Chats with the provider: delete them, or anonymise the provider side (decide in phase 2).
+- Reviews of the provider's courses are deleted with the courses.
+
+### Hard or soft delete
+- KVKK expects real deletion, destruction or anonymisation. Proposal: real deletion of personal fields, keeping only anonymous counts if needed for statistics.
+- Some records may have to be kept for legal reasons (e.g. payment records with providers). Decide in phase 2.
+
+## Data about minors
+
+- Under-18 applicants are entered by a guardian. Get **explicit consent** from the guardian when submitting.
+- ✅ **Accounts are 18+ only** (decided 2026-11-28). Under-18 sign-ups are rejected, and minors exist only as applicants under a guardian's account.
+
+## Possibly sensitive data
+
+- **Height and weight are always on the application form** (decided 2026-11-28). They may count as health-related data, a *special category* under KVKK with stricter rules. So:
+  - collect explicit consent with a clear explanation of why (the provider uses them for grouping and fitness)
+  - show them only to that course's provider, delete them with the application, and keep them out of logs
+  - ⚠️ **legal check needed** on whether they're special-category data, and whether collecting them for *every* course is proportionate
+- **Support needs** on the application form (doc 03) are **health data**, a special category under KVKK (Art. 6):
+  - a yes/no question, with the text box shown only if yes. Never required to describe them.
+  - **separate explicit consent** for this field, not bundled with the general consent
+  - visible only to the provider of that course, never in search or public pages
+  - deleted with the application, and kept out of logs and analytics
+  - encrypted at rest at field level if possible (decide in phase 2)
+- **Health reports (*sağlık raporu*) are never collected.** A course can say one is needed, but there is no upload and no storage. The provider and the family handle it outside the app (decided 2026-11-28).
+- Provider and course disability info (what they *offer*) is **not** personal data. It's public listing information.
+
+## Provider stats and exports (doc 10)
+
+- Stats are aggregate only, with a minimum group size (e.g. 5) so nobody can be identified.
+- Search and view tracking is anonymous (no user id, no IP).
+- Applicant list exports: own courses only, a KVKK warning before export, health-related fields left out by default, every export logged.
+
+## Activity log (doc 11)
+
+- Append-only history of user, provider and admin actions. No height, weight, support-needs text or personal old / new values in it.
+- On account deletion, the user's entries are **deleted**, along with entries about their applications (decided 2026-11-28). Anonymous aggregate stats stay.
+- ✅ **Kept for 2 years**, then deleted (decided 2026-11-28). Whether security-relevant entries need longer is part of the legal check.
+
+## Retention of old applications (decided 2026-11-28)
+
+- The user sees **all** their applications in Başvurularım, including rejected and withdrawn ones.
+- **Rejected and withdrawn applications are deleted automatically 2 years after their final status** (same 2 years as the activity log), with a nightly job. If the account is deleted earlier, they go immediately.
+- Accepted, left and removed applications are kept while the account exists, since they're the user's course history.
+- ⚠️ Interpreted from "user can see them as long as the account exists… maybe 2 years". Confirm.
+
+## Must-haves (draft)
+
+- Privacy notice (*aydınlatma metni*) shown at sign-up and on the application form
+- Explicit consent checkboxes where needed
+- Provider data access limited to applications to its own courses
+- Data export on request ("give me my data")
+- Encryption in transit (HTTPS) and at rest (DB provider)
+- Data-retention policy: activity log 2 years, rejected / withdrawn applications auto-deleted (period to be set)
+- Terms of use stating that providers are responsible for their listings

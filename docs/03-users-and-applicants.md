@@ -1,0 +1,59 @@
+# 03: Users and Applicants
+
+## Key rule: the account and the application form are different things
+
+The person who **owns the account** is not always the person who **takes the course**.
+
+Example: a father creates an account and applies for his 10-year-old daughter. The account is the father's. The application form carries the daughter's name, birth date, height and weight.
+
+## Accounts are 18+ only (decided 2026-11-28)
+
+- Every account holder must be **18 or older**. Sign-up checks the birth date and **rejects anyone under 18**.
+- The rejection message just says the person can't sign up. It does **not** suggest "ask your guardian to apply".
+- Children exist in the system **only as applicants** on a form filled in by their guardian's account.
+
+## User account
+
+| Field | Required | Notes |
+|---|---|---|
+| First name | ✅ | |
+| Last name | ✅ | |
+| Email | ✅ | For login and notification emails |
+| Phone | ✅ (probably) | |
+| Birth date | ✅ | Used to enforce 18+ |
+| Password / auth | ✅ | Email + password, Google or Apple sign-in. Social sign-in accounts have no password. |
+| Interested branches | optional | **Decided (2026-11-28): used for notifications**, e.g. "New volleyball course opened". Multi-select from the branch list. |
+| Location preference | optional | City / district. Used for searching without GPS **and for "a course near you opened" notifications**. |
+| Notification preferences | | Email / push on or off |
+
+## Application form (applicant data)
+
+Filled in fresh each time the user applies. **No saved applicant profiles** (decided 2026-11-28). Guardian fields are pre-filled from the account.
+
+| Field | Required | Notes |
+|---|---|---|
+| Applicant first name | ✅ | |
+| Applicant last name | ✅ | |
+| Birth date | ✅ | Age is **computed from it**, never typed in |
+| Gender | ✅ | Needed to match gender-specific courses |
+| Phone | | Applicant's phone. For a child, the guardian's phone is used. |
+| Height | ✅ **always on the form** (decided 2026-11-28) | ⚠️ May be health data under KVKK. See doc 07. |
+| Weight | ✅ **always on the form** | ⚠️ same |
+| Relationship to account holder | ✅ | Self / child / other (guardian) |
+| **Guardian info** | ✅ **if the applicant is under 18** | First name, last name, phone, relationship (mother / father / legal guardian). Pre-filled from the account. |
+| **Has support needs?** | ✅ (yes/no) | Decided 2026-11-28. If **yes**, a **text box** appears for the support needs, e.g. "uses a wheelchair", "hearing aid", "needs a companion". ⚠️ Health data under KVKK: separate consent, shown only to that course's provider. See doc 07. |
+| **Notes** | optional | A separate free-text field for anything else: experience, questions… |
+| Health warnings acknowledged | ✅ if the course has health warnings | Checkbox "I have read the course's health warnings", shown right below them |
+| Extra fields per course | ❌ | **No custom questions** (decided 2026-11-28). Anything extra goes in the **notes** field. |
+
+### Guardian rule
+- The form always takes the **applicant's** first name, last name and birth date. Age is calculated on the day of applying.
+- If the applicant is **under 18**, the guardian block is **required**, and the guardian's explicit KVKK consent is collected in the same step (doc 07).
+- If the applicant is 18 or over, no guardian info is asked for.
+
+## Age and gender checks (decided 2026-11-28: hard blocks)
+
+Enforced by the API, not only in the app:
+- The applicant's age must fall within the course's age range. Otherwise the application **can't be submitted**, with a clear message ("This course is for ages 8–12").
+- The applicant's gender must match the course's gender, unless the course is for all genders. Otherwise it's blocked the same way.
+- Search with an age or gender filter already hides courses that don't fit.

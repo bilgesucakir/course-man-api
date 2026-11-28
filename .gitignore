@@ -1,0 +1,23 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Personal Claude Code files (shared rules live in CLAUDE.md and .claude/settings.json)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Build output (Java)
+target/
+build/
+.gradle/
+out/
+*.class
+*.log
+
+# IDEs and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

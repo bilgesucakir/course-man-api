@@ -1,0 +1,66 @@
+# 11: Activity Log (history of changes)
+
+**Every meaningful action is recorded** (decided 2026-11-28): by users, by providers and by platform admins. It works like a changelog or audit trail: who did what, to what, and when. Used for:
+- history views for providers and the admin (a course's change history, what happened to an application)
+- disputes and support ("I never withdrew!" → check the log)
+- security (spotting misuse, e.g. mass exports)
+- stats (doc 10), counted from the same events
+
+## What is logged
+
+### User actions
+| Action | Example entry |
+|---|---|
+| Account created / deleted | "Account created" |
+| Application submitted | "Applied to *Volleyball 8–12 (girls)*" |
+| Application withdrawn | "Withdrew application" |
+| Left a course | "Left the course" |
+| Profile changed | "Changed phone number" (the field name only, **not** the old / new value) |
+| Consent given / withdrawn | KVKK consents, with the consent text version |
+
+### Provider actions (by owner / staff, the person is recorded)
+| Action | Example entry |
+|---|---|
+| Course created / deleted | "Created course *Volleyball 13–17*" |
+| Course **changed** | "Changed price: ₺1,500 → ₺1,750", "Changed schedule", "Changed age range 13–17 → 12–16" (**old → new** for course fields, which are public listing data) |
+| Accepting applications on / off | "Closed applications" / "Opened applications" |
+| Application status changed | "Moved to *waiting for tryout*", "Rejected (reason: didn't attend the tryout)" |
+| Tryout details entered / changed | "Set tryout: 14 Dec 10:00, Kadıköy" |
+| Athlete removed from course | "Removed athlete (reason: …)" |
+| Announcement / event posted, edited, deleted | |
+| Location / provider page changed | old → new for public fields |
+| Manager added / removed, role changed | "Added staff member", "Made X owner" |
+| **Export made** | "Exported applicant list of *Volleyball 8–12* (health fields: excluded)" |
+
+### Admin / system actions
+- Moderation actions, deletions on request, logins to admin tools
+- System events: e.g. an automatic status change, if any
+
+## Who sees what (decided 2026-11-28)
+
+| Viewer | Sees |
+|---|---|
+| **User** | ❌ **Nothing.** The log isn't shown to users. They see only the current status of their applications in Başvurularım. |
+| **Provider owner / staff** | **Only their own provider's log:** their courses, applications and provider page, and who on the team changed what. Owners see every manager's actions, staff see course and application history. |
+| **Platform admin** (the app owner) | **Everything**, across all providers and users, for support and security |
+
+## Rules
+
+- **Append-only.** Entries are never edited or deleted by users or providers. Only the system writes them.
+- Each entry: timestamp, actor (user / manager / admin / system), actor role, action type, target (course, application…), and a small details field (e.g. old → new for public course fields, rejection reason).
+- **No sensitive values in the log.** No height, weight or support-needs text, no passwords or tokens, and no old / new values of personal profile fields (only "phone changed").
+- The log is **not** the same as application logs (debug / server logs). Those still contain no personal data at all (CLAUDE.md privacy rule).
+
+## KVKK and deletion
+
+- ✅ **When a user deletes their account, their activity log entries are deleted too** (decided 2026-11-28), together with their applications (doc 07). This covers entries where the user was the actor (applied, withdrew, left…) and provider entries about that user's applications. The provider's history then no longer shows them.
+- Stats already aggregated (anonymous counts, doc 10) stay, since they contain no personal data. So past monthly numbers don't change.
+- When a provider is deleted, its course history is deleted or anonymised the same way (decide in phase 2, with open question #23).
+- ✅ **Retention: 2 years**, then deleted by a nightly job (decided 2026-11-28).
+- Security-relevant entries (exports, role changes, admin actions) may need longer retention. Decide with the legal check.
+
+## Technical notes (phase 2–3)
+
+- One `activity_log` table (or an event table), written in the **same transaction** as the change, so the log can't miss a change or record one that didn't happen.
+- Index by target (course / application id) and time, for timelines.
+- Stats (doc 10) can be computed from these events plus the anonymous search / view events.

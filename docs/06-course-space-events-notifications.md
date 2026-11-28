@@ -1,0 +1,75 @@
+# 06: Course Space, Events, Notifications, Messaging
+
+## Course space
+
+A private area for each course. The provider can open it, and once an application is **accepted** the athlete (their user account) can see it.
+
+**Members**
+- **Provider staff** (managers): admin role. They post, edit and delete, and manage members.
+- **Athletes / their guardians**: read announcements. Can they reply or comment? Open.
+
+**Tabs** (decided 2026-11-28)
+- **Announcements**, e.g. "Today's session is cancelled", "New hours from next week", "Bring your equipment on Saturday". Maybe pinned info too (rules, what to bring, dress code).
+- **Events**: see below.
+
+**Admin controls for provider staff (draft)**
+- Post / edit / delete announcements and events
+- See the member list
+- Remove a member from the course (`REMOVED`, doc 05)
+- Close / archive the space when the course ends
+
+**Athlete / guardian actions**
+- Read announcements and events
+- **Leave the course** from inside the course space (same as "leave course" in Kurslarım, status `LEFT`, doc 05). Access to the space ends right away.
+
+Every new announcement or event sends a notification to members.
+
+## Events: a tab inside the course space (decided 2026-11-28)
+
+Events are **not a separate public page**. They live as a tab in each course space, so only that course's members and its provider staff see them.
+
+- Provider staff post events for the course: matches, tournaments the team joins, camps, open training days, end-of-season shows…
+- Each event: title, date / time, place, description, optional link (e.g. the federation's page for an official competition).
+- **No registration for official events through Sportsman.** National or official competitions register through the official body (federation). The event only informs and links out.
+- Public data sources (federation calendars) are no longer needed for now. Maybe later.
+- ✅ **Combined "Upcoming events" list in Kurslarım** (decided 2026-11-28): upcoming events from all the user's accepted courses, sorted by date, with the course name on each. It's a read-only summary. Events are still posted inside each course space.
+
+## Notifications
+
+Both sides get notifications.
+
+| Event | Recipient | Channels |
+|---|---|---|
+| New application | Provider | push, email, web |
+| Application status changed | User | push, email |
+| Application withdrawn | Provider | push / in-app |
+| New announcement in course space | Course members | push |
+| New event in course space | Course members | push |
+| Athlete left the course / was removed | Provider / the user | push (+ email to a removed user) |
+| **New course in one of your interested branches** (decided 2026-11-28) | User | push |
+| **A course opened near you** (in your location preference: city / district, or within X km) (decided 2026-11-28) | User | push |
+| New chat message | User / provider managers | push (+ web for providers) |
+
+"New course" notifications are **opt-in** in notification preferences and **rate-limited** (e.g. a daily digest at most), so users aren't spammed when many courses open at once. If a user has both interested branches and a location set, the default is to notify only for courses that match **both**.
+
+Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cover both). Email goes through a transactional email service. → Phase 3.
+
+## Contact and messaging
+
+- **Always:** contact buttons on provider and course pages: call (phone), email, and maybe website / WhatsApp link.
+- **In-app chat: in the first version** (decided 2026-11-28). It doesn't replace direct contact.
+
+### Chat (draft requirements)
+- **One-to-one threads between a user and a provider.** On the provider side, any of its managers (owner / staff) can reply, and the reply shows the provider's name. A thread can be started from a course page ("Message the provider") and is linked to that course.
+- Only **logged-in** users. Accounts are 18+, so children never chat directly. The guardian's account does.
+- Text messages in v1. Images / files later (they'd go through the same upload checks and R2).
+- **Unread badges** and a **push notification** for new messages (both directions), plus a web notification for providers.
+- **Block and report:** a user can block a provider and vice versa, and either can report a message to the admin.
+- Rate limits on sending (anti-spam), and maximum message length.
+- **KVKK:** messages are personal data. Only the two sides (and the admin, for a report) can read them. They're deleted when the user deletes their account (or anonymised on the provider side), and kept out of logs. Retention to be decided.
+- **Technical (phase 3):** start simple with REST + **polling** (or Server-Sent Events) and push notifications. WebSockets only if needed. Record "message sent" in the activity log without the message text.
+- The provider sees **response time** for chats as well (doc 10).
+
+**Who can start a chat (decided 2026-11-28):**
+- A **user** can message any provider.
+- A **provider** can start a chat **only with users who have applied to one of its courses**. Never with other users, so there's no cold messaging or spam.
