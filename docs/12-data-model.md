@@ -10,7 +10,7 @@ The entities, fields and relations behind docs 01–11. **PostgreSQL + PostGIS o
 
 | Topic | Decision (proposed) | Why |
 |---|---|---|
-| Primary keys | `uuid`, **UUIDv7 generated in the app**. Exceptions: reference tables (`city`, `district`, `branch`, `sub_branch`) use `int` identity ids (small, seeded, public, and `search_log.branch_ids` is `int[]`); `activity_log` and `search_log` use `bigint` identity | Non-guessable in URLs (a second layer behind ownership checks); v7 is time-ordered, so index inserts stay fast |
+| Primary keys | `uuid`, **UUIDv7 generated in the app**. Exceptions: reference tables (`city`, `district`, `branch_category`, `branch`, `sub_branch`, `branch_alias`) use `int` identity ids (small, seeded, public, and `search_log.branch_ids` is `int[]`); `activity_log` and `search_log` use `bigint` identity | Non-guessable in URLs (a second layer behind ownership checks); v7 is time-ordered, so index inserts stay fast |
 | Timestamps | `timestamptz`, stored in UTC. Every table has `created_at`, and mutable tables `updated_at` | One time zone in the DB; the client shows Europe/Istanbul |
 | Optimistic locking | `version int` on entities edited by several people (provider, course, location, application) | Two managers editing the same course don't silently overwrite each other |
 | Enums | `varchar` + `CHECK`, mapped to Java enums | Adding a value is a simple migration (Postgres `ENUM` types are awkward to change) |
@@ -209,9 +209,20 @@ Nearby public transport (research doc).
 
 ## 5. Branches
 
-### `branch`, `sub_branch`
-Admin-managed fixed list (doc 02).
-| branch: id, slug, name_tr, name_en, active · sub_branch: id, branch_id, slug, name_tr, name_en, active |
+### `branch_category`, `branch`, `sub_branch`
+Admin-managed fixed list (doc 02). Seeded in V3 from [research/branch-list.md](research/branch-list.md) (9 categories, 64 branches, 88 sub-branches).
+| branch_category: id, slug, name_tr, name_en, sort_order, active · branch: id, category_id (FK, not null), slug, name_tr, name_en, featured, active · sub_branch: id, branch_id, slug, name_tr, name_en, active |
+
+- `branch_category` groups branches for browsing in the UI only; it carries no data rules. `branch.featured` is the star marker (popular for children's courses).
+- Trigram (`pg_trgm`) GIN indexes on `branch.name_tr` and `sub_branch.name_tr` for text search.
+
+### `branch_alias`
+Search aliases: everyday words people type that differ from the branch name ("jimnastik" → Cimnastik, "pt" → Kişisel Antrenörlük, "reformer" → Reformer Pilates).
+| id, branch_id (FK, cascade), sub_branch_id (FK nullable, cascade; set when the alias is for a sub-branch), alias varchar(100) |
+
+- Unique `(branch_id, sub_branch_id, alias)` with `NULLS NOT DISTINCT`. `alias` is stored **lowercase** (CHECK) and not blank (CHECK). Trigram GIN index on `alias`.
+- Aliases are written in lowercase Turkish with the correct characters. The search code will also fold Turkish characters later (ç→c, ğ→g, ı→i, ö→o, ş→s, ü→u), so "kisisel antrenman" matches too.
+- No Zumba anywhere (owner decision); "crossfit" exists only as an alias of Fonksiyonel Antrenman.
 
 **"Other" branches** are typed by hand on the course: `course.branch_id` is null and `course.custom_branch_name` is filled (`CHECK` exactly one of the two). The admin can later promote a popular custom name into `branch` and remap the courses.
 
