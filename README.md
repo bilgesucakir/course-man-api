@@ -2,6 +2,8 @@
 
 Sportsman is a platform that brings both sides of sports courses into one place: users (students and their families) search, compare and apply, and providers (clubs, schools, individual coaches) publish their courses. This repository is the backend API that serves the iOS, Android and web clients. It is a Spring Boot application on PostgreSQL + PostGIS.
 
+**New here? Start with [docs/STATUS.md](docs/STATUS.md)**: project status and how to get set up.
+
 ## Requirements
 
 - Java 21

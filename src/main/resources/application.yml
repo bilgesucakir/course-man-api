@@ -1,16 +1,33 @@
 spring:
   application:
     name: sportsman-api
+  config:
+    # Reads the local, git-ignored .env file (keys DB_URL, DB_USERNAME, DB_PASSWORD) when it exists.
+    # Real environment variables (Render) still work and take precedence.
+    import: "optional:file:.env[.properties]"
   jpa:
     open-in-view: false
+    properties:
+      hibernate:
+        default_schema: sportsman
     hibernate:
-      # Schema is managed by migrations (Flyway, added later). Hibernate never changes the schema.
-      ddl-auto: none
+      # Schema is managed by Flyway migrations. Hibernate only validates it, never changes it.
+      ddl-auto: validate
+  flyway:
+    locations: classpath:db/migration
+    schemas: sportsman
+    default-schema: sportsman
+    create-schemas: true
   datasource:
-    # Supplied through environment variables only. No defaults on purpose.
+    # Supplied through environment variables or the local .env file. No defaults on purpose.
     url: ${DB_URL}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+    hikari:
+      # Neon free plan has few connections.
+      maximum-pool-size: 5
+      # Extension types (citext, geography) live in public.
+      connection-init-sql: "SET search_path TO sportsman, public"
 
 management:
   endpoints:

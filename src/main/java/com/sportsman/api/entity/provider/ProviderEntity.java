@@ -83,6 +83,9 @@ public class ProviderEntity extends AuditedEntity {
     @Column(name = "disability_notes", length = 2000)
     private String disabilityNotes;
 
+    @Column(name = "disability_other_text", length = 200)
+    private String disabilityOtherText;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "logo_image_id")
     @OnDelete(action = OnDeleteAction.SET_NULL)
@@ -226,6 +229,14 @@ public class ProviderEntity extends AuditedEntity {
 
     public void setDisabilityNotes(String disabilityNotes) {
         this.disabilityNotes = disabilityNotes;
+    }
+
+    public String getDisabilityOtherText() {
+        return disabilityOtherText;
+    }
+
+    public void setDisabilityOtherText(String disabilityOtherText) {
+        this.disabilityOtherText = disabilityOtherText;
     }
 
     public ImageEntity getLogoImage() {

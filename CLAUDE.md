@@ -13,20 +13,15 @@ Sportsman is a **middleman**. Providers publish their information and are respon
 
 This repository holds the **backend API**. One API serves three clients: an iOS app, an Android app and a web app.
 
-## Current phase: PLANNING (no code yet)
+## Current status
 
-Agreed order of work. **Do not skip ahead.**
+**See [docs/STATUS.md](docs/STATUS.md)**: what's done, what's in progress, what's next, and how a new contributor gets started. Keep it updated in the same change as the work.
 
-1. ✅ Product requirements in Markdown (this phase, see `docs/`)
-2. ⏳ Data structures / domain model discussion
-3. ⏳ API design (endpoints, auth, roles, errors)
-4. ⏳ Implement the API
-5. ⏳ Deploy the API to Render
-6. ⏳ Clients: web (Vue), iOS (Swift), Android (native)
+Short version (2026-11-29): requirements ✅, data model + entities ✅, skeleton ✅, database migrations 🔄, then reference data, repositories, first deploy, API design, features.
 
-**Rules for Claude while in planning:**
-- Don't write API code, entities, migrations or DB schemas until the user says to move on.
-- Field lists in `docs/` are *requirements*, not schemas. Types, tables and relations are decided in phase 2.
+**Rules:**
+- Work in small steps, one task per card on the board. Don't start a phase the owner hasn't agreed to.
+- `docs/12-data-model.md` is the schema spec; entities and migrations must match it.
 - When something is unclear, add it to `docs/09-open-questions.md` instead of guessing.
 
 ## How we work (agent roles)
@@ -36,7 +31,7 @@ Responsibilities are split clearly:
 | Role | Model | Responsibility |
 |---|---|---|
 | **Lead / orchestrator** | Opus (main session) | Talks with the user, plans, breaks work into tasks, reviews what subagents produce, keeps the docs and the board up to date. **Does not write production code itself.** |
-| **Advisor** | Fable | Consulted (as a subagent with `model: fable`) for hard decisions: architecture, data model trade-offs, security, KVKK questions. Gives advice only, writes no code. |
+| **Advisor** | Fable | Consulted (as a subagent with `model: fable`) for hard decisions: architecture, data model trade-offs, security, KVKK questions. Gives advice only, writes no code. Fable needs usage credits on the owner's account; if it's unavailable, say so and offer an Opus advisor instead. |
 | **Implementers** | Sonnet subagents | Write the code, tests and migrations for one well-scoped task at a time, from a brief the lead writes. |
 
 - The lead writes each implementer brief: the task, the files or area, acceptance criteria, and the relevant docs to read.
@@ -150,6 +145,7 @@ Use these Claude Code skills where they fit:
 | [docs/06-course-space-events-notifications.md](docs/06-course-space-events-notifications.md) | Course space (announcements + events tabs, leaving), notifications, messaging |
 | [docs/07-privacy-kvkk.md](docs/07-privacy-kvkk.md) | KVKK, deletion rules, data about minors |
 | [docs/08-tech-stack-and-roadmap.md](docs/08-tech-stack-and-roadmap.md) | Tech choices (decided and tentative) and phases |
+| [docs/STATUS.md](docs/STATUS.md) | **Start here:** done / in progress / next, open decisions, how to contribute |
 | [docs/09-open-questions.md](docs/09-open-questions.md) | Decisions still to make |
 | [docs/10-provider-stats-and-reports.md](docs/10-provider-stats-and-reports.md) | Provider dashboard, demand insights, Excel / PDF reports, privacy rules for stats |
 | [docs/11-activity-log.md](docs/11-activity-log.md) | Activity log / audit trail of user, provider and admin actions |

@@ -1,0 +1,102 @@
+# Project Status
+
+**Read this first if you're new to the project.** It says what's done, what's in progress, what's next, and how to start contributing. Updated in the same change as the work it describes.
+
+_Last updated: 2026-11-29_
+
+---
+
+## 1. Where we are
+
+| Phase | Status | Output |
+|---|---|---|
+| 1. Requirements | ✅ Done | `docs/01`–`docs/11`, `docs/checklists/`, `docs/research/` |
+| 2. Data model | ✅ Done | `docs/12-data-model.md` + JPA entities in `src/main/java/com/sportsman/api/entity/` |
+| 4a. Skeleton | ✅ Done | Spring Boot 4.1.3 app, config, profiles |
+| 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
+| 4c. Reference data | ⏳ Next (to discuss first) | Turkey's provinces / districts (*il / ilçe*), sport branches and sub-branches |
+| 4d. Repositories + DB tests | ⏳ | Spring Data repositories, Testcontainers (PostGIS) tests |
+| 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
+| 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
+| 4e+. Features | ⏳ | Auth first, then providers & courses, search, applications, course space, chat, stats… |
+
+Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small steps, each one a card on the board.
+
+## 2. Done so far
+
+| Date | What | Commit |
+|---|---|---|
+| 2026-11-28 | Requirements docs, rules (CLAUDE.md), checklists | `4794d4e` |
+| 2026-11-28 | Spring Boot skeleton + 42 JPA entities, data model doc | `1343241` |
+| 2026-11-29 | Database switched to Neon, Neon setup guide, data model gaps closed | `ade88f8` |
+| 2026-11-29 | Flyway + V1 migration: 43 tables in schema `sportsman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | (branch `feature/flyway-v1`) |
+
+## 3. In progress
+
+- Nothing in progress. Next up: reference data (to discuss first).
+
+### Notes from the migration step
+- Rules that can't be database constraints are left to the service code (when it's written): 18+ at sign-up, guardian for minors, application status transitions, every accessibility question answered, at least one owner per provider, disability types required when approach ≠ STANDARD, "Other" text required when OTHER is picked, review eligibility, `http(s)`-only links, delete order on provider deletion.
+- `course.location_id` has no ON DELETE action: deleting a location that a course uses fails until the service handles it.
+- The Neon test DB runs **PostgreSQL 19**; Flyway 12.4.0 has verified up to 18 and logs a warning. It works. Pick 17 or 18 for prod unless Flyway supports 19 by then.
+- Adding a value to an enum (e.g. a new consent type) needs a migration too, because the database checks the allowed values.
+
+## 4. Next steps (in order)
+
+1. **Reference data (to discuss first):** where the province / district list comes from, and the starting branch list (e.g. Fencing → sabre / foil / épée).
+2. Repositories + database tests (Testcontainers is a new library, so it gets a vulnerability check first).
+3. First deploy of the skeleton to Render (test), connected to Neon test.
+4. API design (OpenAPI), starting with auth.
+5. Features, one by one.
+
+## 5. Decisions that are still open
+
+See `docs/09-open-questions.md` ("Still open"). Main ones:
+- **Q25c:** delete rejected / withdrawn applications 2 years after their final status? (to confirm)
+- Prod database: Neon Launch (or Render) and the **KVKK legal check** before launch (data stored abroad, minors' data, height / weight).
+- A limited `sportsman_app` database role for the running API (after the first migrations).
+- Spring Boot 4.2 upgrade: later, once it has had a few patch releases.
+
+## 6. Key decisions (short version)
+
+| Topic | Decision | Where |
+|---|---|---|
+| Backend | Java 21, Spring Boot 4.1.3, Maven | doc 08 |
+| Database | PostgreSQL + PostGIS on **Neon** (Free for test, Launch for prod) | doc 08, `docs/setup/neon.md` |
+| Images | Cloudflare R2, separate Sportsman buckets | doc 08 |
+| Hosting | Render, Frankfurt | doc 08 |
+| Auth | Spring Security + JWT; email + password, Google, Apple | doc 08 |
+| Clients | Vue web (providers first), Swift iOS, Kotlin + Jetpack Compose Android (never Flutter) | doc 08 |
+| Code layout | `com.sportsman.api.entity.<area>` with `…Entity` classes, enums in `entity/<area>/enums` | CLAUDE.md |
+| API style | No `/me` endpoints; explicit ids + ownership checks | CLAUDE.md |
+
+---
+
+## 7. How to start contributing
+
+### Accounts you need
+- **GitHub:** access to the repo `bilgesucakir/sports-man-api` and the project board (ask the owner for both invites).
+- **Neon:** ask the owner to give you access to the `sportsman-test` project, or to create a **Neon branch** of it for you, so your experiments don't affect hers. Never share database passwords in chat or commits.
+
+### Your machine
+1. Install **JDK 21** and an IDE (IntelliJ IDEA recommended). Maven isn't needed; the repo has the Maven wrapper (`mvnw`).
+2. Clone the repo **outside OneDrive / cloud-synced folders** (sync can lock files during git operations):
+   ```
+   git clone https://github.com/bilgesucakir/sports-man-api.git
+   ```
+3. **Set your own git identity for this repo**, so your commits show as you:
+   ```
+   git config --local user.name "<your GitHub username>"
+   git config --local user.email "<your email>"
+   ```
+4. Create a **`.env`** file in the repo root (it's git-ignored), using `.env.example` as the template and your Neon connection details. See `docs/setup/neon.md` for the format.
+5. Build: `./mvnw -DskipTests package` (Windows: `mvnw.cmd -DskipTests package`). Run: `./mvnw spring-boot:run`, then open `http://localhost:8080/actuator/health`.
+
+### How we work
+- **Read `CLAUDE.md`** first: rules for git, security, privacy, dependencies, docs and the code layout. They apply to people and AI assistants alike.
+- **Branches:** one feature branch per task, then a pull request. Don't push straight to `main` unless the owner says so.
+- **Board:** every task is a card on the GitHub project board (prefixes `[BE]`, `[FE]`, `[Owner]`, `[All]`, `[Later]`). Move your card as you work.
+- **New libraries:** check for known vulnerabilities first, and ask the owner (see `docs/checklists/dependency-vulnerability-check.md`).
+- **Docs move with the code:** when you change behaviour, update the relevant doc (and this file) in the same change.
+- **Product decisions** (anything marked "decided" in `docs/`) go through the owner.
+- **Using Claude Code:** it reads `CLAUDE.md` automatically. Keep personal notes in `CLAUDE.local.md` (git-ignored).

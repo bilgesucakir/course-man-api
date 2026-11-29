@@ -426,11 +426,12 @@ Anonymous searches, for demand insights.
 Nightly summary of `search_log`, kept long-term (no personal data). Feeds "what families near you search for" and "unmet demand" (doc 10).
 | Column | Type | Notes |
 |---|---|---|
+| id | bigint identity PK | Surrogate key (JPA needs one); the UNIQUE below is the natural key |
 | day | date NOT NULL | |
 | district_id | int FK → district | null = search without a district (e.g. city-wide) |
 | city_id | int FK → city NOT NULL | |
 | branch_id | int FK → branch | null = no branch filter |
-| age_band | varchar | `UNDER_6` \| `6_9` \| `10_12` \| `13_15` \| `16_17` \| `18_PLUS` \| `ANY` |
+| age_band | varchar | `UNDER_6` \| `AGE_6_9` \| `AGE_10_12` \| `AGE_13_15` \| `AGE_16_17` \| `AGE_18_PLUS` \| `ANY` (Java enum names can't start with a digit) |
 | gender | varchar | `ALL` \| `MALE` \| `FEMALE` |
 | used_disability_filter | boolean NOT NULL | |
 | search_count | int NOT NULL | |

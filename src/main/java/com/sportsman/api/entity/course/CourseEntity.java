@@ -20,8 +20,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
+import org.hibernate.type.SqlTypes;
 import com.sportsman.api.entity.course.enums.BillingPeriod;
 import com.sportsman.api.entity.course.enums.CourseDisabilityApproach;
 import com.sportsman.api.entity.course.enums.CourseGender;
@@ -109,6 +111,9 @@ public class CourseEntity extends AuditedEntity {
     @Column(name = "disability_approach", nullable = false, length = 30)
     private CourseDisabilityApproach disabilityApproach;
 
+    @Column(name = "disability_other_text", length = 200)
+    private String disabilityOtherText;
+
     @Column(name = "adaptations_text", length = 1000)
     private String adaptationsText;
 
@@ -137,6 +142,7 @@ public class CourseEntity extends AuditedEntity {
     @Column(name = "price_amount", precision = 10, scale = 2)
     private BigDecimal priceAmount;
 
+    @JdbcTypeCode(SqlTypes.CHAR)
     @Column(name = "currency", length = 3, columnDefinition = "char(3)")
     private String currency = "TRY";
 
@@ -323,6 +329,14 @@ public class CourseEntity extends AuditedEntity {
 
     public void setDisabilityApproach(CourseDisabilityApproach disabilityApproach) {
         this.disabilityApproach = disabilityApproach;
+    }
+
+    public String getDisabilityOtherText() {
+        return disabilityOtherText;
+    }
+
+    public void setDisabilityOtherText(String disabilityOtherText) {
+        this.disabilityOtherText = disabilityOtherText;
     }
 
     public String getAdaptationsText() {
