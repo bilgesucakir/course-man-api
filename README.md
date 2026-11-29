@@ -6,7 +6,7 @@ Sportsman is a platform that brings both sides of sports courses into one place:
 
 - Java 21
 - Maven (use the included wrapper: `./mvnw`, or `mvnw.cmd` on Windows)
-- A PostgreSQL database with PostGIS and citext (Supabase works)
+- A PostgreSQL database with PostGIS and citext (we use Neon, see docs/setup/neon.md)
 
 ## Build
 

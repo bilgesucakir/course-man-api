@@ -1,6 +1,6 @@
 # 12: Data Model (Phase 2)
 
-The entities, fields and relations behind docs 01–11. **PostgreSQL + PostGIS on Supabase**, accessed from Spring Boot (JPA / JDBC), with Flyway migrations.
+The entities, fields and relations behind docs 01–11. **PostgreSQL + PostGIS on Neon**, accessed from Spring Boot (JPA / JDBC), with Flyway migrations.
 
 > Status: **all Phase 2 questions answered (2026-11-28)**, pending a final review. Not a migration yet. Names are indicative. Types are Postgres types.
 
@@ -130,6 +130,7 @@ KVKK consents with the version of the text the person agreed to (docs 07, 11).
 | works_with_disabilities | boolean | Optional (null = not answered) |
 | disability_approach | varchar | `INCLUSIVE` \| `DISABILITY_SPECIFIC` \| `BOTH` (provider level) |
 | staff_experience_text, disability_notes | varchar(2000) | |
+| disability_other_text | varchar(200) | The text for "Other" in the disability types. Required if `OTHER` is selected (service rule) |
 | logo_image_id | FK → image, nullable | |
 | plan_id | FK → plan NOT NULL | Default plan in the first release |
 | created_at, updated_at, version | | |
@@ -229,6 +230,7 @@ Admin-managed fixed list (doc 02).
 | free_trial | boolean NOT NULL default false | |
 | **Disability and health** | | |
 | disability_approach | varchar NOT NULL | `STANDARD` \| `INCLUSIVE` \| `DISABILITY_SPECIFIC` |
+| disability_other_text | varchar(200) | The text for "Other" in the course's disability types. Required if `OTHER` is selected (service rule) |
 | adaptations_text | varchar(1000) | |
 | companion_allowed | boolean | |
 | health_warnings | varchar(1000) | Shown prominently + must be acknowledged |
@@ -417,8 +419,26 @@ The API increments these with an `INSERT … ON CONFLICT DO UPDATE` (batched in 
 Anonymous searches, for demand insights.
 | id bigserial, occurred_at, city_id, district_id, branch_ids int[], age smallint, gender, filters jsonb (which filters were used, incl. disability filters), result_count int |
 
-- Aggregated nightly into `demand_daily` (district, branch, age band, day → search count, avg result count). **Raw rows deleted after 90 days** (Q-DM6).
+- Aggregated nightly into `demand_daily` (below). **Raw rows deleted after 90 days** (Q-DM6).
 - Minimum group size (5) is applied when stats are **shown**, not when stored.
+
+### `demand_daily`
+Nightly summary of `search_log`, kept long-term (no personal data). Feeds "what families near you search for" and "unmet demand" (doc 10).
+| Column | Type | Notes |
+|---|---|---|
+| day | date NOT NULL | |
+| district_id | int FK → district | null = search without a district (e.g. city-wide) |
+| city_id | int FK → city NOT NULL | |
+| branch_id | int FK → branch | null = no branch filter |
+| age_band | varchar | `UNDER_6` \| `6_9` \| `10_12` \| `13_15` \| `16_17` \| `18_PLUS` \| `ANY` |
+| gender | varchar | `ALL` \| `MALE` \| `FEMALE` |
+| used_disability_filter | boolean NOT NULL | |
+| search_count | int NOT NULL | |
+| zero_result_count | int NOT NULL | Searches with no matching course (unmet demand) |
+| avg_result_count | numeric(6,2) | |
+| UNIQUE (day, city_id, district_id, branch_id, age_band, gender, used_disability_filter) | | Postgres 15+ `NULLS NOT DISTINCT`, so null districts / branches don't create duplicates |
+
+Index: `(district_id, day)` and `(branch_id, day)`.
 
 ### `export_job`
 | id, provider_id (cascade), requested_by (set null), kind (`APPLICANT_LIST_XLSX` \| `STATS_XLSX` \| `SUMMARY_PDF`), course_id, include_health boolean, status, storage_key, created_at, completed_at, expires_at |

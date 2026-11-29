@@ -16,18 +16,22 @@
 
 ## Tentative / to discuss
 
-### Database: ✅ Supabase (PostgreSQL), decided 2026-11-28
-- Used as a **plain Postgres database** (+ PostGIS) from Spring Boot over JDBC / JPA. Supabase Auth and Supabase Storage are not used (we use JWT and R2).
-- One project per environment: `sportsman-test` now, `sportsman-prod` later. The free plan allows 2 active projects.
-- ⚠️ Free projects **pause after 1 week of inactivity**. For test: accept it and resume by hand, or keep it awake with the regular health check (allowed? **(check Supabase terms)**). Prod will need a paid plan anyway (backups, no pausing).
+### Database: ✅ PostgreSQL + PostGIS on **Neon** (decided 2026-11-29, replaces the earlier Supabase choice)
+- **Why PostgreSQL** (not NoSQL, not MySQL): highly relational data, DB-enforced rules (constraints, partial unique indexes), transactions (status change + activity log together), combined-filter search, stats, KVKK cascading deletes, and **PostGIS** for "near me". The entities already use Postgres features (geography, citext, jsonb, arrays).
+- **Why Neon:** we use the database only as plain Postgres (no Supabase Auth / Storage / Data API), so we don't pay for extras. Neon was the cheapest in every realistic scenario (comparison, prices checked 2026-11-29):
 
-Background notes:
-- **Supabase is SQL.** It's managed **PostgreSQL** with extras (auth, storage, realtime). It has a free tier and cheap paid plans.
-- PostgreSQL fits this project well: lots of related data (provider → courses → applications) and complex filtered search.
-- **PostGIS** (supported on Supabase) handles "near me" distance search.
-- Spring Boot connects to it like any Postgres database (JDBC / JPA). It can be used just as a database, without its other features.
-- Auth is decided: Spring Security + JWT (not Supabase Auth).
-- ⚠️ **Supabase Free projects are paused after 1 week of inactivity**, and an account can have only 2 active projects (checked 2026-11-28). That matters for a quiet test environment. Weigh it when choosing the DB (#26).
+  | Scenario | Neon | Render Postgres | Supabase |
+  |---|---|---|---|
+  | Launch, few users | ~$4 | ~$12–26 | $25–35 |
+  | Growing (hundreds of daily users) | ~$15 | ~$27 | ~$40 |
+  | Worst realistic (thousands, ~4 GB RAM DB, 20 GB, 400 GB egress) | ~$46–84 | ~$87 | ~$100 (no PITR) / ~$200 (with PITR) |
+
+- **Test:** Neon **Free** plan, project `sportsman-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection.
+- **Prod:** Neon **Launch** (pay per use: ~$0.106 per compute-unit-hour, storage $0.35/GB-month, 500 GB egress included then $0.10/GB, no per-query fees, no minimum). Created just before real users, after the KVKK legal check.
+- **Trade-off:** waking from sleep adds a short delay to the first query after an idle period. Acceptable for test. For prod, decide whether to turn scale-to-zero off (then it costs like the "always on" scenario, ~$20+).
+- No per-operation fees (unlike Atlas Flex). Storage and egress are minor for us because images live in R2.
+- Plain Postgres everywhere, so moving to Render Postgres, Supabase or a Turkish provider later only means a new connection string and a data dump / restore.
+- Setup steps: [docs/setup/neon.md](setup/neon.md).
 
 ### Image storage (logos, provider and venue photos)
 
@@ -43,15 +47,11 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 - **API tokens scoped to those buckets only**, so a Sportsman key can't touch Wingmark data
 - images resized and re-encoded on upload (already required by the security checklist), keeping files around 100–300 KB
 - a small **storage interface** in the code (e.g. `ImageStorage`), so switching to Supabase / S3 later only means a new implementation
-- watching the shared 10 GB. If both apps together get close, R2 Standard is cheap beyond the free tier (~$0.015 / GB-month)- Alternatives to compare: Neon (serverless Postgres), or Render's own Postgres.
+- watching the shared 10 GB. If both apps together get close, R2 Standard is cheap beyond the free tier (~$0.015 / GB-month)
 
-### Android: native without Flutter
-On "Java libraries for the front end": the native options are:
-- **Kotlin + Jetpack Compose**: Google's current recommended way. Modern, declarative UI, conceptually close to SwiftUI. **Recommended.**
-- **Java + XML views**: the older approach. It works, but it's not where Android is heading.
-- **Kotlin Multiplatform** (share logic with iOS): possible later, but more complex.
-
-Kotlin runs on the JVM and works with Java libraries, so the Java background carries over. → Decide before the Android phase.
+### Android: ✅ Kotlin + Jetpack Compose (decided 2026-11-28)
+- Google's current recommended way, conceptually close to SwiftUI, works with Java libraries. Not Flutter, not Java + XML views.
+- Coding in VS Code is possible (JetBrains Kotlin extensions), but **Android Studio** is still needed for Compose previews, the emulator and debugging.
 
 ### Mobile apps: ✅ one app per platform (decided 2026-11-28)
 - The account type (user / provider manager) decides which experience is shown after login.
@@ -61,15 +61,14 @@ Kotlin runs on the JVM and works with Java libraries, so the Java background car
 - Push: Firebase Cloud Messaging (Android + iOS) or APNs directly
 - Email: transactional email service (e.g. Resend, Postmark, SES)
 - Maps / geocoding: Google Maps, Apple MapKit, OpenStreetMap / Nominatim
-- Image storage: Supabase Storage / Cloudflare R2
 
 ## Environments
 
 | Env | Runs on | Database | Used for |
 |---|---|---|---|
-| **local** | Developer machine | Local Postgres (Docker) or a Supabase dev project | Day-to-day development |
-| **test** | Render (free service, sleeps when idle) | Its own DB (e.g. Supabase project `sportsman-test`) | Testing from real phones and other devices. Seeded with fake data. |
-| **prod** | Render (paid, always on) | Its own DB (`sportsman-prod`) | Real users. **Set up later**, just before the first real users. |
+| **local** | Developer machine | The Neon test DB (or a Neon branch of it), optionally local Postgres in Docker | Day-to-day development |
+| **test** | Render (free service, sleeps when idle) | Neon Free project `sportsman-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. |
+| **prod** | Render (paid, always on) | Neon Launch project `sportsman-prod` (Frankfurt) | Real users. **Set up later**, just before the first real users. |
 
 **How it's set up**
 - One codebase. Spring profiles `local`, `test` and `prod` (`application-<profile>.yml`) only change settings.

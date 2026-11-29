@@ -66,7 +66,7 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 
 ## Technical
 
-- ✅ **Q26. Database:** Supabase, as plain Postgres + PostGIS.
+- ✅ **Q26. Database:** PostgreSQL + PostGIS on **Neon** (Free for test, Launch for prod), decided 2026-11-29. Replaces the earlier Supabase choice (doc 08 has the cost comparison).
 - ✅ **Q27. Auth:** Spring Security + JWT; email + password, Google, Apple.
 - ✅ **Q29. First client after the API:** the provider web app.
 - ✅ **Q30. Pilot clubs:** none yet.

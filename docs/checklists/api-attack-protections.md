@@ -99,7 +99,7 @@ How **this project** (Spring Boot + PostgreSQL + Vue + mobile) defends against e
 - Spring Security default headers stay on: HSTS, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`.
 - Plus `Referrer-Policy: strict-origin-when-cross-origin`. The web app adds the CSP and `Permissions-Policy` from attack-defense-checklist Part C.
 - HTTPS only (Render provides TLS). HTTP redirects to HTTPS.
-- The database is reached over TLS and isn't open to the whole internet (Supabase network restrictions / IP allow-list where possible).
+- The database is reached over TLS and isn't open to the whole internet (Neon IP allow-list where the plan supports it **(check)**).
 - `.env`, `.git`, backups and source maps are never served.
 - Actuator: only `/actuator/health` is public. Everything else is off or protected.
 - Swagger UI / OpenAPI: enabled in local and test, **disabled or protected in prod**.

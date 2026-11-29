@@ -55,7 +55,7 @@ Responsibilities are split clearly:
 - The lead creates and moves cards as work progresses, and links commits / PRs to issues.
 - The board covers the **API first**. Client work gets cards later.
 - Board URL: https://github.com/users/bilgesucakir/projects/5/views/1 (user project #5)
-- Repo: https://github.com/bilgesucakir/sports-man-api (renamed from `sport-man-api` on 2026-11-28; the local folder is still named `sport-man-api`)
+- Repo: https://github.com/bilgesucakir/sports-man-api (renamed from `sport-man-api` on 2026-11-28)
 - Each contributor commits under their **own** GitHub identity. Set it per repo (`git config --local user.name` / `user.email`) and check it before the first commit, because a machine's global git identity may belong to someone else.
 - Board access is through the `gh` CLI (`gh project …`), which needs the `project` scope.
 
@@ -153,6 +153,7 @@ Use these Claude Code skills where they fit:
 | [docs/09-open-questions.md](docs/09-open-questions.md) | Decisions still to make |
 | [docs/10-provider-stats-and-reports.md](docs/10-provider-stats-and-reports.md) | Provider dashboard, demand insights, Excel / PDF reports, privacy rules for stats |
 | [docs/11-activity-log.md](docs/11-activity-log.md) | Activity log / audit trail of user, provider and admin actions |
+| [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `sportsman` schema, extensions, roles |
 | [docs/research/](docs/research/) | Research notes (e.g. public transport data sources) |
 | [docs/checklists/api-attack-protections.md](docs/checklists/api-attack-protections.md) | **This project's** attack defences (Spring / Postgres / Vue) and release tests |
 | [docs/checklists/](docs/checklists/) | General checklists copied from everything-mds: attack-defense, login security, privacy, dependency check |
@@ -161,7 +162,7 @@ Use these Claude Code skills where they fit:
 
 - **API:** Java 21, Spring Boot, hosted on Render
 - **Auth:** Spring Security + JWT
-- **Database:** Supabase, used as plain PostgreSQL + PostGIS (decided)
+- **Database:** PostgreSQL + PostGIS on **Neon** (Free for test, Launch for prod), decided 2026-11-29
 - **Image storage:** Cloudflare R2, with separate Sportsman buckets per environment
 - **Web:** Vue (mainly for providers; users can also use it)
 - **iOS:** Swift

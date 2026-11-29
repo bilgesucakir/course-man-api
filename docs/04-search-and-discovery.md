@@ -57,4 +57,4 @@ Each result should show at a glance: course name, provider name, branch / sub-br
 
 ## Technical note (for later phases)
 
-Distance search needs geospatial queries. PostgreSQL + PostGIS (available on Supabase) handles this well. → Phase 2/3.
+Distance search needs geospatial queries. PostgreSQL + PostGIS (on Neon) handles this well. → Phase 2/3.
