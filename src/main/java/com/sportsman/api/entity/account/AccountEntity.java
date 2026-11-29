@@ -3,6 +3,7 @@ package com.sportsman.api.entity.account;
 import com.sportsman.api.entity.common.AuditedEntity;
 import com.sportsman.api.entity.reference.CityEntity;
 import com.sportsman.api.entity.reference.DistrictEntity;
+import com.sportsman.api.entity.reference.NeighborhoodEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,6 +13,8 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 import java.time.Instant;
 import java.time.LocalDate;
 import com.sportsman.api.entity.account.enums.AccountStatus;
@@ -62,6 +65,19 @@ public class AccountEntity extends AuditedEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "home_district_id")
     private DistrictEntity homeDistrict;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "home_neighborhood_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private NeighborhoodEntity homeNeighborhood;
+
+    public NeighborhoodEntity getHomeNeighborhood() {
+        return homeNeighborhood;
+    }
+
+    public void setHomeNeighborhood(NeighborhoodEntity homeNeighborhood) {
+        this.homeNeighborhood = homeNeighborhood;
+    }
 
     public AccountType getAccountType() {
         return accountType;

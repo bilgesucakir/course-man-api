@@ -14,7 +14,7 @@ _Last updated: 2026-11-29_
 | 2. Data model | ✅ Done | `docs/12-data-model.md` + JPA entities in `src/main/java/com/sportsman/api/entity/` |
 | 4a. Skeleton | ✅ Done | Spring Boot 4.1.3 app, config, profiles |
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
-| 4c. Reference data | ⏳ Next (to discuss first) | Turkey's provinces / districts (*il / ilçe*), sport branches and sub-branches |
+| 4c. Reference data | 🔄 Geography ✅ (81 il, 973 ilçe, 32,354 mahalle in V2) · branches / sub-branches ⏳ (to discuss) · district centre points ⏳ | `V2__geography_neighborhood_and_seed.sql`, generator in `tools/geo-seed/` |
 | 4d. Repositories + DB tests | ⏳ | Spring Data repositories, Testcontainers (PostGIS) tests |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
@@ -29,11 +29,17 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 | 2026-11-28 | Requirements docs, rules (CLAUDE.md), checklists | `4794d4e` |
 | 2026-11-28 | Spring Boot skeleton + 42 JPA entities, data model doc | `1343241` |
 | 2026-11-29 | Database switched to Neon, Neon setup guide, data model gaps closed | `ade88f8` |
-| 2026-11-29 | Flyway + V1 migration: 43 tables in schema `sportsman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | (branch `feature/flyway-v1`) |
+| 2026-11-29 | Flyway + V1 migration: 43 tables in schema `sportsman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | `ab15106` |
+| 2026-11-29 | Geography seed (V2): 81 provinces with plate codes, 973 districts, 32,354 mahalle, `neighborhood` table + optional mahalle on location / user home; generator + NOTICE | (branch `feature/geo-seed`) |
 
 ## 3. In progress
 
-- Nothing in progress. Next up: reference data (to discuss first).
+- **Reference data:** geography is done (branch `feature/geo-seed`, applied to Neon test). Next: the sport **branch / sub-branch list** (to discuss), then **district centre points** (licensed source to pick, needed for service-area "near me").
+
+### Notes from the geography step
+- Names were cleaned with a fixed rule (the source had lowercased Turkish capitals wrongly) and all 81 provinces / 973 districts match the official list exactly. Villages (*köy*, mevkii, mezra, yayla) are excluded.
+- **Never edit an applied migration** (V1, V2…): Flyway checks the checksum. Data fixes go in a new migration (V3…).
+- Source data credit is in `NOTICE` (MIT). The raw source JSON isn't committed; `tools/geo-seed/README.md` explains how to rebuild V2.
 
 ### Notes from the migration step
 - Rules that can't be database constraints are left to the service code (when it's written): 18+ at sign-up, guardian for minors, application status transitions, every accessibility question answered, at least one owner per provider, disability types required when approach ≠ STANDARD, "Other" text required when OTHER is picked, review eligibility, `http(s)`-only links, delete order on provider deletion.

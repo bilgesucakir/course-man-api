@@ -20,6 +20,10 @@ public class CityEntity extends AbstractEntity<Integer> {
     @Column(name = "id")
     private Integer id;
 
+    /** Official province plate code, 1 to 81 (equals the id for seeded rows). */
+    @Column(name = "plate_code", nullable = false)
+    private Short plateCode;
+
     @Column(name = "name", nullable = false, length = 100)
     private String name;
 
@@ -33,6 +37,14 @@ public class CityEntity extends AbstractEntity<Integer> {
 
     public void setId(Integer id) {
         this.id = id;
+    }
+
+    public Short getPlateCode() {
+        return plateCode;
+    }
+
+    public void setPlateCode(Short plateCode) {
+        this.plateCode = plateCode;
     }
 
     public String getName() {

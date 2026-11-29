@@ -3,6 +3,7 @@ package com.sportsman.api.entity.location;
 import com.sportsman.api.entity.common.AuditedEntity;
 import com.sportsman.api.entity.provider.ProviderEntity;
 import com.sportsman.api.entity.reference.DistrictEntity;
+import com.sportsman.api.entity.reference.NeighborhoodEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -42,6 +43,12 @@ public class LocationEntity extends AuditedEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "district_id", nullable = false)
     private DistrictEntity district;
+
+    /** Optional mahalle; must belong to {@code district} (service rule). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "neighborhood_id")
+    @OnDelete(action = OnDeleteAction.SET_NULL)
+    private NeighborhoodEntity neighborhood;
 
     @JdbcTypeCode(SqlTypes.GEOGRAPHY)
     @Column(name = "geo", nullable = false, columnDefinition = "geography(Point,4326)")
@@ -91,6 +98,14 @@ public class LocationEntity extends AuditedEntity {
 
     public void setDistrict(DistrictEntity district) {
         this.district = district;
+    }
+
+    public NeighborhoodEntity getNeighborhood() {
+        return neighborhood;
+    }
+
+    public void setNeighborhood(NeighborhoodEntity neighborhood) {
+        this.neighborhood = neighborhood;
     }
 
     public Point getGeo() {

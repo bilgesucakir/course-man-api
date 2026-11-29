@@ -75,7 +75,7 @@ One row per person. **One account = one type** (doc 01).
 | birth_date | date NOT NULL | 18+ check at sign-up (`CHECK` can't do "today", so it's validated in the service) |
 | status | varchar | `ACTIVE` \| `DISABLED` (admin) |
 | token_version | int NOT NULL default 0 | Bumped on password change / "log out everywhere", which invalidates old access tokens |
-| home_city_id, home_district_id | FK, nullable | Users: location preference (search default + "course near you" notifications) |
+| home_city_id, home_district_id, home_neighborhood_id | FK, nullable | Users: location preference (search default + "course near you" notifications). Mahalle optional |
 | created_at, updated_at | | |
 
 ### `auth_identity`
@@ -166,9 +166,19 @@ When a row is deleted, the R2 object is deleted too (by an after-commit hook or 
 
 ## 4. Locations and reference geography
 
-### `city`, `district`
-Seeded reference data: Turkish provinces (*il*) and districts (*ilçe*).
-| city: id, name, slug · district: id, city_id, name, slug, centroid geography(Point) |
+### `city`, `district`, `neighborhood`
+Seeded reference data, **stored in our own database** (no external calls at runtime): Turkish provinces (*il*), districts (*ilçe*) and neighbourhoods (*mahalle*). Villages (*köy*) are not included (decided 2026-11-29).
+
+| Table | Columns | Notes |
+|---|---|---|
+| `city` | id int, **plate_code** smallint UNIQUE (1–81), name, slug | 81 rows. Plate code is the official province code |
+| `district` | id int, city_id, name, slug, centroid geography(Point,4326) nullable | 973 rows. Centroids added later from a licensed source (geoBoundaries / OSM), needed for service-area matching in "near me" |
+| `neighborhood` | id int, district_id FK, name, slug, UNIQUE (district_id, slug) | **32,354 rows** (seeded 2026-11-29). `name` is stored **without** the "Mahallesi" suffix (e.g. "Caferağa"); the UI adds "Mah.". Mahalle of a *belde* are included; if a plain name repeats inside a district, the belde is appended: "Cumhuriyet (Kömür)" |
+
+- **Source (2026-11-29):** `ferhat-mousavi/turkiye-il-ilce-mahalle-koy`, file `turkiye-il-ilce-mahalle-koy.json` (MIT), derived from `melihkorkmaz/il-ilce-mahalle-geolocation-rest-api` (MIT). Attribution in `NOTICE`. The other file in that repo was rejected: it lacks İstanbul, and its upstream has no licence.
+- **Spelling fix:** the source lowercased Turkish capitals with a non-Turkish rule. A plain `i` was originally `ı` ("Kadiköy" → Kadıköy), and `i` + combining dot (U+0307) was originally `i` ("Beşi̇ktaş" → Beşiktaş). Names are restored with that rule, then province and district names are checked against an official 81 / 973 list.
+- Loaded by a Flyway migration (`V2__…`). The generator script is kept in the repo, so the data can be rebuilt or updated.
+- `location.neighborhood_id` and `account.home_neighborhood_id`: **optional** FKs (more precise address / home area). Search stays at district + distance level, so a missing neighbourhood never breaks search.
 
 ### `location`
 | Column | Type | Notes |
@@ -178,6 +188,7 @@ Seeded reference data: Turkish provinces (*il*) and districts (*ilçe*).
 | label | varchar(100) | "Kadıköy branch" |
 | address_line | varchar(300) NOT NULL | |
 | district_id | FK NOT NULL | (city via district) |
+| neighborhood_id | FK → neighborhood, nullable | Optional mahalle. Must belong to `district_id` (service rule) |
 | geo | geography(Point,4326) NOT NULL | GiST index |
 | is_primary | boolean | Partial unique index: one primary per provider |
 | created_at, updated_at, version | | |
