@@ -14,7 +14,7 @@ _Last updated: 2026-11-29_
 | 2. Data model | ✅ Done | `docs/12-data-model.md` + JPA entities in `src/main/java/com/sportsman/api/entity/` |
 | 4a. Skeleton | ✅ Done | Spring Boot 4.1.3 app, config, profiles |
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
-| 4c. Reference data | 🔄 Geography ✅ (81 il, 973 ilçe, 32,354 mahalle in V2) · branches ✅ (V3: 9 categories, 64 branches, 88 sub-branches, 69 search aliases) · district centre points ⏳ | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `docs/research/branch-list.md` |
+| 4c. Reference data | 🔄 Geography ✅ (81 il, 973 ilçe, 32,354 mahalle in V2) · branches ✅ (V3–V5: 9 categories, 72 branches, 93 sub-branches, 73 search aliases) · district centre points ⏳ | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `docs/research/branch-list.md` |
 | 4d. Repositories + DB tests | ⏳ | Spring Data repositories, Testcontainers (PostGIS) tests |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
@@ -31,7 +31,8 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 | 2026-11-29 | Database switched to Neon, Neon setup guide, data model gaps closed | `ade88f8` |
 | 2026-11-29 | Flyway + V1 migration: 43 tables in schema `sportsman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | `ab15106` |
 | 2026-11-29 | Geography seed (V2): 81 provinces with plate codes, 973 districts, 32,354 mahalle, `neighborhood` table + optional mahalle on location / user home; generator + NOTICE | `2b093a8` |
-| 2026-11-29 | Branch seed (V3): `branch_category` (9 browsing groups), `branch.featured`, `branch_alias` search words, 64 branches / 88 sub-branches; applied to Neon test | (branch `feature/branch-seed`) |
+| 2026-11-29 | Branch seed (V3): `branch_category` (9 browsing groups), `branch.featured`, `branch_alias` search words, 64 branches / 88 sub-branches; applied to Neon test | `d744cde` |
+| 2026-11-30 | More branches (V4) from the owner's federation list: Beyzbol, Softbol, Korfbol, Kriket, Pickleball, Geleneksel Güreşler, Bilek Güreşi, Halter + aliases; Beyzbol5 removed again in V5 (owner decision); applied to Neon test | (this change) |
 
 ## 3. In progress
 

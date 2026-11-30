@@ -123,6 +123,8 @@ Not typical "courses to join", or outside our scope: **ESpor**, **Briç** (bridg
 
 **Status:** all decided, and seeded in `V3__branch_categories_aliases_and_seed.sql` (applied to Neon test on 2026-11-29). Motosiklet and Otomobil Sporları stay excluded; EMS is left out.
 
+**Added on 2026-11-30 from the owner's federation list** (`V4__more_branches.sql`): Beyzbol, Softbol, Korfbol, Kriket (Takım Sporları); Pickleball (Raket Sporları); Geleneksel Güreşler (Yağlı Güreş, Aba Güreşi, Karakucak, Kuşak Güreşi, Şalvar Güreşi; moved out of the exclusions) (Dövüş Sporları); Bilek Güreşi, Halter (Diğer). New aliases: tekvando, kırkpınar, kol güreşi, ağırlık kaldırma. *(V4 also added Beyzbol5; the owner dropped it, so `V5__remove_beyzbol5.sql` removes the Beyzbol sub-branches and their aliases.)* Everything else on the owner's list was already seeded (Rugby = Ragbi, Handball = Hentbol, Oryantiring, Geleneksel Türk Okçuluğu as an Okçuluk sub-branch).
+
 | # | Question | Answer (2026-11-29) |
 |---|---|---|
 | 1 | **Scope:** ~60 branches, or start with ~30? | ✅ **~60 branches**, the full draft list |
