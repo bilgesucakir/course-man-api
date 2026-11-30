@@ -83,7 +83,8 @@ Adapted from the user's [everything-mds](https://github.com/bilgesucakir/everyth
 - Base package `com.sportsman.api`. **Layered by type at the top, by area below:**
   - `entity/<area>/`: JPA entities and their `@Embeddable` id classes. Shared base classes in `entity/common/`.
   - `entity/<area>/enums/`: the enums of that area (e.g. `entity/course/enums/CourseGender.java`). Shared enums in `entity/common/enums/`. The package is `enums`, not `enum`, because `enum` is a reserved Java word.
-  - Later: `repository/<area>/`, `service/<area>/`, `controller/<area>/`, `dto/<area>/` beside it.
+  - `repository/<area>/`: Spring Data repositories, named `<Name>Repository`, one per entity (`AccountRepository` for `AccountEntity`). Keep them minimal: add query methods only when a feature needs them.
+  - Later: `service/<area>/`, `controller/<area>/`, `dto/<area>/` beside it.
   - Areas: account, provider, location, reference, course, application, coursespace, review, chat, notification, plan, stats, activitylog.
 - **Entity classes end in `Entity`** (`AccountEntity`, `CourseEntity`, `ApplicationEntity`). Enums and id classes keep plain names (`ApplicationStatus`, `ProviderMemberId`). Every entity has an explicit `@Table(name = …)`, so table names never depend on class names.
 - Entities are never returned from or bound to the API: request / response DTOs only (security rule above).
