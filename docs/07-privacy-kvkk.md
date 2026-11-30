@@ -62,7 +62,7 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 - The user sees **all** their applications in Başvurularım, including rejected and withdrawn ones.
 - **Rejected and withdrawn applications are deleted automatically 2 years after their final status** (same 2 years as the activity log), with a nightly job. If the account is deleted earlier, they go immediately.
 - Accepted, left and removed applications are kept while the account exists, since they're the user's course history.
-- ⚠️ Interpreted from "user can see them as long as the account exists… maybe 2 years". Confirm.
+- ✅ Confirmed by the owner (Q25c, 2026-11-30).
 
 ## Must-haves (draft)
 
@@ -71,5 +71,5 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 - Provider data access limited to applications to its own courses
 - Data export on request ("give me my data")
 - Encryption in transit (HTTPS) and at rest (DB provider)
-- Data-retention policy: activity log 2 years, rejected / withdrawn applications auto-deleted (period to be set)
+- Data-retention policy: activity log 2 years, rejected / withdrawn applications auto-deleted after 2 years
 - Terms of use stating that providers are responsible for their listings

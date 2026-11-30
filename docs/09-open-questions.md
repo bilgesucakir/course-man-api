@@ -4,7 +4,7 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 
 ## Still open
 
-- **Q25c. Confirm:** rejected / withdrawn applications are visible to the user, then deleted 2 years after their final status.
+- (none right now)
 
 ## Decided in this round
 
@@ -13,6 +13,7 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 - ✅ **Q5b. Chat:** a provider can start a chat only with users who applied to its courses.
 - ✅ **Q13b. Missing branch:** "Other" + typed by hand, used immediately, found by text search.
 - ✅ **Q25b. Retention:** 2 years (see Q25c).
+- ✅ **Q25c. Rejected / withdrawn applications** stay visible to the user, then are **deleted 2 years after their final status** (confirmed 2026-11-30; nightly job).
 - ✅ **Q28. Android:** Kotlin + Jetpack Compose.
 
 ## Product

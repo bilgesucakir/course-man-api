@@ -14,7 +14,7 @@ _Last updated: 2026-11-29_
 | 2. Data model | ✅ Done | `docs/12-data-model.md` + JPA entities in `src/main/java/com/sportsman/api/entity/` |
 | 4a. Skeleton | ✅ Done | Spring Boot 4.1.3 app, config, profiles |
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
-| 4c. Reference data | 🔄 Geography ✅ (81 il, 973 ilçe, 32,354 mahalle in V2) · branches ✅ (V3–V5: 9 categories, 72 branches, 93 sub-branches, 73 search aliases) · district centre points ⏳ | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `docs/research/branch-list.md` |
+| 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5: 9 categories, 72 branches, 93 sub-branches, 73 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md` |
 | 4d. Repositories + DB tests | ⏳ | Spring Data repositories, Testcontainers (PostGIS) tests |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
@@ -32,11 +32,16 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 | 2026-11-29 | Flyway + V1 migration: 43 tables in schema `sportsman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | `ab15106` |
 | 2026-11-29 | Geography seed (V2): 81 provinces with plate codes, 973 districts, 32,354 mahalle, `neighborhood` table + optional mahalle on location / user home; generator + NOTICE | `2b093a8` |
 | 2026-11-29 | Branch seed (V3): `branch_category` (9 browsing groups), `branch.featured`, `branch_alias` search words, 64 branches / 88 sub-branches; applied to Neon test | `d744cde` |
-| 2026-11-30 | More branches (V4) from the owner's federation list: Beyzbol, Softbol, Korfbol, Kriket, Pickleball, Geleneksel Güreşler, Bilek Güreşi, Halter + aliases; Beyzbol5 removed again in V5 (owner decision); applied to Neon test | (this change) |
+| 2026-11-30 | More branches (V4) from the owner's federation list: Beyzbol, Softbol, Korfbol, Kriket, Pickleball, Geleneksel Güreşler, Bilek Güreşi, Halter + aliases; Beyzbol5 removed again in V5 (owner decision); applied to Neon test | `8f5e8a6` |
+| 2026-11-30 | District centre points (V6): one point per district for all 973 from GeoNames (CC BY 4.0), matched by name and checked against V2 slugs; NOTICE updated. Q25c decided (2-year deletion of rejected / withdrawn applications) | (this change) |
 
 ## 3. In progress
 
-- **Reference data:** geography (V2) and branches (V3) are done and applied to Neon test. Next: **district centre points** (licensed source to pick, needed for service-area "near me").
+- **Reference data is complete** (V2–V6, applied to Neon test). Next: repositories + database tests.
+
+### Notes from the district centre step
+- GeoNames gives a representative point (usually the district seat), not a geometric centroid. Good enough for "near me" service areas.
+- 49 "Merkez" districts match the GeoNames row named like the province; 19 Mayıs = "Ondokuzmayıs"; Şemdinli = "Şemdinni" (manual rule in the tool). 5 points are > 150 km from their province median (Gazipaşa, Konya Ereğli / Halkapınar / Kulu, Anamur): checked, they are correct (large provinces).
 
 ### Notes from the branch step
 - Decisions are in `docs/research/branch-list.md` (section 5). No Zumba anywhere; "crossfit" is only a search alias. EMS is left out (undecided). Motosiklet and Otomobil Sporları are excluded.
@@ -56,16 +61,14 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ## 4. Next steps (in order)
 
-1. **Reference data:** district centre points (pick a licensed source).
-2. Repositories + database tests (Testcontainers is a new library, so it gets a vulnerability check first).
-3. First deploy of the skeleton to Render (test), connected to Neon test.
-4. API design (OpenAPI), starting with auth.
-5. Features, one by one.
+1. Repositories + database tests (Testcontainers is a new library, so it gets a vulnerability check first).
+2. First deploy of the skeleton to Render (test), connected to Neon test.
+3. API design (OpenAPI), starting with auth.
+4. Features, one by one.
 
 ## 5. Decisions that are still open
 
 See `docs/09-open-questions.md` ("Still open"). Main ones:
-- **Q25c:** delete rejected / withdrawn applications 2 years after their final status? (to confirm)
 - Prod database: Neon Launch (or Render) and the **KVKK legal check** before launch (data stored abroad, minors' data, height / weight).
 - A limited `sportsman_app` database role for the running API (after the first migrations).
 - Spring Boot 4.2 upgrade: later, once it has had a few patch releases.

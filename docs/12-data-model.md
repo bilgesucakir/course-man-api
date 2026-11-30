@@ -172,7 +172,7 @@ Seeded reference data, **stored in our own database** (no external calls at runt
 | Table | Columns | Notes |
 |---|---|---|
 | `city` | id int, **plate_code** smallint UNIQUE (1–81), name, slug | 81 rows. Plate code is the official province code |
-| `district` | id int, city_id, name, slug, centroid geography(Point,4326) nullable | 973 rows. Centroids added later from a licensed source (geoBoundaries / OSM), needed for service-area matching in "near me" |
+| `district` | id int, city_id, name, slug, centroid geography(Point,4326) nullable | 973 rows. `centroid` = a representative point (usually the district seat) from **GeoNames (CC BY 4.0)**, seeded for all 973 in `V6__…` (2026-11-30, generator `tools/district-centres/`). Used for service-area matching in "near me" |
 | `neighborhood` | id int, district_id FK, name, slug, UNIQUE (district_id, slug) | **32,354 rows** (seeded 2026-11-29). `name` is stored **without** the "Mahallesi" suffix (e.g. "Caferağa"); the UI adds "Mah.". Mahalle of a *belde* are included; if a plain name repeats inside a district, the belde is appended: "Cumhuriyet (Kömür)" |
 
 - **Source (2026-11-29):** `ferhat-mousavi/turkiye-il-ilce-mahalle-koy`, file `turkiye-il-ilce-mahalle-koy.json` (MIT), derived from `melihkorkmaz/il-ilce-mahalle-geolocation-rest-api` (MIT). Attribution in `NOTICE`. The other file in that repo was rejected: it lacks İstanbul, and its upstream has no licence.
