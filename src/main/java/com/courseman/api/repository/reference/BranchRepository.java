@@ -1,11 +1,16 @@
 package com.courseman.api.repository.reference;
 
-import java.util.Optional;
 import com.courseman.api.entity.reference.BranchEntity;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 /** Spring Data repository for {@link BranchEntity}. */
 public interface BranchRepository extends JpaRepository<BranchEntity, Integer> {
-
     Optional<BranchEntity> findBySlug(String slug);
+
+    /** All active branches with their category loaded (no lazy loading later: open-in-view is off). */
+    @Query("select b from BranchEntity b join fetch b.category where b.active = true")
+    List<BranchEntity> findActiveWithCategory();
 }

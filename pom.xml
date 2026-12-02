@@ -63,6 +63,13 @@
             <artifactId>bcprov-jdk18on</artifactId>
             <version>1.87</version>
         </dependency>
+        <!-- OpenAPI docs + Swagger UI. Pinned on purpose: the owner checked this version (OSV 2026-12-02). Off unless the
+             local profile enables it (docs/13-auth.md, "API docs (Swagger)"). -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+            <version>3.2.0</version>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -106,6 +113,13 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

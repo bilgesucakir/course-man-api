@@ -151,6 +151,8 @@ Use these Claude Code skills where they fit:
 | [docs/10-provider-stats-and-reports.md](docs/10-provider-stats-and-reports.md) | Provider dashboard, demand insights, Excel / PDF reports, privacy rules for stats |
 | [docs/11-activity-log.md](docs/11-activity-log.md) | Activity log / audit trail of user, provider and admin actions |
 | [docs/13-auth.md](docs/13-auth.md) | Auth flows, tokens, hashing and encryption, endpoints, error codes, rate limits, env vars, what Google / Apple sign-in adds |
+| [docs/14-api-reference-data.md](docs/14-api-reference-data.md) | Read-only reference-data endpoints (cities, districts, branches, enums), shapes, errors, caching |
+| [API docs (Swagger)](docs/13-auth.md#api-docs-swagger) | Local URL `http://localhost:8080/swagger-ui/index.html`; off in prod |
 | [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `courseman` schema, extensions, roles |
 | [docs/COSTS.md](docs/COSTS.md) | What the project has cost so far and what it costs to run (update on every purchase or plan change) |
 | [docs/research/](docs/research/) | Research notes (e.g. public transport data sources) |

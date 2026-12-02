@@ -2,3 +2,5 @@
 # All secrets come from environment variables. Nothing secret is stored in this file.
 # JWT_SECRET, TOKEN_PEPPER, ENCRYPTION_KEY, MAIL_HOST and MAIL_FROM are REQUIRED: the app refuses to start without them
 # (or with a known development value). See docs/13-auth.md.
+
+# springdoc (OpenAPI / Swagger UI) stays OFF here: it is disabled in application.yml and must never be enabled in prod.

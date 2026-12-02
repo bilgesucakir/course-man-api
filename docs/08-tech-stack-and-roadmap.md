@@ -13,6 +13,7 @@
 | Android | **Kotlin + Jetpack Compose** (native, NOT Flutter) | Decided 2026-11-28 |
 | Auth | **Spring Security + JWT** | The API issues and checks its own tokens. Supabase Auth is not used. Details (access/refresh token lifetimes, revocation) go in phase 3. |
 | Login methods | **Email + password, Google, Sign in with Apple** | All three issue our own JWT after verification. Apple is required on iOS because Google sign-in is offered. |
+| API docs | **springdoc-openapi-starter-webmvc-ui 3.2.0** (OpenAPI + Swagger UI) | Pinned, checked on OSV 2026-12-02 (3.2.1 not used). Enabled only on profile `local`; off everywhere else, prod included. See docs/13-auth.md, "API docs (Swagger)". |
 
 ## Tentative / to discuss
 

@@ -9,6 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 /** Spring Data repository for {@link BranchCategoryEntity}. */
 public interface BranchCategoryRepository extends JpaRepository<BranchCategoryEntity, Integer> {
 
+    List<BranchCategoryEntity> findByActiveTrue();
+
     Optional<BranchCategoryEntity> findBySlug(String slug);
 
     List<BranchCategoryEntity> findByTypeOrderBySortOrder(CourseType type);
