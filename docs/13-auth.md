@@ -1,0 +1,191 @@
+# 13. Authentication and accounts (part 1: email + password, part 2: Google and Apple)
+
+Status: built (branch `feature/auth`). Part 2 (Google and Apple sign-in) has its own section below. Schema: [12-data-model.md](12-data-model.md) section 2 and migration `V8__auth.sql`. Security rules: [checklists/login-security-checklist.md](checklists/login-security-checklist.md).
+
+## Tokens
+
+| Token | Format | Lifetime | Stored |
+|---|---|---|---|
+| Access token | JWT, HS256. Claims: `sub` = account id, `tv` = token version, `iat`, `exp`, `iss` = `courseman-api`, `jti`, `use` = `access`. **No roles, no email.** | 15 minutes | not stored |
+| Refresh token | 32 random bytes, Base64url | 30 days | only `HMAC-SHA256(TOKEN_PEPPER)` as hex in `refresh_token.token_hash` |
+
+- On **every request** the account is loaded from the database by `sub`. The request gets 401 if the account is gone, `DISABLED`, or `tv` differs from `account.token_version`. Roles (`ROLE_USER`, `ROLE_PROVIDER_MANAGER`, `ROLE_ADMIN`) come from `account_type`; the `EMAIL_VERIFIED` authority from `email_verified_at`.
+- **Rotation:** each refresh marks the old token `used_at` and creates a new one in the same `family_id`. Presenting a used or revoked token again **revokes the whole family** (theft detection) and answers 401 `INVALID_REFRESH_TOKEN`. Two parallel refreshes with the same token are serialised by a row lock; the second counts as reuse.
+- **Revoked** on: logout (that family), "log out everywhere", password change, password reset (all tokens + `token_version + 1`), account deletion (rows are deleted). Logout does not kill the access token that is already out (max 15 minutes); "log out everywhere", password change and reset do (through `tv`).
+- A client may send a stale `Authorization` header to the public endpoints (typical for `/auth/refresh`): it is ignored there.
+
+## Passwords
+
+Argon2id (Spring `Argon2PasswordEncoder`, Bouncy Castle 1.87): 19 MiB memory, 2 iterations, 1 lane, 16-byte salt (OWASP minimum, a little above Spring's defaults). Rules (server side): 10 to 128 characters, at least one letter and one digit; the maximum is checked **before** hashing. For an unknown email (or an account without a password) a dummy Argon2 check runs, so timing is the same. A semaphore (`hash-concurrency`, default 3) limits parallel hashing; when full, the request waits at most 300 ms, then gets **503 `SERVER_BUSY`**.
+
+## One-time codes
+
+6 digits (SecureRandom), stored as `HMAC-SHA256(pepper)` bound to account + purpose, valid 15 minutes, single use, **5 wrong tries kill the code**, 60 seconds between two codes of the same purpose (429 `CODE_COOLDOWN`; for password reset the cooldown is silent). A new code kills older unused codes of the same purpose (they get `used_at`). Purposes: `VERIFY_EMAIL`, `RESET_PASSWORD`, `DELETE_ACCOUNT`. Every failure (wrong, expired, used, none) gives the same `INVALID_OR_EXPIRED_CODE`.
+
+## Encryption of fields
+
+`FieldEncryptor` (`common/crypto`): AES-256-GCM, random 12-byte IV, stored as `v1:<base64url(iv+ciphertext+tag)>`. The key version is part of the authenticated data, so key rotation is possible (add `v2`, new values use it, `v1` values still decrypt). Tampering throws `FieldDecryptionException`. Used for the Apple refresh token (also inside the signup token) (`auth_identity.provider_refresh_token_enc`).
+
+## Email verification gate
+
+An account with an unverified email **can log in**, but every endpoint is refused with **403 `EMAIL_NOT_VERIFIED`** except: the public auth endpoints, `POST /auth/logout`, the two email-verification endpoints, `GET /accounts/{id}`, `POST /accounts/{id}/deletion-code` and `DELETE /accounts/{id}`. The allow-list lives in `SecurityConfig`; new endpoints are "verified only" by default.
+
+## Endpoints
+
+JSON only (`application/json`), unknown fields are rejected (400). No `/me` URLs: the id is in the path and checked with `@access` (`AccessService`: `isSelf`, `isSelfOrAdmin`, `isAdmin`, `isProviderMember`, `isProviderOwner`).
+
+| Endpoint | Who | Answer |
+|---|---|---|
+| `POST /api/v1/auth/register` | public | **202** always (see decision below) |
+| `POST /api/v1/auth/login` `{email, password, deviceLabel?}` | public | 200 `{accessToken, refreshToken, accessTokenExpiresIn, accountId, emailVerified}` |
+| `POST /api/v1/auth/refresh` `{refreshToken, deviceLabel?}` | public | 200, same shape |
+| `POST /api/v1/auth/password-reset/request` `{email}` | public | **202** the same for known and unknown emails |
+| `POST /api/v1/auth/password-reset/confirm` `{email, code, newPassword}` | public | 204, revokes all sessions; also marks the email verified |
+| `POST /api/v1/auth/logout` `{refreshToken}` | logged in | 204, revokes that token's family |
+| `GET /api/v1/accounts/{accountId}` | self or admin | 200 (no secrets; `hasPassword` says whether a password exists) |
+| `POST /api/v1/accounts/{accountId}/email-verification/confirm` `{code}` | self | 204 |
+| `POST /api/v1/accounts/{accountId}/email-verification/resend` | self | 202 |
+| `POST /api/v1/accounts/{accountId}/deletion-code` | self | 202, only for accounts **without** a password (else 409 `PASSWORD_REAUTH_REQUIRED`) |
+| `DELETE /api/v1/accounts/{accountId}` `{password?, code?, googleIdToken?, appleIdentityToken? + rawNonce?}` | self | 204 |
+| Part 2: `POST /auth/google`, `/auth/apple`, `/auth/social/complete`, `/auth/apple/notifications`; `GET, POST, DELETE /accounts/{accountId}/identities...` | see part 2 | see part 2 |
+| `POST /api/v1/accounts/{accountId}/sessions/revoke-all` | self, verified | 204 |
+| `PUT /api/v1/accounts/{accountId}/password` `{currentPassword, newPassword}` | self, verified | 204, revokes all sessions (log in again) |
+
+Sign-up body: `email, password, firstName, lastName, birthDate (yyyy-MM-dd), accountType (USER | PROVIDER_MANAGER), acceptedTermsVersion, acceptedPrivacyVersion`. `ADMIN`, `role` or any other field gives 400. 18+ is checked against today's date in **Europe/Istanbul**. Email is trimmed and lower-cased. Two `consent_record` rows (`TERMS`, `PRIVACY_NOTICE`) are written with the given versions.
+
+### Decisions beyond the owner brief
+- **Sign-up answers 202 with no tokens, for new and existing emails alike.** The owner asked both "don't reveal duplicates" and "return the token pair"; they conflict (tokens only for new accounts would reveal who is new). The client logs in right after sign-up (unverified accounts may log in). For an existing email nothing is sent and nothing changes; the password is still hashed so timing is similar. Residual leak: sending the mail for a new account takes time (SMTP); making mail sending asynchronous would close it.
+- **Deletion:** an admin cannot delete another account through this endpoint (self only). An unknown listener failure (`AccountDeletionListener`) rolls the deletion back.
+- Account deletion deletes the `activity_log` rows where the account is actor or subject, plus rows with `target_type = 'APPLICATION'` of its applications (no foreign key there); everything else goes through `ON DELETE CASCADE`.
+- Disabled account with the **correct** password: 403 `ACCOUNT_DISABLED` (wrong password stays 401 `INVALID_CREDENTIALS`).
+- The password-reset code is only sent for accounts that have an email-password identity.
+
+## Error body and codes
+
+Always `{ "code": "...", "message": "..." }`; messages are fixed texts and never echo input, passwords, tokens or codes.
+
+| Status | Codes |
+|---|---|
+| 400 | `VALIDATION_FAILED`, `INVALID_REQUEST` (unreadable JSON, unknown field, bad enum), `WEAK_PASSWORD`, `UNDERAGE`, `INVALID_OR_EXPIRED_CODE`, `REAUTHENTICATION_REQUIRED` |
+| 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN` |
+| 403 | `FORBIDDEN`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_DISABLED`, `REAUTHENTICATION_FAILED` |
+| 404 | `NOT_FOUND` |
+| 405 / 415 | `METHOD_NOT_ALLOWED`, `UNSUPPORTED_MEDIA_TYPE` |
+| 409 | `SOLE_PROVIDER_OWNER`, `NO_PASSWORD_IDENTITY`, `PASSWORD_REAUTH_REQUIRED` |
+| 429 | `TOO_MANY_REQUESTS`, `CODE_COOLDOWN` (with `Retry-After`) |
+| 500 / 503 | `INTERNAL_ERROR`, `SERVER_BUSY` |
+
+## Rate limits
+
+In memory, fixed windows, **one instance only** (counters reset on restart and are not shared). Keys are hashed; expired entries are swept once a minute; at most 100 000 keys are tracked (a full table answers 429 for new keys). The client address is `request.getRemoteAddr()` only: forwarded headers are ignored until our own proxy is set up at deploy time (then the proxy setting is added and this keeps working).
+
+| Rule (settings `courseman.rate-limit.*`) | Default |
+|---|---|
+| login: per IP / per email | 20 / 10 per 15 min |
+| code checks (verify, reset confirm, delete): per IP / per account | 30 / 10 per 15 min |
+| resend and deletion-code: per IP / per account | 10 / 5 per hour |
+| Google / Apple sign-in, complete, link (own counters `social-*`): per IP (and per account for link) | same numbers as login |
+| Apple notifications: per IP | same as refresh |
+| password reset request: per IP / per email | 10 / 5 per hour |
+| sign-up: per IP | 10 per hour |
+| refresh: per IP | 120 per minute |
+| password hashing concurrency | 3, wait 300 ms, then 503 |
+
+Password change counts against the login limits. Accounts are never locked: the limit only slows down.
+
+## Settings (environment variables, placeholders in `.env.example`)
+
+| Variable | Meaning |
+|---|---|
+| `JWT_SECRET` | Base64, at least 32 bytes after decoding |
+| `TOKEN_PEPPER` | Base64, at least 32 bytes (HMAC key for refresh tokens and codes) |
+| `ENCRYPTION_KEY` | Base64, exactly 32 bytes (AES-256) |
+| `CORS_ALLOWED_ORIGINS` | comma separated exact origins; empty (default) = no cross-origin access; no `*` on prod |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP (provider chosen at deploy). With `MAIL_HOST` empty, `local` / `test` log the code instead: `verification code for account <uuid>: 123456` (never the address) |
+
+The app **refuses to start** when a secret is missing, is not Base64, is too short, equals another secret, or is a known development value. On profile `prod` it also needs `MAIL_HOST` and `MAIL_FROM`. Development values live in `application-local.yml` / `application-test.yml` and are accepted only when `local` or `test` is active and `prod` is not. Generate real ones with `openssl rand -base64 32`. Check: `SecretsValidator` / `AppSecrets` (unit tests in `SecretsValidatorTest`).
+
+Other: CSRF is off (bearer tokens only, no cookies, no sessions); default deny; security headers (CSP `default-src 'none'`, no-referrer, frame deny); Jackson fails on unknown properties.
+
+## Sign in with Google and Apple (part 2)
+
+Code: `auth/social/` (verifiers, Apple client, signup token), `auth/service/SocialAuthService` + `SocialAccountStore`, `account/service/IdentityService`. No schema change (V8 already has the columns).
+
+### Verifying the provider token
+- Signature: `NimbusJwtDecoder.withJwkSetUri(...)`, **RS256 only**, key set cached by Nimbus, fetched with 3 s connect / 5 s read timeouts. Google: `https://www.googleapis.com/oauth2/v3/certs`, Apple: `https://appleid.apple.com/auth/keys`. The decoders live in one bean (`SocialJwtDecoders`) so tests can swap in their own RSA key.
+- **Google:** `iss` is `accounts.google.com` or `https://accounts.google.com`; `aud` is one of `GOOGLE_CLIENT_IDS`; `exp` / `iat` checked with 60 s skew; `email_verified` must be `true` and `email` present; subject = `sub`.
+- **Apple:** `iss` = `https://appleid.apple.com`; `aud` is one of `APPLE_CLIENT_IDS`; **`nonce` claim must equal the lowercase hex SHA-256 of the `rawNonce` the client sends** (iOS convention), compared in constant time. `email` can be missing on later sign-ins; Apple emails count as verified (`is_private_email` is read but not stored).
+- Provider without client IDs: **503 `PROVIDER_NOT_CONFIGURED`**. Any other failure (bad signature, wrong `iss` / `aud`, expired, unverified email, nonce mismatch, key set unreachable): **401 `INVALID_SOCIAL_TOKEN`**, no details.
+
+### Endpoints
+All four are public and rate limited per IP (like login, own counter `social-ip`; Apple notifications use the refresh limit).
+
+| Endpoint | Body | Answer |
+|---|---|---|
+| `POST /api/v1/auth/google` | `{idToken, deviceLabel?}` | `SocialSignInResponse` |
+| `POST /api/v1/auth/apple` | `{identityToken, rawNonce, authorizationCode?, firstName?, lastName?, deviceLabel?}` | same |
+| `POST /api/v1/auth/social/complete` | `{signupToken, birthDate, accountType (USER \| PROVIDER_MANAGER), acceptedTermsVersion, acceptedPrivacyVersion, firstName, lastName, deviceLabel?}` | same, always `SESSION` |
+| `POST /api/v1/auth/apple/notifications` | `{payload}` (Apple's signed JWT) | 200, or 400 `INVALID_NOTIFICATION` |
+
+`SocialSignInResponse` is one of:
+- `{"result":"SESSION", "accessToken", "refreshToken", "accessTokenExpiresIn", "accountId", "emailVerified"}` (same fields as login), or
+- `{"result":"SIGNUP_REQUIRED", "signupToken", "email", "firstName", "lastName"}`: the data to prefill the sign-up form (names come from Google's token, or from the Apple request body; may be null).
+
+### Sign-in logic
+1. **Identity `(GOOGLE|APPLE, sub)` exists:** the account must be `ACTIVE` (else 403 `ACCOUNT_DISABLED`); `last_used_at` is set, `provider_email` updated if it changed; session started.
+2. **No identity, but an account has the provider email:** linked automatically **only if that account's email is verified** (the provider email is verified by definition); identity created, session started. If the account's email is **not verified: 409 `ACCOUNT_EXISTS_UNVERIFIED`**. Reason (account takeover): someone could have registered the victim's email with their own password; linking Google to that account would leave the attacker's password working. The person must log in with the password and verify first, then link from inside the app.
+3. **Otherwise** `SIGNUP_REQUIRED`. Nothing is stored yet. Apple without an email and without an identity cannot sign up: 400 `SOCIAL_EMAIL_MISSING` (tell the person to remove the app in their Apple ID settings and try again).
+4. `POST /auth/social/complete` creates the account with the same rules as email sign-up (18+ in Europe/Istanbul, two consent records, no role field, `ADMIN` impossible) with **`email_verified_at = now`**, the identity and the consents, then returns `SESSION`. The email comes from the signup token, not from the body. A reused token (identity exists now) gives 409 `IDENTITY_IN_USE`; if an account with that email appeared in between, 409 `ACCOUNT_EXISTS`.
+
+### Signup token
+Our own JWT (HS256, same key as access tokens, **10 minutes**): `use = "social_signup"`, `method`, `provider_sub`, `email`, and `apple_rt_enc` (the Apple refresh token, **encrypted with `FieldEncryptor`**, only if Apple gave one). Because the key is shared, **every access token now carries `use = "access"`** and the access path (`AccountJwtAuthenticationConverter`) rejects any token whose `use` is not `access`; the signup parser requires `use == social_signup`. So neither can be used in place of the other. (Access tokens issued before this change have no `use` claim and stop working: users log in again.)
+
+### Calls for each client
+- **iOS:** make a random `rawNonce`; give Apple `SHA256(rawNonce)` as hex lowercase in the request; send `identityToken`, `rawNonce`, `authorizationCode` (and the name, which Apple only gives the first time) to `POST /auth/apple`. On `SIGNUP_REQUIRED` show the form (birth date, account type, consents), then `POST /auth/social/complete`.
+- **Android:** Credential Manager / Google Sign-In gives an ID token for the Android or web client id (both must be in `GOOGLE_CLIENT_IDS`) → `POST /auth/google` → same as above.
+- **Web:** Google Identity Services gives the ID token → `POST /auth/google`. Apple JS (Services ID in `APPLE_CLIENT_IDS`) with `nonce` = SHA-256 hex of a raw nonce you keep → `POST /auth/apple`.
+- Keep `signupToken` in memory only; it expires after 10 minutes (then sign in again).
+
+### Linking for a signed-in account (self only, verified email required)
+| Endpoint | Answer |
+|---|---|
+| `GET /api/v1/accounts/{accountId}/identities` | 200 list of `{id, method, providerEmail, createdAt, lastUsedAt}` (never subject, hash or token) |
+| `POST /api/v1/accounts/{accountId}/identities/google` `{idToken}` | 201 |
+| `POST /api/v1/accounts/{accountId}/identities/apple` `{identityToken, rawNonce, authorizationCode?}` | 201 |
+| `DELETE /api/v1/accounts/{accountId}/identities/{identityId}` | 204 |
+
+Rules: the provider email does not have to match the account email. Subject owned by another account: 409 `IDENTITY_IN_USE`. The account already has an identity of that provider (a different subject): 409 `METHOD_ALREADY_LINKED` (one Google and one Apple per account). Unlink: unknown id or another account's identity gives 404; the only identity gives 409 `LAST_LOGIN_METHOD`; the password identity cannot be unlinked here (409 `PASSWORD_NOT_UNLINKABLE`). Unlinking Apple revokes the Apple token (failure is logged, unlink still happens).
+
+### Apple token exchange and revocation
+- Settings: `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` (PEM text of the `.p8`, for Render; literal `\n` is accepted) or `APPLE_PRIVATE_KEY_PATH` (local file). **None set:** one startup WARN, exchange and revoke are skipped, everything else works. **Set but incomplete or malformed: the app refuses to start** (message names the setting, never the key).
+- Client secret: ES256 JWT, header `kid` = key id, `iss` = team id, `iat`, `exp` = +5 min, `aud` = `https://appleid.apple.com`, `sub` = the client id the token was issued for (the identity token's `aud`).
+- With an `authorizationCode` (sign-in, signup, link): `POST https://appleid.apple.com/auth/token` → `refresh_token`, stored in `auth_identity.provider_refresh_token_enc` as `FieldEncryptor(clientId + "\n" + refreshToken)` (the client id is kept because revoke needs it). For a new person the encrypted value rides in the signup token until `complete`. A failed exchange is logged (WARN, exception type only) and never blocks sign-in.
+- Revoke: `POST https://appleid.apple.com/auth/revoke` (`client_id`, `client_secret`, `token`, `token_type_hint=refresh_token`) when the Apple identity is unlinked and, through an `AccountDeletionListener`, **before an account is deleted**. A revoke failure is logged and **never stops the deletion** (KVKK).
+- Both calls go through the `AppleAuthClient` interface (`HttpAppleAuthClient` with Spring `RestClient`, 3 s / 5 s timeouts); tests use a fake.
+
+### Apple server-to-server notifications
+`POST /api/v1/auth/apple/notifications` with `{"payload": "<JWT>"}`. Register the URL in the Apple developer console. The JWT is verified like an identity token (Apple JWKS, `iss`, `aud` in `APPLE_CLIENT_IDS`, `exp`); its `events` claim is a JSON string with `type` and `sub`.
+- `consent-revoked` and `account-delete`: that APPLE identity is **deleted** and **all sessions of the account end** (refresh tokens revoked, `token_version + 1`). **The account is not deleted automatically.** If it was the only login method the person can still get back in by signing in with Google or Apple again with the same (verified) email, which links automatically; for a password-less account with no other method that is the only way. Deleting the whole account stays the person's own action.
+- `email-disabled` / `email-enabled`: no action (we store no Apple relay settings).
+- Valid payload: always 200 (also for unknown subjects and unknown types: idempotent). Invalid signature / `iss` / `aud` / expired / unreadable `events`: 400 `INVALID_NOTIFICATION`.
+
+### Re-authentication for deletion
+`DELETE /api/v1/accounts/{accountId}` also accepts `googleIdToken`, or `appleIdentityToken` + `rawNonce`. The token must be valid, its subject must be an identity of **this** account and its `iat` must be **within the last 5 minutes** (the client signs in with the provider again right before). Failure: 403 `REAUTHENTICATION_FAILED`. Password and email code options stay as before. A social-only account may use the provider token instead of the email code.
+
+### Part 2 error codes
+401 `INVALID_SOCIAL_TOKEN`, `INVALID_SIGNUP_TOKEN` · 400 `SOCIAL_EMAIL_MISSING`, `INVALID_NOTIFICATION` · 403 `ACCOUNT_DISABLED` · 409 `ACCOUNT_EXISTS_UNVERIFIED`, `ACCOUNT_EXISTS`, `IDENTITY_IN_USE`, `METHOD_ALREADY_LINKED`, `LAST_LOGIN_METHOD`, `PASSWORD_NOT_UNLINKABLE` · 503 `PROVIDER_NOT_CONFIGURED`.
+
+### Part 2 settings
+| Variable | Meaning |
+|---|---|
+| `GOOGLE_CLIENT_IDS` | comma separated Google OAuth client ids (web, iOS, Android) |
+| `APPLE_CLIENT_IDS` | comma separated Apple app ids (bundle id) and / or Services IDs |
+| `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` or `APPLE_PRIVATE_KEY_PATH` | for token exchange and revocation; all or none |
+
+All optional. Tests ignore these settings (they are blanked in `PostgisTestBase`).
+
+## Not done / open
+- Old expired refresh tokens and used codes are not purged yet (needs a scheduled job).
+- No check of passwords against leaked-password lists.
+- Mail sending is synchronous and untested against a real SMTP server (tests never do).
+- Terms / privacy versions are stored as given (up to 20 characters); there is no list of valid versions yet.

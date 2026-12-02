@@ -17,9 +17,10 @@ _Last updated: 2026-12-02_
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
 | 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5 sports; V7 adds 4 more course types: now 22 categories, 152 branches, 116 sub-branches, 83 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql`, `V7__course_types_and_new_branches.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md`, `docs/research/course-types.md` |
 | 4d. Repositories + DB tests | ✅ Done: repositories (46, minimal; methods added per feature) · DB tests (10, Testcontainers + PostGIS, all pass; skip without Docker) | `src/main/java/com/courseman/api/repository/` |
+| 4e. Auth | ✅ Done on branch `feature/auth` (not merged yet): email + password, Google + Apple sign-in, our JWTs, refresh rotation, roles from DB, email codes, password reset, account deletion (Apple token revoked), linking, Apple notifications, rate limits; 76 tests | `docs/13-auth.md`, branch `feature/auth` |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
-| 4e+. Features | ⏳ | Auth first, then providers & courses, search, applications, course space, chat, stats… |
+| 4f+. Features | ⏳ | After auth: providers & courses, search, applications, course space, chat, stats… |
 
 Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small steps, each one a card on the board.
 
@@ -40,7 +41,12 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ## 3. In progress
 
-- **Courseman now has five course types.** Sport rules (doc 01–11) apply to SPORTS; rules for Sanat, Müzik, El İşi & Hobi and Eğitim are still to be discussed (which sport-specific fields, e.g. height / weight / health report, they skip). Search must filter by type. Database tests: 10, all pass (2026-12-02).
+- **Courseman now has five course types.** Sport rules (doc 01–11) apply to SPORTS; rules for the other four types are decided (2026-12-02, `docs/research/course-types.md`): height / weight, tryout and gender are sports only; health warnings optional for all; Eğitim uses grade ranges (1.–12. sınıf, university, all levels) instead of age; online allowed for all. Grade range migration + enforcement come with the course feature. Search must filter by type. Database tests: 10, all pass (2026-12-02).
+
+### Notes from the auth step
+- Decisions (2026-12-02): Argon2id passwords (BouncyCastle 1.87), our own HS256 JWTs (15 min) + rotating refresh tokens (30 days, stored hashed), roles from the database on every request. Unverified accounts can log in but are blocked until they enter the 6-digit email code. A provider's only owner can't delete their account until ownership is handed over. Sign-up answers 202 without tokens (doesn't reveal whether the email exists); the app logs in right after.
+- Email provider: chosen at deploy (owner is comparing prices). Until then the local profile prints codes to the console (account id only, no email address).
+- Owner setup: Google Cloud project "Courseman" with consent screen (testing mode) and the **web** OAuth client are done (2026-12-02); the client id goes in `.env` as `GOOGLE_CLIENT_IDS`. iOS / Android clients come with the apps. Apple: developer account exists; Team ID, Sign in with Apple key (.p8) and App ID to be created. Domain **`courseman.app`** bought (2026-12-02). Apple: App ID `com.courseman.app` (primary, Sign in with Apple) and Services ID `com.courseman.web` (web, domain `test.courseman.app`, return URL `https://test.courseman.app/auth/apple/callback`; no localhost allowed). Apple server-to-server notification URL (one per app group) is set to `https://api-test.courseman.app/api/v1/auth/apple/notifications`: **switch it to `api.courseman.app` at launch.**
 
 ### Notes from the district centre step
 - GeoNames gives a representative point (usually the district seat), not a geometric centroid. Good enough for "near me" service areas.
@@ -64,7 +70,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ## 4. Next steps (in order)
 
-1. Discuss the rules for the four non-sport types (which course fields apply), then update the requirements docs.
+1. Merge `feature/auth` (PR). Owner: finish Apple setup (App ID with Sign in with Apple, Services ID web config, .p8 key) and fill the Apple values in `.env`.
 2. First deploy of the skeleton to Render (test), connected to Neon test.
 3. API design (OpenAPI), starting with auth.
 4. Features, one by one.

@@ -29,8 +29,50 @@ spring:
       # Extension types (citext, geography) live in public.
       connection-init-sql: "SET search_path TO courseman, public"
 
+  mail:
+    # SMTP is used only when MAIL_HOST is set (provider chosen at deploy time). Otherwise local / test log the codes.
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  jackson:
+    deserialization:
+      # Unknown JSON fields are an error (400): a sign-up body with "role" can never be silently accepted.
+      fail-on-unknown-properties: true
+
 management:
   endpoints:
     web:
       exposure:
         include: health
+  health:
+    mail:
+      # The mail check would try to connect on every health call; health must not depend on the mail provider.
+      enabled: false
+
+courseman:
+  security:
+    # Base64 values. No defaults here on purpose: only the local / test profiles provide development values.
+    jwt-secret: ${JWT_SECRET:}
+    token-pepper: ${TOKEN_PEPPER:}
+    encryption-key: ${ENCRYPTION_KEY:}
+    # Comma separated list of exact origins (the web app). Empty = no cross-origin access.
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  mail:
+    from: ${MAIL_FROM:}
+  social:
+    # Optional. Comma separated client ids; without them the Google / Apple endpoints answer 503 PROVIDER_NOT_CONFIGURED.
+    google-client-ids: ${GOOGLE_CLIENT_IDS:}
+    apple-client-ids: ${APPLE_CLIENT_IDS:}
+    # Optional Apple key (.p8) for token exchange and revocation: PEM contents (Render) or a file path (local).
+    apple-team-id: ${APPLE_TEAM_ID:}
+    apple-key-id: ${APPLE_KEY_ID:}
+    apple-private-key: ${APPLE_PRIVATE_KEY:}
+    apple-private-key-path: ${APPLE_PRIVATE_KEY_PATH:}

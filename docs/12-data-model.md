@@ -87,15 +87,18 @@ How the account signs in. One account can have several (email + Google, doc 08).
 | account_id | FK → account, cascade | |
 | method | varchar | `EMAIL_PASSWORD` \| `GOOGLE` \| `APPLE` |
 | subject | varchar | Google / Apple user id (`sub`); for email it's the email |
-| password_hash | varchar | Only for `EMAIL_PASSWORD` (bcrypt / argon2) |
+| password_hash | varchar | Only for `EMAIL_PASSWORD`: Argon2id (doc 13) |
+| provider_email | citext | V8. Email reported by Google / Apple. Null for `EMAIL_PASSWORD` |
+| provider_refresh_token_enc | varchar(1024) | V8. Apple refresh token, AES-256-GCM encrypted (`FieldEncryptor`, key version prefix) |
+| last_used_at | timestamptz | V8. Last sign-in with this identity |
 | UNIQUE (method, subject) | | |
 
 ### `refresh_token`
-| id, account_id (cascade), **token_hash** (never the token itself), family_id (for rotation / reuse detection), expires_at, revoked_at, created_at |
+| id, account_id (cascade), **token_hash** (never the token itself; HMAC-SHA256 of the token with a server pepper), family_id (for rotation / reuse detection), expires_at, revoked_at, created_at, **used_at** (set when rotated; V8), **device_label** varchar(100) (optional, client supplied; V8) |
 
 ### `one_time_code`
 Email verification and password reset (login checklist §6).
-| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD`), code_hash, expires_at, used_at, failed_attempts |
+| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD` \| `DELETE_ACCOUNT`; the last one added in V8), code_hash, expires_at, used_at, failed_attempts |
 
 ### `device_token`
 Push notification targets.

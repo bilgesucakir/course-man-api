@@ -61,6 +61,18 @@ teog → LGS; üniversite sınavı → YKS; ielts, toefl → İngilizce; saz →
 - **TEOG is an alias of LGS** (the old exam name people still search for).
 - Slugs are ASCII-folded and lowercase; no new branch slug collides with an existing one.
 
-## Open: rules for the non-sport types
+## Rules for the non-sport types (decided 2026-12-02)
 
-Several course fields were designed for sports: height / weight limits, health warnings, health report required, tryout, equipment, disability approach. Whether they apply to ART, MUSIC, CRAFTS_HOBBIES and EDUCATION (hidden, optional or required) is **to be discussed later**. Until then the sport-specific health report fields are understood to apply only to `SPORTS`; this is not enforced yet.
+| Field | SPORTS | ART, MUSIC, CRAFTS_HOBBIES | EDUCATION |
+|---|---|---|---|
+| Height / weight in applications | Yes | No | No |
+| Health warnings (`health_warnings`) | Optional, filled by the provider | Optional, filled by the provider | Optional, filled by the provider |
+| Tryout (`tryout_required`) | Yes | No (always false) | No (always false) |
+| Gender (girls / boys / mixed) | Yes | No: always mixed | No: always mixed |
+| Who the course is for | Age range | Age range | **Grade range** instead of age |
+| Online (`location_mode = ONLINE`) | Yes | Yes | Yes |
+
+- **Grades for EDUCATION:** 1st to 12th grade (1.–12. sınıf), university, and "all levels". A course gives a grade range (e.g. 9.–12. sınıf).
+- `ONLINE` already exists as a location mode, so no schema change is needed for it.
+- **To confirm:** "health report required" is understood as sports only, like height / weight.
+- **Not built yet.** The grade range needs a migration (new course columns and CHECK rules) and the service must enforce the table above. That comes after auth, with the course feature.
