@@ -4,11 +4,13 @@ import jakarta.servlet.http.HttpServletRequest;
 
 /**
  * The client address used for rate limits.
- * <p>Only the TCP peer address is used. Headers such as X-Forwarded-For or CF-Connecting-IP are ignored on purpose:
- * until our own reverse proxy is set up and the server is told to trust only that proxy, a client could send any
- * value and get a fresh limit on every request. When the app is deployed behind a proxy, the proxy setting
- * (server.forward-headers-strategy / trusted proxies) is added together with the deploy, and this method keeps working
- * because the servlet container then rewrites the remote address from the trusted proxy's header.
+ * <p>Only {@code getRemoteAddr()} is used; this class never reads headers itself. On profile prod (Render) Tomcat's
+ * RemoteIpValve (application-prod.yml: server.forward-headers-strategy native + server.tomcat.remoteip) rewrites the
+ * remote address from X-Forwarded-For, but only when the TCP peer is a trusted internal proxy (private ranges, i.e.
+ * Render's load balancer). Headers from any other peer are ignored, so a client cannot choose its own address.
+ * Locally and in tests there is no proxy and the TCP peer is used.
+ * <p>The API DNS record is "DNS only" at Cloudflare. If it is ever proxied through Cloudflare, CF-Connecting-IP
+ * handling must be added first (docs/setup/render.md); until then do not turn the proxy on.
  */
 public final class ClientIp {
 

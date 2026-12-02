@@ -68,7 +68,7 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 | Env | Runs on | Database | Used for |
 |---|---|---|---|
 | **local** | Developer machine | The Neon test DB (or a Neon branch of it), optionally local Postgres in Docker | Day-to-day development |
-| **test** | Render (free service, sleeps when idle) | Neon Free project `courseman-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. |
+| **test** | Render (free service, sleeps when idle) | Neon Free project `courseman-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. **Decided 2026-12-02:** for now there is only ONE live environment (API `https://api.courseman.app`, web `https://courseman.app`, Render Starter + the Neon project we have); a separate prod setup with its own DB comes later, before launch. |
 | **prod** | Render (paid, always on) | Neon Launch project `courseman-prod` (Frankfurt) | Real users. **Set up later**, just before the first real users. |
 
 **How it's set up**
@@ -76,7 +76,8 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 - Schema changes are Flyway migrations, applied the same way in every environment.
 - Secrets (DB password, JWT signing key, Google/Apple sign-in, email, push) are Render environment variables, never in git. Each environment has its own values.
 - Deploys: push to `main` → test deploys automatically. Prod deploys on a release tag (e.g. `v1.0.0`) or by hand.
-- Domain: **`courseman.app`** (bought 2026-12-02; `.app` is HTTPS-only). Addresses (Cloudflare DNS): API `api-test.courseman.app` / `api.courseman.app`, web `test.courseman.app` / `courseman.app`. Emails from `no-reply@courseman.app`.
+- Domain: **`courseman.app`** (bought 2026-12-02; `.app` is HTTPS-only). Addresses (Cloudflare DNS, API record **DNS only**): API `api.courseman.app`, web `courseman.app` (the earlier `test.*` names are replaced). Emails from `no-reply@courseman.app` via Brevo SMTP (free: 300/day).
+- **Deploy files:** `Dockerfile` (multi-stage, Temurin 21, non-root), `.dockerignore`, `render.yaml` (Render Blueprint: Docker, Frankfurt, Starter, autoDeploy from `main`, secrets `sync: false`), `application-prod.yml` (forwarded headers trusted only from Render's internal proxy, no stack traces, health only). Guide: [setup/render.md](setup/render.md).
 - Third parties are separate per environment: OAuth client IDs / redirect URLs, Firebase project, email sandbox in test.
 - Never copy prod data into test (KVKK, minors' data).
 

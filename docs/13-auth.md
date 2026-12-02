@@ -77,7 +77,7 @@ Always `{ "code": "...", "message": "..." }`; messages are fixed texts and never
 
 ## Rate limits
 
-In memory, fixed windows, **one instance only** (counters reset on restart and are not shared). Keys are hashed; expired entries are swept once a minute; at most 100 000 keys are tracked (a full table answers 429 for new keys). The client address is `request.getRemoteAddr()` only: forwarded headers are ignored until our own proxy is set up at deploy time (then the proxy setting is added and this keeps working).
+In memory, fixed windows, **one instance only** (counters reset on restart and are not shared). Keys are hashed; expired entries are swept once a minute; at most 100 000 keys are tracked (a full table answers 429 for new keys). The client address is `request.getRemoteAddr()` only. On prod (Render) Tomcat rewrites it from `X-Forwarded-For` only when the TCP peer is an internal proxy (`application-prod.yml`); the API DNS record must stay DNS only at Cloudflare (a Cloudflare proxy would need `CF-Connecting-IP` handling first, see `docs/setup/render.md`).
 
 | Rule (settings `courseman.rate-limit.*`) | Default |
 |---|---|
