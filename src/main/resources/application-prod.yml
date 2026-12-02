@@ -4,3 +4,46 @@
 # (or with a known development value). See docs/13-auth.md.
 
 # springdoc (OpenAPI / Swagger UI) stays OFF here: it is disabled in application.yml and must never be enabled in prod.
+
+server:
+  shutdown: graceful
+  # Behind Render's load balancer. "native" lets Tomcat's RemoteIpValve rewrite the remote address from X-Forwarded-For,
+  # but ONLY when the TCP peer matches internal-proxies (private ranges). A header sent by a client connecting from
+  # anywhere else is ignored, so getRemoteAddr() (ClientIp) stays trustworthy. The API DNS record is "DNS only" at
+  # Cloudflare; if it is ever proxied, CF-Connecting-IP handling must be added (docs/setup/render.md).
+  forward-headers-strategy: native
+  tomcat:
+    remoteip:
+      remote-ip-header: x-forwarded-for
+      protocol-header: x-forwarded-proto
+      internal-proxies: '10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|169\.254\.\d{1,3}\.\d{1,3}|127\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3}|0:0:0:0:0:0:0:1|::1'
+  error:
+    include-stacktrace: never
+    include-message: never
+    include-binding-errors: never
+    include-exception: false
+
+spring:
+  jpa:
+    show-sql: false
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
+    org.springframework.web: WARN
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

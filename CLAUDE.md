@@ -156,6 +156,7 @@ Use these Claude Code skills where they fit:
 | [docs/16-api-courses.md](docs/16-api-courses.md) | Course endpoints (provider side): fields, type-rule matrix, lifecycle, permissions, error codes, what is deferred |
 | [API docs (Swagger)](docs/13-auth.md#api-docs-swagger) | Local URL `http://localhost:8080/swagger-ui/index.html`; off in prod |
 | [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `courseman` schema, extensions, roles |
+| [docs/setup/render.md](docs/setup/render.md) | Deploying to Render (Docker, env vars, domain `api.courseman.app`) and Brevo email setup |
 | [docs/COSTS.md](docs/COSTS.md) | What the project has cost so far and what it costs to run (update on every purchase or plan change) |
 | [docs/research/](docs/research/) | Research notes (e.g. public transport data sources) |
 | [docs/checklists/api-attack-protections.md](docs/checklists/api-attack-protections.md) | **This project's** attack defences (Spring / Postgres / Vue) and release tests |
