@@ -1,5 +1,5 @@
 -- V10: courses (API step 3, docs 12, 16 and research/course-types.md).
--- Runs in schema "courseman" (Flyway default schema). No course rows exist yet, so every constraint can be added directly.
+-- Runs in schema "kursbul" (Flyway default schema). No course rows exist yet, so every constraint can be added directly.
 
 -- 1. Lifecycle: a third status, ARCHIVED (ended courses stay for history, not editable, not in search). DRAFT <-> PUBLISHED -> ARCHIVED.
 alter table course drop constraint ck_course_status;

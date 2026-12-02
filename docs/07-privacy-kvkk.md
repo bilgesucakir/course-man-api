@@ -6,7 +6,7 @@ The platform targets Turkey, so it has to comply with **KVKK** (Kişisel Veriler
 
 ## Right to deletion
 
-When a **user** or a **provider** asks for their data to be deleted, it has to be deleted.
+When a **user** or a **provider** asks for their data to be deleted, it has to be deleted. **Built so far** ([doc 13](13-auth.md), [doc 15](15-api-providers.md)): account deletion and provider deletion (owner, with re-authentication). Deleting applications, course spaces and chats comes with the steps that create them (API steps 6–8); the 2-year retention jobs are **to be built**.
 
 ### User deletion
 - Delete the user account and personal profile.
@@ -17,7 +17,7 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 
 ### Provider deletion
 - Delete the provider page, courses, locations, course spaces, announcements and events.
-- ✅ **Delete all applications to its courses too** (decided 2026-11-28). Affected users are notified ("This course is no longer on Courseman").
+- ✅ **Delete all applications to its courses too** (decided 2026-11-28). Affected users are notified ("This course is no longer on Kursbul").
 - Chats with the provider: delete them, or anonymise the provider side (decide in phase 2).
 - Reviews of the provider's courses are deleted with the courses.
 
@@ -27,22 +27,23 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 
 ## Data about minors
 
-- Under-18 applicants are entered by a guardian. Get **explicit consent** from the guardian when submitting.
+- Under-18 applicants (most learners in sports, music, art and school lessons) are entered by a guardian. Get **explicit consent** from the guardian when submitting.
 - ✅ **Accounts are 18+ only** (decided 2026-11-28). Under-18 sign-ups are rejected, and minors exist only as applicants under a guardian's account.
 
 ## Possibly sensitive data
 
-- **Height and weight are always on the application form** (decided 2026-11-28). They may count as health-related data, a *special category* under KVKK with stricter rules. So:
+- **Height and weight are on the application form for SPORTS courses only** (decided 2026-11-28 for sports; the other four types don't ask for them, decided 2026-12-02, [research/course-types.md](research/course-types.md)). They may count as health-related data, a *special category* under KVKK with stricter rules. So:
   - collect explicit consent with a clear explanation of why (the provider uses them for grouping and fitness)
   - show them only to that course's provider, delete them with the application, and keep them out of logs
-  - ⚠️ **legal check needed** on whether they're special-category data, and whether collecting them for *every* course is proportionate
+  - ⚠️ **legal check needed** on whether they're special-category data, and whether collecting them for *every sports* course is proportionate
 - **Support needs** on the application form (doc 03) are **health data**, a special category under KVKK (Art. 6):
   - a yes/no question, with the text box shown only if yes. Never required to describe them.
   - **separate explicit consent** for this field, not bundled with the general consent
   - visible only to the provider of that course, never in search or public pages
   - deleted with the application, and kept out of logs and analytics
   - encrypted at rest at field level if possible (decide in phase 2)
-- **Health reports (*sağlık raporu*) are never collected.** A course can say one is needed, but there is no upload and no storage. The provider and the family handle it outside the app (decided 2026-11-28).
+- **Health reports (*sağlık raporu*) are never collected.** A sports course can say one is needed (sports only), but there is no upload and no storage. The provider and the family handle it outside the app (decided 2026-11-28).
+- **Health warnings** on a course (any type) are public listing information written by the provider, not personal data.
 - Provider and course disability info (what they *offer*) is **not** personal data. It's public listing information.
 
 ## Provider stats and exports (doc 10)

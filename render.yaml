@@ -4,7 +4,7 @@
 # Render has no spending cap. A merge to main deploys automatically (autoDeploy).
 services:
   - type: web
-    name: courseman-api
+    name: kursbul-api
     runtime: docker
     region: frankfurt
     plan: starter

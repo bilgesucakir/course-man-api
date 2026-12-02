@@ -1,6 +1,6 @@
 # 14. API: reference data (read-only)
 
-Package `com.courseman.api.reference` (`controller`, `service`, `dto`). Code: `ReferenceDataController`, `ReferenceDataService`.
+Package `com.kursbul.api.reference` (`controller`, `service`, `dto`). Code: `ReferenceDataController`, `ReferenceDataService`.
 
 All endpoints are `GET`, return JSON, and need a logged-in, **email-verified** account like everything else (no token: 401 `UNAUTHENTICATED`-style error body; unverified: 403 `EMAIL_NOT_VERIFIED`, see doc 13). They return DTO records, never entities. Inactive branches, sub-branches and categories are left out.
 

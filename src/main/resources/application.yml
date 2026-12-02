@@ -4,7 +4,7 @@ server:
 
 spring:
   application:
-    name: courseman-api
+    name: kursbul-api
   config:
     # Reads the local, git-ignored .env file (keys DB_URL, DB_USERNAME, DB_PASSWORD) when it exists.
     # Real environment variables (Render) still work and take precedence.
@@ -13,14 +13,14 @@ spring:
     open-in-view: false
     properties:
       hibernate:
-        default_schema: courseman
+        default_schema: kursbul
     hibernate:
       # Schema is managed by Flyway migrations. Hibernate only validates it, never changes it.
       ddl-auto: validate
   flyway:
     locations: classpath:db/migration
-    schemas: courseman
-    default-schema: courseman
+    schemas: kursbul
+    default-schema: kursbul
     create-schemas: true
   datasource:
     # Supplied through environment variables or the local .env file. No defaults on purpose.
@@ -31,7 +31,7 @@ spring:
       # Neon free plan has few connections.
       maximum-pool-size: 5
       # Extension types (citext, geography) live in public.
-      connection-init-sql: "SET search_path TO courseman, public"
+      connection-init-sql: "SET search_path TO kursbul, public"
 
   mail:
     # SMTP is used only when MAIL_HOST is set (provider chosen at deploy time). Otherwise local / test log the codes.
@@ -61,7 +61,7 @@ management:
       # The mail check would try to connect on every health call; health must not depend on the mail provider.
       enabled: false
 
-courseman:
+kursbul:
   security:
     # Base64 values. No defaults here on purpose: only the local / test profiles provide development values.
     jwt-secret: ${JWT_SECRET:}

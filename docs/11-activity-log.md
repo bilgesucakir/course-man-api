@@ -1,5 +1,7 @@
 # 11: Activity Log (history of changes)
 
+> **Built so far:** the `ActivityLogService`, written in the same transaction as the change, for providers, members, locations ([doc 15](15-api-providers.md)) and courses ([doc 16](16-api-courses.md)); auth events as in [doc 13](13-auth.md). Entries hold names of changed fields only, no values. **To be built:** application, course space, export and admin entries; the read endpoints (history views); the 2-year cleanup job. The examples below are written with sports courses but apply to every course type.
+
 **Every meaningful action is recorded** (decided 2026-11-28): by users, by providers and by platform admins. It works like a changelog or audit trail: who did what, to what, and when. Used for:
 - history views for providers and the admin (a course's change history, what happened to an application)
 - disputes and support ("I never withdrew!" → check the log)
@@ -12,7 +14,7 @@
 | Action | Example entry |
 |---|---|
 | Account created / deleted | "Account created" |
-| Application submitted | "Applied to *Volleyball 8–12 (girls)*" |
+| Application submitted | "Applied to *Volleyball 8–12 (girls)*" or "Applied to *Piyano (birebir)*" |
 | Application withdrawn | "Withdrew application" |
 | Left a course | "Left the course" |
 | Profile changed | "Changed phone number" (the field name only, **not** the old / new value) |
@@ -24,9 +26,9 @@
 | Course created / deleted | "Created course *Volleyball 13–17*" |
 | Course **changed** | "Changed price: ₺1,500 → ₺1,750", "Changed schedule", "Changed age range 13–17 → 12–16" (**old → new** for course fields, which are public listing data) |
 | Accepting applications on / off | "Closed applications" / "Opened applications" |
-| Application status changed | "Moved to *waiting for tryout*", "Rejected (reason: didn't attend the tryout)" |
-| Tryout details entered / changed | "Set tryout: 14 Dec 10:00, Kadıköy" |
-| Athlete removed from course | "Removed athlete (reason: …)" |
+| Application status changed | "Moved to *waiting for tryout*" (sports), "Rejected (reason: didn't attend the tryout)" |
+| Tryout details entered / changed (sports only) | "Set tryout: 14 Dec 10:00, Kadıköy" |
+| Student removed from course | "Removed student (reason: …)" |
 | Announcement / event posted, edited, deleted | |
 | Location / provider page changed | old → new for public fields |
 | Manager added / removed, role changed | "Added staff member", "Made X owner" |

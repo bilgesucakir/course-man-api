@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Auth and social sign-in curl examples for the Courseman API.
+# Auth and social sign-in curl examples for the Kursbul API.
 # Usage: ./auth.sh <command>   (run without arguments to list the commands)
 # Reads everything from the environment; no secrets in this file. Example:
 #   export EMAIL=test.user@example.com PASSWORD='...'

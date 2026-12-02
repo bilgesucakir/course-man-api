@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "name": "Courseman API",
+  "name": "Kursbul API",
   "type": "collection",
   "ignore": [
     "node_modules",

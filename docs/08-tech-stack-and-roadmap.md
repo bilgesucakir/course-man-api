@@ -9,7 +9,11 @@
 | API hosting | **Render** | |
 | Web app | **Vue** | Main channel for providers |
 | iOS app | **Swift** | Same App Store process the user already went through with the Wingmark iOS app |
-| Domain | **Cloudflare** | Name: **Courseman** (decided). Domain not bought yet. |
+| Repos | `kursbul-api` (this repo), `kursbul-vue-ui` (web) | The Vue web client is a separate repo. Mobile repos come later. |
+| Domain | **Cloudflare** | Name: **Kursbul** (decided 2026-12-03). Domain `kursbul.app` (bought 2026-12-02, DNS and Email Routing at Cloudflare). `info@kursbul.app` forwards to the owner through Cloudflare Email Routing. |
+| Email | **Brevo SMTP** | Free plan, 300 emails a day. Sender `no-reply@kursbul.app`, domain verified (done 2026-12-03). Guide: [setup/render.md](setup/render.md). |
+| API hosting steps | Render guide ready | Dockerfile, `render.yaml`, `application-prod.yml` and [setup/render.md](setup/render.md) are prepared. **The owner does the deploy** (not done yet). |
+| API collection | **Bruno** (`bruno/`) | Plain-text collection with curl examples, for manual testing. |
 | Android | **Kotlin + Jetpack Compose** (native, NOT Flutter) | Decided 2026-11-28 |
 | Auth | **Spring Security + JWT** | The API issues and checks its own tokens. Supabase Auth is not used. Details (access/refresh token lifetimes, revocation) go in phase 3. |
 | Login methods | **Email + password, Google, Sign in with Apple** | All three issue our own JWT after verification. Apple is required on iOS because Google sign-in is offered. |
@@ -27,7 +31,7 @@
   | Growing (hundreds of daily users) | ~$15 | ~$27 | ~$40 |
   | Worst realistic (thousands, ~4 GB RAM DB, 20 GB, 400 GB egress) | ~$46–84 | ~$87 | ~$100 (no PITR) / ~$200 (with PITR) |
 
-- **Test:** Neon **Free** plan, project `courseman-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection.
+- **Test:** Neon **Free** plan, project `kursbul-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection.
 - **Prod:** Neon **Launch** (pay per use: ~$0.106 per compute-unit-hour, storage $0.35/GB-month, 500 GB egress included then $0.10/GB, no per-query fees, no minimum). Created just before real users, after the KVKK legal check.
 - **Trade-off:** waking from sleep adds a short delay to the first query after an idle period. Acceptable for test. For prod, decide whether to turn scale-to-zero off (then it costs like the "always on" scenario, ~$20+).
 - No per-operation fees (unlike Atlas Flex). Storage and egress are minor for us because images live in R2.
@@ -40,12 +44,12 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 
 | Option | Free tier (checked 2026-11-28) | Pros | Cons |
 |---|---|---|---|
-| **Cloudflare R2** | 10 GB-month storage, 1M write ops, 10M read ops / month, **no egress fees** | Free downloads, so no surprise bill when images are viewed a lot. The domain is at Cloudflare too (e.g. `images.<domain>`). Already used for Wingmark, and covered in everything-mds `render-backend.md` | The free 10 GB is **per account**, so it's **shared with Wingmark**. Wingmark's growth uses up Courseman's room. Also one more service to configure. |
+| **Cloudflare R2** | 10 GB-month storage, 1M write ops, 10M read ops / month, **no egress fees** | Free downloads, so no surprise bill when images are viewed a lot. The domain is at Cloudflare too (e.g. `images.<domain>`). Already used for Wingmark, and covered in everything-mds `render-backend.md` | The free 10 GB is **per account**, so it's **shared with Wingmark**. Wingmark's growth uses up Kursbul's room. Also one more service to configure. |
 | **Supabase Storage** | 1 GB storage, 5 GB egress + 5 GB cached egress, 50 MB max file | Same place as the DB if we pick Supabase | Small free storage and egress, with egress charged after that. Tied to Supabase, and the free project pauses when idle. |
 
 ✅ **Decided (2026-11-28): Cloudflare R2**, with:
-- **a separate bucket per environment** (`courseman-test`, `courseman-prod`), never mixed with Wingmark's buckets
-- **API tokens scoped to those buckets only**, so a Courseman key can't touch Wingmark data
+- **a separate bucket per environment** (`kursbul-test`, `kursbul-prod`), never mixed with Wingmark's buckets
+- **API tokens scoped to those buckets only**, so a Kursbul key can't touch Wingmark data
 - images resized and re-encoded on upload (already required by the security checklist), keeping files around 100–300 KB
 - a small **storage interface** in the code (e.g. `ImageStorage`), so switching to Supabase / S3 later only means a new implementation
 - watching the shared 10 GB. If both apps together get close, R2 Standard is cheap beyond the free tier (~$0.015 / GB-month)
@@ -60,7 +64,7 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 
 ### Other pieces to choose later
 - Push: Firebase Cloud Messaging (Android + iOS) or APNs directly
-- Email: transactional email service (e.g. Resend, Postmark, SES)
+- (Email is decided: Brevo, see above.)
 - Maps / geocoding: Google Maps, Apple MapKit, OpenStreetMap / Nominatim
 
 ## Environments
@@ -68,15 +72,15 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 | Env | Runs on | Database | Used for |
 |---|---|---|---|
 | **local** | Developer machine | The Neon test DB (or a Neon branch of it), optionally local Postgres in Docker | Day-to-day development |
-| **test** | Render (free service, sleeps when idle) | Neon Free project `courseman-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. **Decided 2026-12-02:** for now there is only ONE live environment (API `https://api.courseman.app`, web `https://courseman.app`, Render Starter + the Neon project we have); a separate prod setup with its own DB comes later, before launch. |
-| **prod** | Render (paid, always on) | Neon Launch project `courseman-prod` (Frankfurt) | Real users. **Set up later**, just before the first real users. |
+| **test** | Render Starter (paid, always on, see the decision below) | Neon Free project `kursbul-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. **Decided 2026-12-02:** for now there is only ONE live environment (API `https://api.kursbul.app`, web `https://kursbul.app`, Render Starter + the Neon project we have); a separate prod setup with its own DB comes later, before launch. |
+| **prod** | Render (paid, always on) | Neon Launch project `kursbul-prod` (Frankfurt) | Real users. **Set up later**, just before the first real users. |
 
 **How it's set up**
 - One codebase. Spring profiles `local`, `test` and `prod` (`application-<profile>.yml`) only change settings.
 - Schema changes are Flyway migrations, applied the same way in every environment.
 - Secrets (DB password, JWT signing key, Google/Apple sign-in, email, push) are Render environment variables, never in git. Each environment has its own values.
-- Deploys: push to `main` → test deploys automatically. Prod deploys on a release tag (e.g. `v1.0.0`) or by hand.
-- Domain: **`courseman.app`** (bought 2026-12-02; `.app` is HTTPS-only). Addresses (Cloudflare DNS, API record **DNS only**): API `api.courseman.app`, web `courseman.app` (the earlier `test.*` names are replaced). Emails from `no-reply@courseman.app` via Brevo SMTP (free: 300/day).
+- Deploys: with the single environment of today (decided 2026-12-02) every merge to `main` deploys automatically (Render `autoDeploy`). Later, with a separate prod: test deploys from `main`, prod on a release tag (e.g. `v1.0.0`) or by hand.
+- Domain: **`kursbul.app`** (bought 2026-12-02; `.app` is HTTPS-only). Addresses (Cloudflare DNS, API record **DNS only**): API `api.kursbul.app`, web `kursbul.app` (the earlier `test.*` names are replaced). Emails from `no-reply@kursbul.app` via Brevo SMTP (free: 300/day).
 - **Deploy files:** `Dockerfile` (multi-stage, Temurin 21, non-root), `.dockerignore`, `render.yaml` (Render Blueprint: Docker, Frankfurt, Starter, autoDeploy from `main`, secrets `sync: false`), `application-prod.yml` (forwarded headers trusted only from Render's internal proxy, no stack traces, health only). Guide: [setup/render.md](setup/render.md).
 - Third parties are separate per environment: OAuth client IDs / redirect URLs, Firebase project, email sandbox in test.
 - Never copy prod data into test (KVKK, minors' data).
@@ -98,12 +102,12 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 
 | Phase | Output |
 |---|---|
-| 1. Requirements | These docs ✅ |
-| 2. Data structures | Domain model, entities, relations |
-| 3. API design | Endpoints, auth and roles, validation, errors, pagination, search |
-| 4. API implementation | Spring Boot project, DB migrations, tests, in small steps (skeleton + test deploy first) |
-| 5. Deploy | API on Render (test, then prod), DB live, environment config |
-| 6. Clients | Provider web app (Vue) first, then iOS and Android |
+| 1. Requirements | These docs ✅ (written sports-only first, updated for the 5 course types 2026-12-03) |
+| 2. Data structures | Domain model, entities, relations ✅ ([doc 12](12-data-model.md), migrations V1–V10) |
+| 3. API design | Endpoints, auth and roles, validation, errors, pagination, search. Done per feature as the API is built (docs 13–16 so far) |
+| 4. API implementation | Spring Boot project, DB migrations, tests, in small steps. **Done:** skeleton, migrations, reference data, auth ([13](13-auth.md)), reference endpoints ([14](14-api-reference-data.md)), providers ([15](15-api-providers.md)), courses ([16](16-api-courses.md)). **Next:** step 4 users and applicants, then search, applications, course space, chat / reviews / reports, stats / activity log / admin |
+| 5. Deploy | API on Render (test, then prod), DB live, environment config. **Prepared** (Render guide, `render.yaml`, Dockerfile); the owner deploys next |
+| 6. Clients | Provider web app (Vue, `kursbul-vue-ui`, login skeleton done) first, then iOS and Android |
 | Deferred | Provider billing and plan prices (the feature-gating mechanism is built in from the start) |
 
 ## Business model
@@ -126,5 +130,5 @@ The pricing isn't known yet, so **the structure must be flexible from day one**:
   - `FEATURED_PLACEMENT`
 - **Checked on the server**, on every request that uses a gated feature (the web or app hiding a button is not protection, as in the security rules). A blocked call returns a clear error ("Not included in your plan").
 - Plans and their features live in **data** (DB tables or config), not hard-coded `if (club)` checks. That way the pricing can change later without rewriting code.
-- In the MVP every provider can be on one default plan with everything on. The mechanism exists, the limits come later.
+- In the first release every provider is on one default plan with everything on (`DEFAULT` plan, built in API step 2). The mechanism exists, the limits (`MAX_COURSES`, `MAX_MANAGERS`…) come with the first limited plan.
 - User features are **never** gated by payment.

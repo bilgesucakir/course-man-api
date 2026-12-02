@@ -1,14 +1,14 @@
 -- V1: initial schema (doc 12, docs/setup/neon.md).
 -- Enum columns are varchar + CHECK; keep the CHECK lists in sync with the Java enums.
 
-create schema if not exists courseman;
+create schema if not exists kursbul;
 
--- Extensions live in public. The app's search path is "courseman, public".
+-- Extensions live in public. The app's search path is "kursbul, public".
 create extension if not exists postgis with schema public;
 create extension if not exists citext with schema public;
 create extension if not exists pg_trgm with schema public;
 
-set search_path to courseman, public;
+set search_path to kursbul, public;
 
 -- ---------------------------------------------------------------------------
 -- Reference data (int identity ids)

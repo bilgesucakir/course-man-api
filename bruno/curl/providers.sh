@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Providers, locations, service areas, invitations and members curl examples for the Courseman API.
+# Providers, locations, service areas, invitations and members curl examples for the Kursbul API.
 # Usage: ./providers.sh <command>   (run without arguments to list the commands)
 # Reads everything from the environment; no secrets in this file. Example:
 #   export EMAIL=test.user@example.com PASSWORD='...'

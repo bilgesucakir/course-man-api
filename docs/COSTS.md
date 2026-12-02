@@ -1,14 +1,15 @@
 # Costs
 
-What Courseman costs to build and run. Update this file whenever something is bought, a plan changes, or a free tier is outgrown. Prices in US dollars unless noted.
+What Kursbul costs to build and run. Update this file whenever something is bought, a plan changes, or a free tier is outgrown. Prices in US dollars unless noted.
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-03_
 
 ## Paid so far
 
 | Date | What | Paid | Renews | Notes |
 |---|---|---|---|---|
-| 2026-12-02 | Domain `courseman.app` (Cloudflare Registrar) | $8.20 | $14.20 / year | First-year discount. Auto-renew on. WHOIS privacy included. |
+| 2026-12-02 | Domain `courseman.app` (Cloudflare Registrar), the earlier product name | $8.20 | $14.20 / year | History: bought before the rename to Kursbul. First-year discount. |
+| 2026-12-03 | Domain `kursbul.app` (Cloudflare Registrar) | to be filled in by the owner | to be filled in by the owner | Current domain. |
 
 **Total paid so far: $8.20**
 
@@ -16,15 +17,16 @@ _Last updated: 2026-12-02_
 
 | Service | Plan | Cost now | Notes |
 |---|---|---|---|
-| Domain `courseman.app` | Cloudflare Registrar | $14.20 / year from 2027-12 | |
-| Apple Developer Program | Existing membership | $99 / year | Already held by the owner (shared with other apps), so not an extra cost for Courseman. Needed for Sign in with Apple and the iOS app. |
+| Domain `kursbul.app` | Cloudflare Registrar | to be filled in by the owner | Current domain. |
+| Domain `courseman.app` | Cloudflare Registrar | $14.20 / year from 2027-12 | Old name, kept or dropped at the owner's choice. |
+| Apple Developer Program | Existing membership | $99 / year | Already held by the owner (shared with other apps), so not an extra cost for Kursbul. Needed for Sign in with Apple and the iOS app. |
 | Neon (PostgreSQL + PostGIS) | Free (test) | $0 | Prod planned on Neon Launch (usage-based, roughly from $19 / month). See doc 08. |
-| Cloudflare DNS | Free | $0 | |
+| Cloudflare DNS + Email Routing | Free | $0 | info@kursbul.app forwards to the owner. |
 | Google Cloud (Sign in with Google) | Free | $0 | OAuth sign-in has no charge. |
 | GitHub (repos, project board) | Free | $0 | |
 | Docker Desktop | Personal (free) | $0 | Free for personal use and small businesses. |
 | Render (API hosting) | Not set up yet | – | Planned: Frankfurt. Cost to be filled in at the first deploy. |
-| Email sending | Not chosen yet | – | Owner is comparing providers' prices (Resend, Brevo, Amazon SES, Postmark). |
+| Email sending (Brevo, SMTP) | Free | $0 | Own account for Kursbul, domain kursbul.app verified, 300 emails / day on the free plan. Paid plans from about $9 / month. |
 | Cloudflare R2 (images) | Not set up yet | – | Free tier: 10 GB storage, no egress fees. |
 
 ## Expected next costs
