@@ -11,10 +11,10 @@ RUN ./mvnw -B -DskipTests package && mv target/*.jar app.jar
 
 # Run stage: JRE only, non-root, just the jar.
 FROM eclipse-temurin:21.0.12_8-jre-noble
-RUN useradd --system --uid 10001 --no-create-home courseman
+RUN useradd --system --uid 10001 --no-create-home kursbul
 WORKDIR /app
-COPY --from=build --chown=courseman:courseman /build/app.jar app.jar
-USER courseman
+COPY --from=build --chown=kursbul:kursbul /build/app.jar app.jar
+USER kursbul
 EXPOSE 8080
 # Small instance defaults. Override with the JAVA_OPTS environment variable.
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"

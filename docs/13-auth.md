@@ -6,7 +6,7 @@ Status: built (branch `feature/auth`). Part 2 (Google and Apple sign-in) has its
 
 | Token | Format | Lifetime | Stored |
 |---|---|---|---|
-| Access token | JWT, HS256. Claims: `sub` = account id, `tv` = token version, `iat`, `exp`, `iss` = `courseman-api`, `jti`, `use` = `access`. **No roles, no email.** | 15 minutes | not stored |
+| Access token | JWT, HS256. Claims: `sub` = account id, `tv` = token version, `iat`, `exp`, `iss` = `kursbul-api`, `jti`, `use` = `access`. **No roles, no email.** | 15 minutes | not stored |
 | Refresh token | 32 random bytes, Base64url | 30 days | only `HMAC-SHA256(TOKEN_PEPPER)` as hex in `refresh_token.token_hash` |
 
 - On **every request** the account is loaded from the database by `sub`. The request gets 401 if the account is gone, `DISABLED`, or `tv` differs from `account.token_version`. Roles (`ROLE_USER`, `ROLE_PROVIDER_MANAGER`, `ROLE_ADMIN`) come from `account_type`; the `EMAIL_VERIFIED` authority from `email_verified_at`.
@@ -79,7 +79,7 @@ Always `{ "code": "...", "message": "..." }`; messages are fixed texts and never
 
 In memory, fixed windows, **one instance only** (counters reset on restart and are not shared). Keys are hashed; expired entries are swept once a minute; at most 100 000 keys are tracked (a full table answers 429 for new keys). The client address is `request.getRemoteAddr()` only. On prod (Render) Tomcat rewrites it from `X-Forwarded-For` only when the TCP peer is an internal proxy (`application-prod.yml`); the API DNS record must stay DNS only at Cloudflare (a Cloudflare proxy would need `CF-Connecting-IP` handling first, see `docs/setup/render.md`).
 
-| Rule (settings `courseman.rate-limit.*`) | Default |
+| Rule (settings `kursbul.rate-limit.*`) | Default |
 |---|---|
 | login: per IP / per email | 20 / 10 per 15 min |
 | code checks (verify, reset confirm, delete): per IP / per account | 30 / 10 per 15 min |
@@ -164,7 +164,7 @@ Rules: the provider email does not have to match the account email. Subject owne
 - Both calls go through the `AppleAuthClient` interface (`HttpAppleAuthClient` with Spring `RestClient`, 3 s / 5 s timeouts); tests use a fake.
 
 ### Apple server-to-server notifications
-`POST /api/v1/auth/apple/notifications` with `{"payload": "<JWT>"}`. Register the URL in the Apple developer console. The JWT is verified like an identity token (Apple JWKS, `iss`, `aud` in `APPLE_CLIENT_IDS`, `exp`); its `events` claim is a JSON string with `type` and `sub`.
+`POST /api/v1/auth/apple/notifications` with `{"payload": "<JWT>"}`. Register the URL in the Apple developer console: notification URL `https://api.kursbul.app/api/v1/auth/apple/notifications`, return URL `https://kursbul.app/auth/apple/callback`; App ID `com.kursbul.app`, Services ID `com.kursbul.web`. The JWT is verified like an identity token (Apple JWKS, `iss`, `aud` in `APPLE_CLIENT_IDS`, `exp`); its `events` claim is a JSON string with `type` and `sub`.
 - `consent-revoked` and `account-delete`: that APPLE identity is **deleted** and **all sessions of the account end** (refresh tokens revoked, `token_version + 1`). **The account is not deleted automatically.** If it was the only login method the person can still get back in by signing in with Google or Apple again with the same (verified) email, which links automatically; for a password-less account with no other method that is the only way. Deleting the whole account stays the person's own action.
 - `email-disabled` / `email-enabled`: no action (we store no Apple relay settings).
 - Valid payload: always 200 (also for unknown subjects and unknown types: idempotent). Invalid signature / `iss` / `aud` / expired / unreadable `events`: 400 `INVALID_NOTIFICATION`.

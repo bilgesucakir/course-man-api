@@ -4,7 +4,7 @@ Click-by-click guide for the owner. Facts checked 2026-12-02; dashboards change,
 
 > **Never paste a secret into chat, an issue, a commit or a file in this repo.** Secrets go into your password manager and into the Render dashboard only. Never reuse a value from your local `.env`.
 
-**Decided 2026-12-02:** one environment for now. API `https://api.courseman.app`, web `https://courseman.app`. (The earlier `test.*` / `api-test.*` names are replaced.) A separate prod setup with its own Neon database comes later, before launch.
+**Decided 2026-12-02:** one environment for now. API `https://api.kursbul.app`, web `https://kursbul.app`. (The earlier `test.*` / `api-test.*` names are replaced.) A separate prod setup with its own Neon database comes later, before launch.
 
 **Money facts:** the **Starter** instance is paid and always on (**check** the price at render.com/pricing and note it in `docs/COSTS.md`). Render has **no spending cap**. **Every merge to `main` is a deploy** (autoDeploy).
 
@@ -22,12 +22,16 @@ DB_URL=jdbc:postgresql://ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=requi
 
 Free plan: **300 emails/day**. Enough for sign-up codes while we are small.
 
+**Status: DONE (2026-12-03).** The owner set this up: domain `kursbul.app` verified, sender "Kursbul App <no-reply@kursbul.app>", SMTP key created. The steps below stay as a record (and for prod later).
+
 1. Create an account at brevo.com.
-2. **Senders, domains & dedicated IPs → Domains → Add a domain:** `courseman.app`.
-3. Brevo shows DNS records: the **Brevo code** (TXT), **DKIM** (TXT or CNAME) and a **DMARC** TXT. Easiest: the **Cloudflare one-click option** (Brevo asks you to sign in to Cloudflare and adds the records). Otherwise add each record by hand in Cloudflare → `courseman.app` → DNS (set to **DNS only**). Then click **Authenticate** in Brevo.
-4. **Senders:** add `no-reply@courseman.app` as a sender.
+2. **Senders, domains & dedicated IPs → Domains → Add a domain:** `kursbul.app`.
+3. Brevo shows DNS records: the **Brevo code** (TXT), **DKIM** (TXT or CNAME) and a **DMARC** TXT. Easiest: the **Cloudflare one-click option** (Brevo asks you to sign in to Cloudflare and adds the records). Otherwise add each record by hand in Cloudflare → `kursbul.app` → DNS (set to **DNS only**). Then click **Authenticate** in Brevo.
+4. **Senders:** add `no-reply@kursbul.app` as a sender.
 5. **SMTP & API → SMTP:** note the **SMTP login** (shown there) and click **Generate a new SMTP key**. Copy it once into your password manager.
-6. Values for Render: `MAIL_HOST=smtp-relay.brevo.com`, `MAIL_PORT=587` (STARTTLS, already required in `application.yml`), `MAIL_USERNAME` = the SMTP login, `MAIL_PASSWORD` = the SMTP key, `MAIL_FROM=no-reply@courseman.app`.
+6. Values for Render: `MAIL_HOST=smtp-relay.brevo.com`, `MAIL_PORT=587` (STARTTLS, already required in `application.yml`), `MAIL_USERNAME` = the SMTP login, `MAIL_PASSWORD` = the SMTP key, `MAIL_FROM=no-reply@kursbul.app`.
+
+**DNS note (one SPF only):** Cloudflare Email Routing already adds an SPF record. A domain may have only ONE SPF TXT record, so never add a second one. If Brevo ever asks for SPF, change the existing record to `v=spf1 include:_spf.mx.cloudflare.net include:spf.brevo.com ~all`. Current records: Brevo DKIM CNAMEs, the brevo-code TXT, one DMARC, one shared SPF.
 
 ## 3. Generate the three secrets (PowerShell)
 
@@ -44,7 +48,7 @@ Use one for `JWT_SECRET`, one for `TOKEN_PEPPER`, one for `ENCRYPTION_KEY` (this
 ## 4. Create the Render service
 
 1. Sign up at render.com (GitHub sign-in is fine) and create a **workspace**. Add a payment card (Starter is paid).
-2. **New → Blueprint**, connect the GitHub repo `bilgesucakir/course-man-api`, branch `main`. Render reads `render.yaml`: service `courseman-api`, Docker, **Frankfurt**, plan **Starter**.
+2. **New → Blueprint**, connect the GitHub repo `bilgesucakir/kursbul-api`, branch `main`. Render reads `render.yaml`: service `kursbul-api`, Docker, **Frankfurt**, plan **Starter**.
    - Alternative: **New → Web Service → Docker**, same repo, region Frankfurt, Starter, health check path `/actuator/health`, and add the variables by hand.
 3. Render asks for every variable marked `sync: false`. Fill them in:
 
@@ -53,7 +57,7 @@ Use one for `JWT_SECRET`, one for `TOKEN_PEPPER`, one for `ENCRYPTION_KEY` (this
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | From step 1 |
 | `JWT_SECRET`, `TOKEN_PEPPER`, `ENCRYPTION_KEY` | From step 3 |
 | `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | From step 2 |
-| `CORS_ALLOWED_ORIGINS` | `https://courseman.app` (exact origins, comma separated, no `*`) |
+| `CORS_ALLOWED_ORIGINS` | `https://kursbul.app` (exact origins, comma separated, no `*`) |
 | `GOOGLE_CLIENT_IDS` | Optional. Comma separated Google client ids (web / iOS / Android). Empty: Google sign-in answers 503 |
 | `APPLE_CLIENT_IDS` | Optional. App bundle id and / or web Services ID |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID` | Optional, from the Apple developer account |
@@ -68,20 +72,20 @@ Use one for `JWT_SECRET`, one for `TOKEN_PEPPER`, one for `ENCRYPTION_KEY` (this
 - A line like `Refusing to start, invalid security settings: ...` names the missing setting (never its value). Fix it under **Environment** and Render redeploys.
 - Healthy: the deploy turns **Live** and `https://<service>.onrender.com/actuator/health` answers `{"status":"UP"}`.
 
-## 6. Custom domain `api.courseman.app`
+## 6. Custom domain `api.kursbul.app`
 
-1. Render → the service → **Settings → Custom Domains → Add**: `api.courseman.app`. Render shows the target `<service>.onrender.com`.
-2. Cloudflare → `courseman.app` → DNS → **Add record:** type **CNAME**, name `api`, target `<service>.onrender.com`, proxy status **DNS only (grey cloud)**.
+1. Render → the service → **Settings → Custom Domains → Add**: `api.kursbul.app`. Render shows the target `<service>.onrender.com`.
+2. Cloudflare → `kursbul.app` → DNS → **Add record:** type **CNAME**, name `api`, target `<service>.onrender.com`, proxy status **DNS only (grey cloud)**.
 3. Back in Render click **Verify**. Render issues the TLS certificate (a few minutes).
-4. Check `https://api.courseman.app/actuator/health` shows `UP`.
+4. Check `https://api.kursbul.app/actuator/health` shows `UP`.
 
 **Keep the record grey (DNS only).** Rate limits use the client IP from Render's `X-Forwarded-For`, trusted only from Render's internal proxy. If the record is ever proxied through Cloudflare (orange), the real client address arrives in `CF-Connecting-IP` instead and **that handling must be added to the API first** (not implemented yet), or all clients would share a few Cloudflare addresses.
 
 ## 7. What to update afterwards
 
-- **Web app:** its origin `https://courseman.app` is already in `CORS_ALLOWED_ORIGINS`. Add any further origin (comma separated) only when needed.
+- **Web app:** its origin `https://kursbul.app` is already in `CORS_ALLOWED_ORIGINS`. Add any further origin (comma separated) only when needed.
 - **Google sign-in:** nothing to change for the API (it only checks the client ids in `GOOGLE_CLIENT_IDS`).
-- **Apple sign-in:** nothing for the API itself. In the Apple developer account set the server-to-server notification URL, once that endpoint exists, to the `https://api.courseman.app/...` address from `docs/13-auth.md`.
+- **Apple sign-in:** nothing for the API itself. In the Apple developer account set the server-to-server notification URL, once that endpoint exists, to the `https://api.kursbul.app/...` address from `docs/13-auth.md`.
 - Add the Render and Brevo costs to `docs/COSTS.md`.
 
 ## 8. Good to know

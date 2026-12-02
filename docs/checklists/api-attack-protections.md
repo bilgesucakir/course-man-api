@@ -1,9 +1,9 @@
-# API Attack Protections (Courseman)
+# API Attack Protections (Kursbul)
 
 How **this project** (Spring Boot + PostgreSQL + Vue + mobile) defends against each attack.
 - The general list of 20 attacks and their defences is [attack-defense-checklist.md](attack-defense-checklist.md), copied from everything-mds.
 - Login, tokens and password reset are in [login-security-checklist.md](login-security-checklist.md).
-- This file maps those to concrete Spring and Vue choices and adds risks specific to Courseman. NoSQL injection and prompt injection don't apply (Postgres, no LLM).
+- This file maps those to concrete Spring and Vue choices and adds risks specific to Kursbul. NoSQL injection and prompt injection don't apply (Postgres, no LLM).
 
 > A review aid, not a guarantee. Re-check before every release. Subagent code is reviewed against this list.
 

@@ -1,6 +1,6 @@
 -- V8: authentication support (docs 12 and 13).
 -- Adds the DELETE_ACCOUNT code purpose, refresh token rotation fields and the columns
--- social sign-in (Google / Apple, part 2) needs. Runs in schema "courseman" (Flyway default schema).
+-- social sign-in (Google / Apple, part 2) needs. Runs in schema "kursbul" (Flyway default schema).
 
 -- One-time codes: a third purpose, "confirm deleting my account" (for accounts without a password).
 alter table one_time_code drop constraint ck_one_time_code_purpose;

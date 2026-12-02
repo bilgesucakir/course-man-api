@@ -2,11 +2,13 @@
 
 ## Course space
 
-A private area for each course. The provider can open it, and once an application is **accepted** the athlete (their user account) can see it.
+> **Status: to be built (API step 7; chat in step 8).** Written for sports. Nothing in it is sport-specific, so it applies to all five types for now. Whether the course space fits every type the same way (e.g. a one-to-one lesson with a single student) is open: doc 09, "Still open".
+
+A private area for each course. The provider can open it, and once an application is **accepted** the student (their user account) can see it.
 
 **Members**
 - **Provider staff** (managers): admin role. They post, edit and delete, and manage members.
-- **Athletes / their guardians**: read announcements. Can they reply or comment? Open.
+- **Students / their guardians**: read announcements. Can they reply or comment? Open.
 
 **Tabs** (decided 2026-11-28)
 - **Announcements**, e.g. "Today's session is cancelled", "New hours from next week", "Bring your equipment on Saturday". Maybe pinned info too (rules, what to bring, dress code).
@@ -18,7 +20,7 @@ A private area for each course. The provider can open it, and once an applicatio
 - Remove a member from the course (`REMOVED`, doc 05)
 - Close / archive the space when the course ends
 
-**Athlete / guardian actions**
+**Student / guardian actions**
 - Read announcements and events
 - **Leave the course** from inside the course space (same as "leave course" in Kurslarım, status `LEFT`, doc 05). Access to the space ends right away.
 
@@ -28,9 +30,9 @@ Every new announcement or event sends a notification to members.
 
 Events are **not a separate public page**. They live as a tab in each course space, so only that course's members and its provider staff see them.
 
-- Provider staff post events for the course: matches, tournaments the team joins, camps, open training days, end-of-season shows…
+- Provider staff post events for the course: matches, tournaments the team joins, camps, open training days, end-of-season shows, recitals, exhibitions, exam dates…
 - Each event: title, date / time, place, description, optional link (e.g. the federation's page for an official competition).
-- **No registration for official events through Courseman.** National or official competitions register through the official body (federation). The event only informs and links out.
+- **No registration for official events through Kursbul.** National or official competitions and exams register through the official body (federation, ÖSYM…). The event only informs and links out.
 - Public data sources (federation calendars) are no longer needed for now. Maybe later.
 - ✅ **Combined "Upcoming events" list in Kurslarım** (decided 2026-11-28): upcoming events from all the user's accepted courses, sorted by date, with the course name on each. It's a read-only summary. Events are still posted inside each course space.
 
@@ -45,14 +47,14 @@ Both sides get notifications.
 | Application withdrawn | Provider | push / in-app |
 | New announcement in course space | Course members | push |
 | New event in course space | Course members | push |
-| Athlete left the course / was removed | Provider / the user | push (+ email to a removed user) |
+| Student left the course / was removed | Provider / the user | push (+ email to a removed user) |
 | **New course in one of your interested branches** (decided 2026-11-28) | User | push |
 | **A course opened near you** (in your location preference: city / district, or within X km) (decided 2026-11-28) | User | push |
 | New chat message | User / provider managers | push (+ web for providers) |
 
 "New course" notifications are **opt-in** in notification preferences and **rate-limited** (e.g. a daily digest at most), so users aren't spammed when many courses open at once. If a user has both interested branches and a location set, the default is to notify only for courses that match **both**.
 
-Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cover both). Email goes through a transactional email service. → Phase 3.
+Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cover both). **Email already works** through Brevo SMTP (`no-reply@kursbul.app`, used for verification codes and invitations: [doc 13](13-auth.md), [setup/render.md](setup/render.md)). Notifications are **to be built** (API step 7).
 
 ## Contact and messaging
 
@@ -60,7 +62,7 @@ Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cove
 - **In-app chat: in the first version** (decided 2026-11-28). It doesn't replace direct contact.
 
 ### Chat (draft requirements)
-- **One-to-one threads between a user and a provider.** On the provider side, any of its managers (owner / staff) can reply, and the reply shows the provider's name. A thread can be started from a course page ("Message the provider") and is linked to that course.
+- **To be built (API step 8).** **One-to-one threads between a user and a provider.** On the provider side, any of its managers (owner / staff) can reply, and the reply shows the provider's name. A thread can be started from a course page ("Message the provider") and is linked to that course.
 - Only **logged-in** users. Accounts are 18+, so children never chat directly. The guardian's account does.
 - Text messages in v1. Images / files later (they'd go through the same upload checks and R2).
 - **Unread badges** and a **push notification** for new messages (both directions), plus a web notification for providers.

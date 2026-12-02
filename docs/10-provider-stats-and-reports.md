@@ -1,14 +1,16 @@
 # 10: Provider Stats and Reports
 
-Providers pay for Courseman (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
+Providers pay for Kursbul (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
+
+> **Status: to be built (API step 9).** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
 
 **Stats are about courses, not people** (decided 2026-11-28). They answer the questions a club asks itself, never "who is this person":
-- Are our courses full? (accepted athletes vs capacity, per course)
+- Are our courses full? (accepted students vs capacity, per course)
 - How many applications did we get, per course and per month?
-- How many joined the tryouts, and how many were accepted after them?
+- (Sports courses with tryouts) How many joined the tryouts, and how many were accepted after them?
 - How many did we reject, and why? (by rejection reason)
 - Which course is the most popular? (applications, page views, contact taps per course, compared side by side)
-- How many athletes left or were removed?
+- How many students left or were removed?
 
 All the metrics below were confirmed by the owner (2026-11-28).
 
@@ -20,8 +22,9 @@ A table with one row per course:
 | Course | Capacity | Accepted (via app) | Applications (month / season) | In review | Waiting for tryout | Rejected | Left / removed | Page views | Popularity rank |
 |---|---|---|---|---|---|---|---|---|---|
 
-- "Accepted (via app)" is shown next to capacity, e.g. "14 / 20". Athletes who joined outside the app aren't counted, and the label says so.
-- Rejections are broken down by reason (didn't attend the tryout, age doesn't fit, tryout result, course full, other, none given).
+- "Accepted (via app)" is shown next to capacity, e.g. "14 / 20". Students who joined outside the app aren't counted, and the label says so.
+- The table can be filtered or grouped by course type and lesson format. The "Waiting for tryout" column only shows for sports courses with tryouts.
+- Rejections are broken down by reason (didn't attend the tryout, age doesn't fit, tryout result, course full, other, none given). "Age doesn't fit" reads "age / grade doesn't fit" for Eğitim.
 
 ### Visibility funnel, per course and in total
 How families find the provider, step by step:
@@ -36,23 +39,23 @@ How families find the provider, step by step:
 
 Each step shows its **conversion rate** (e.g. "3% of page views become applications"), over time (week / month / season), with a comparison to the previous period.
 
-### Applications and athletes
+### Applications and students
 - Applications by status per course: submitted, in review, waiting for tryout, accepted, rejected, withdrawn
 - **Acceptance rate** and rejection reasons (from the optional reasons)
 - **Response time:** average time from application to the first status change. This nudges providers to answer quickly, which also helps families.
-- Tryout stats: invited, attended vs didn't attend (from rejection reasons), accepted after the tryout
-- **Retention:** athletes who left (`LEFT`) or were removed (`REMOVED`), per course and per month
-- Active athletes on the platform, per course
+- Tryout stats (**sports only**): invited, attended vs didn't attend (from rejection reasons), accepted after the tryout
+- **Retention:** students who left (`LEFT`) or were removed (`REMOVED`), per course and per month
+- Active students on the platform, per course
 
 ### Who applies (aggregate only, see privacy below)
-- Age distribution of applicants (e.g. 8–10: 12, 11–13: 20…)
-- Gender split
+- Age distribution of applicants (e.g. 8–10: 12, 11–13: 20…). For Eğitim courses, a grade distribution instead (how the grade is collected is open, doc 09)
+- Gender split (**sports only**; the other types are always mixed)
 - Share of applicants who said they have support needs (a count only, never details), shown only above the minimum group size
 
 ### Demand insights (the most valuable part)
 Built from **anonymous search data** across the platform, not tied to any user:
-- "**What families near you search for**": top branches / ages / days searched in the provider's districts
-- **Unmet demand:** e.g. *"Last month 140 searches for volleyball, ages 8–12, in Kadıköy, and only 2 courses matched."* This helps a provider decide which course to open next.
+- "**What families near you search for**": top course types / branches / ages (or grades) / days searched in the provider's districts
+- **Unmet demand:** e.g. *"Last month 140 searches for volleyball, ages 8–12, in Kadıköy, and only 2 courses matched."* or *"60 searches for LGS maths, 8. sınıf, in Çankaya, 1 course matched."* This helps a provider decide which course to open next.
 - Peak search days and hours
 - Accessibility demand: how often disability filters are used in the area. This encourages providers to offer inclusive courses.
 - Price context: their price compared with the **average for the same branch in the district** (aggregate, no competitor names)
@@ -72,7 +75,7 @@ Built from **anonymous search data** across the platform, not tied to any user:
 ✅ **Decided (2026-11-28): Excel for data, PDF for the summary report. No Word.**
 
 ### Report types (draft)
-1. **Applicant / athlete list per course** (Excel): name, age, guardian contact, status, date. Like a class roster.
+1. **Applicant / student list per course** (Excel): name, age (or grade), guardian contact, status, date. Like a class roster.
 2. **Monthly or season summary** (PDF): the funnel, applications, acceptance, retention, demand insights, with charts.
 3. **Raw stats export** (Excel): the dashboard numbers per course and month.
 4. Optional: the summary report **emailed automatically** each month.
@@ -84,7 +87,7 @@ Built from **anonymous search data** across the platform, not tied to any user:
 - **Applicant list exports contain personal data, including minors'.**
   - Only owner / staff of that provider, only for their own courses (ownership checks as always).
   - Before exporting, a warning: the provider becomes responsible (data controller) for the exported file under KVKK.
-  - **Health-related fields** (height, weight, support needs) are **left out by default**. Including them needs an explicit extra choice.
+  - **Health-related fields** (height and weight for sports courses, support needs) are **left out by default**. Including them needs an explicit extra choice.
   - Every export is **logged** in the activity log (doc 11).
 - Deleted users' data disappears from future stats and exports. Past aggregates without personal data can stay.
 - Store privacy answers must mention usage analytics (Apple "usage data") once we track views.

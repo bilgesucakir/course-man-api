@@ -4,7 +4,9 @@
 
 The person who **owns the account** is not always the person who **takes the course**.
 
-Example: a father creates an account and applies for his 10-year-old daughter. The account is the father's. The application form carries the daughter's name, birth date, height and weight.
+Example: a father creates an account and applies for his 10-year-old daughter (a volleyball course, a piano course or maths lessons). The account is the father's. The application form carries the daughter's name and birth date (and, for a sports course only, her height and weight).
+
+> **Status:** the account side is **built** (sign-up, login, email code, Google / Apple, deletion: [doc 13](13-auth.md)). The user profile endpoints (API step 4) and the application form (API step 6) are **to be built**. The rules below apply to all five course types unless marked **sports only** (decided 2026-12-02, [research/course-types.md](research/course-types.md)).
 
 ## Accounts are 18+ only (decided 2026-11-28)
 
@@ -22,7 +24,7 @@ Example: a father creates an account and applies for his 10-year-old daughter. T
 | Phone | ✅ (probably) | |
 | Birth date | ✅ | Used to enforce 18+ |
 | Password / auth | ✅ | Email + password, Google or Apple sign-in. Social sign-in accounts have no password. |
-| Interested branches | optional | **Decided (2026-11-28): used for notifications**, e.g. "New volleyball course opened". Multi-select from the branch list. |
+| Interested branches | optional | **Decided (2026-11-28): used for notifications**, e.g. "New volleyball course opened". Multi-select from the branch list (all five types). |
 | Location preference | optional | City / district. Used for searching without GPS **and for "a course near you opened" notifications**. |
 | Notification preferences | | Email / push on or off |
 
@@ -32,18 +34,19 @@ Filled in fresh each time the user applies. **No saved applicant profiles** (dec
 
 | Field | Required | Notes |
 |---|---|---|
-| Applicant first name | ✅ | |
+| Applicant first name | ✅ | The learner / participant / student |
 | Applicant last name | ✅ | |
 | Birth date | ✅ | Age is **computed from it**, never typed in |
-| Gender | ✅ | Needed to match gender-specific courses |
+| Gender | ✅ | Needed to match gender-specific courses (**sports only**: the other types are always mixed) |
+| School grade | **open** (Eğitim courses only) | Eğitim courses have a grade range instead of an age range, so the form would need the applicant's grade to check it. Whether and how it is asked is **not decided**: see doc 09, "Still open". |
 | Phone | | Applicant's phone. For a child, the guardian's phone is used. |
-| Height | ✅ **always on the form** (decided 2026-11-28) | ⚠️ May be health data under KVKK. See doc 07. |
-| Weight | ✅ **always on the form** | ⚠️ same |
+| Height | ✅ **on the form for SPORTS courses only** (decided 2026-11-28 for sports, narrowed 2026-12-02) | ⚠️ May be health data under KVKK. See doc 07. Not asked for ART, MUSIC, CRAFTS_HOBBIES or EDUCATION. |
+| Weight | ✅ **SPORTS courses only** | ⚠️ same |
 | Relationship to account holder | ✅ | Self / child / other (guardian) |
 | **Guardian info** | ✅ **if the applicant is under 18** | First name, last name, phone, relationship (mother / father / legal guardian). Pre-filled from the account. |
 | **Has support needs?** | ✅ (yes/no) | Decided 2026-11-28. If **yes**, a **text box** appears for the support needs, e.g. "uses a wheelchair", "hearing aid", "needs a companion". ⚠️ Health data under KVKK: separate consent, shown only to that course's provider. See doc 07. |
 | **Notes** | optional | A separate free-text field for anything else: experience, questions… |
-| Health warnings acknowledged | ✅ if the course has health warnings | Checkbox "I have read the course's health warnings", shown right below them |
+| Health warnings acknowledged | ✅ if the course has health warnings (any type) | Checkbox "I have read the course's health warnings", shown right below them |
 | Extra fields per course | ❌ | **No custom questions** (decided 2026-11-28). Anything extra goes in the **notes** field. |
 
 ### Guardian rule
@@ -54,6 +57,6 @@ Filled in fresh each time the user applies. **No saved applicant profiles** (dec
 ## Age and gender checks (decided 2026-11-28: hard blocks)
 
 Enforced by the API, not only in the app:
-- The applicant's age must fall within the course's age range. Otherwise the application **can't be submitted**, with a clear message ("This course is for ages 8–12").
-- The applicant's gender must match the course's gender, unless the course is for all genders. Otherwise it's blocked the same way.
-- Search with an age or gender filter already hides courses that don't fit.
+- The applicant's age must fall within the course's age range. Otherwise the application **can't be submitted**, with a clear message ("This course is for ages 8–12"). For **Eğitim** the applicant's **school grade** must fall within the course's grade range instead (the exact check is not decided: doc 09, "Still open").
+- The applicant's gender must match the course's gender, unless the course is for all genders. Only sports courses can be gender-specific, so this check only ever blocks on SPORTS courses. Otherwise it's blocked the same way.
+- Search with an age (or grade) or gender filter already hides courses that don't fit.

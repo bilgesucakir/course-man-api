@@ -1,5 +1,5 @@
 -- V9: providers, managers, locations (API step 2, docs 12 and 15).
--- Runs in schema "courseman" (Flyway default schema).
+-- Runs in schema "kursbul" (Flyway default schema).
 
 -- 1. Seed plan DEFAULT: every feature enabled, no limits (null = unlimited). New providers get this plan (doc 12, section 12).
 insert into plan (id, code, name, active)

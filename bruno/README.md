@@ -1,6 +1,6 @@
-# Courseman API: Bruno collection
+# Kursbul API: Bruno collection
 
-A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Courseman API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
 
 ## Setup
 
@@ -47,7 +47,7 @@ Use the environment **local-provider** (PROVIDER_MANAGER, provider.manager@examp
 ## Google and Apple tokens
 
 - **Google:** the ID token must come from a real Google sign-in in the web app (Google Identity Services, a client id listed in `GOOGLE_CLIENT_IDS`). Copy the `idToken` into `googleIdToken` right away (it expires within about an hour), then run `03 Social sign-in / Google sign-in`. `SIGNUP_REQUIRED` stores `signupToken` (valid 10 minutes); fill `birthDate` etc. and run `Complete social sign-up`.
-- **Apple:** only works on test.courseman.app, not on localhost. Create a random `rawNonce`, give Apple its lowercase hex SHA-256, then put the identity token in `appleIdentityToken` and the raw nonce in `rawNonce`.
+- **Apple:** only works on kursbul.app, not on localhost. Create a random `rawNonce`, give Apple its lowercase hex SHA-256, then put the identity token in `appleIdentityToken` and the raw nonce in `rawNonce`.
 - Without client ids configured the API answers 503 `PROVIDER_NOT_CONFIGURED`; an invalid token gives 401 `INVALID_SOCIAL_TOKEN`.
 - `Apple notification` has a placeholder payload: expect 400 `INVALID_NOTIFICATION` unless you paste a real Apple-signed JWT.
 

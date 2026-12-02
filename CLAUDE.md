@@ -1,23 +1,25 @@
-# Courseman — API
+# Kursbul — API
 
-> Name: **Courseman** (from "sport management"), decided 2026-11-28. The domain is still to be bought at Cloudflare.
+> Name: **Kursbul** (decided 2026-12-03, one name everywhere). Domain `kursbul.app` (Cloudflare).
 
 ## What this project is
 
-Courseman is a platform that **connects families and students with course providers** (sports, art, music, crafts & hobbies, and education/tutoring):
+Kursbul is a platform where **families and students find and apply to courses**, and **providers publish their courses and manage the applications**. No payments or bookings happen in the app. There are **five course types**: Spor (`SPORTS`), Sanat (`ART`), Müzik (`MUSIC`), El İşi & Hobi (`CRAFTS_HOBBIES`) and Eğitim (`EDUCATION`: school lessons, YKS / LGS / KPSS prep, languages, computing). Hierarchy: **type → category → branch → sub-branch**. A course is either one-to-one (*birebir*, `ONE_TO_ONE`) or group (`GROUP`).
 
-- **Users** are students and their families looking for a sports course. They don't know what is offered where, for which branch (sport), for which age, or at what price.
-- **Providers** offer the courses. A provider can be a sports club, a sports school, or one person (an instructor, PT, coach) working alone.
+- **Users** are students and their families looking for a course. They don't know what is offered where, for which branch, for which age or grade, or at what price.
+- **Providers** offer the courses. A provider can be a club, a school (`SCHOOL`: sports school, music or art school, course centre, *dershane*), a municipality, or one person (an instructor, teacher, PT, coach) working alone.
 
-Courseman is a **middleman**. Providers publish their information and are responsible for whether it's correct. Users search, compare, contact providers and apply. Courseman does not verify or guarantee listings.
+The first docs (01–11) were written when the product was sports-only. Where a rule is **sports only** (height / weight, tryouts, gender groups, para flag, health report) the docs say so. The decided rules for the other types are in [docs/research/course-types.md](docs/research/course-types.md).
 
-This repository holds the **backend API**. One API serves three clients: an iOS app, an Android app and a web app.
+Kursbul is a **middleman**. Providers publish their information and are responsible for whether it's correct. Users search, compare, contact providers and apply. Kursbul does not verify or guarantee listings.
+
+This repository (`kursbul-api`) holds the **backend API**. One API serves three clients: an iOS app, an Android app and a web app. The web client is written in Vue and lives in a separate repo, `kursbul-vue-ui`. Setup (one environment for now): API `api.kursbul.app` on Render, web `kursbul.app` on Cloudflare, database on Neon, email through Brevo.
 
 ## Current status
 
 **See [docs/STATUS.md](docs/STATUS.md)**: what's done, what's in progress, what's next, and how a new contributor gets started. Keep it updated in the same change as the work.
 
-Short version (2026-11-29): requirements ✅, data model + entities ✅, skeleton ✅, database migrations 🔄, then reference data, repositories, first deploy, API design, features.
+Short version (2026-12-03): requirements ✅, data model ✅, migrations V1–V10 ✅, auth ✅, reference data ✅, providers ✅, courses ✅, rename to Kursbul ✅, Render deploy prepared (`docs/setup/render.md`, the owner deploys). Next: the owner's deploy, then API step 4 (users and applicants), then search, applications, course space and the rest.
 
 **Rules:**
 - Work in small steps, one task per card on the board. Don't start a phase the owner hasn't agreed to.
@@ -50,7 +52,7 @@ Responsibilities are split clearly:
 - The lead creates and moves cards as work progresses, and links commits / PRs to issues.
 - The board covers the **API first**. Client work gets cards later.
 - Board URL: https://github.com/users/bilgesucakir/projects/5/views/1 (user project #5)
-- Repo: https://github.com/bilgesucakir/course-man-api (renamed from `sport-man-api` on 2026-11-28)
+- Repo: https://github.com/bilgesucakir/kursbul-api
 - Each contributor commits under their **own** GitHub identity. Set it per repo (`git config --local user.name` / `user.email`) and check it before the first commit, because a machine's global git identity may belong to someone else.
 - Board access is through the `gh` CLI (`gh project …`), which needs the `project` scope.
 
@@ -80,11 +82,11 @@ Adapted from the user's [everything-mds](https://github.com/bilgesucakir/everyth
 - **Activity log:** every state-changing action writes an append-only activity log entry in the same transaction (doc 11). No sensitive values in it.
 
 ### Code layout (decided 2026-11-28)
-- Base package `com.courseman.api`. **Layered by type at the top, by area below:**
+- Base package `com.kursbul.api`. **Layered by type at the top, by area below:**
   - `entity/<area>/`: JPA entities and their `@Embeddable` id classes. Shared base classes in `entity/common/`.
   - `entity/<area>/enums/`: the enums of that area (e.g. `entity/course/enums/CourseGender.java`). Shared enums in `entity/common/enums/`. The package is `enums`, not `enum`, because `enum` is a reserved Java word.
   - `repository/<area>/`: Spring Data repositories, named `<Name>Repository`, one per entity (`AccountRepository` for `AccountEntity`). Keep them minimal: add query methods only when a feature needs them.
-  - **Feature packages (decided 2026-12-02):** code with logic lives in a package per feature, with `controller/`, `service/` and `dto/` below it: `com.courseman.api.auth` (sign-up, login, tokens, codes) and `com.courseman.api.account` (the account endpoints). Entities and repositories stay in `entity/` and `repository/`. New features follow the same shape (`com.courseman.api.<feature>.{controller,service,dto}`). Cross-cutting code: `security/` (filters, `AccessService`, rate limiter), `config/` (properties, secret checks), `common/` (error handling, crypto, small helpers), `mail/` (`EmailSender`). Controllers only map HTTP to services, check ownership with `@PreAuthorize("@access....")`, and use request / response DTO records with Jakarta validation.
+  - **Feature packages (decided 2026-12-02):** code with logic lives in a package per feature, with `controller/`, `service/` and `dto/` below it. Built so far: `auth` (sign-up, login, tokens, codes), `account` (account endpoints), `reference` (doc 14), `provider` (providers, managers, invitations, service areas, doc 15), `location` (locations, accessibility, transit stops, doc 15), `course` (courses and the pure `CourseRules`, doc 16) and `activitylog` (`ActivityLogService`, doc 11). Entities and repositories stay in `entity/` and `repository/`. New features follow the same shape (`com.kursbul.api.<feature>.{controller,service,dto}`). Cross-cutting code: `security/` (filters, `AccessService`, rate limiter), `config/` (properties, secret checks), `common/` (error handling, crypto, small helpers), `mail/` (`EmailSender`, SMTP through Brevo). Other top-level folders: `src/main/resources/db/migration/` (Flyway V1–V10), `tools/` (generators for the geography and district-centre seeds), `bruno/` (API collection), and `Dockerfile` + `render.yaml` (deploy). Controllers only map HTTP to services, check ownership with `@PreAuthorize("@access....")`, and use request / response DTO records with Jakarta validation.
   - Areas: account, provider, location, reference, course, application, coursespace, review, chat, notification, plan, stats, activitylog.
 - **Entity classes end in `Entity`** (`AccountEntity`, `CourseEntity`, `ApplicationEntity`). Enums and id classes keep plain names (`ApplicationStatus`, `ProviderMemberId`). Every entity has an explicit `@Table(name = …)`, so table names never depend on class names.
 - Entities are never returned from or bound to the API: request / response DTOs only (security rule above).
@@ -145,47 +147,51 @@ Use these Claude Code skills where they fit:
 | [docs/05-applications.md](docs/05-applications.md) | Application flow, statuses, withdrawal |
 | [docs/06-course-space-events-notifications.md](docs/06-course-space-events-notifications.md) | Course space (announcements + events tabs, leaving), notifications, messaging |
 | [docs/07-privacy-kvkk.md](docs/07-privacy-kvkk.md) | KVKK, deletion rules, data about minors |
-| [docs/08-tech-stack-and-roadmap.md](docs/08-tech-stack-and-roadmap.md) | Tech choices (decided and tentative) and phases |
+| [docs/08-tech-stack-and-roadmap.md](docs/08-tech-stack-and-roadmap.md) | Tech choices (decided and tentative), environments, phases |
 | [docs/STATUS.md](docs/STATUS.md) | **Start here:** done / in progress / next, open decisions, how to contribute |
 | [docs/09-open-questions.md](docs/09-open-questions.md) | Decisions still to make |
 | [docs/10-provider-stats-and-reports.md](docs/10-provider-stats-and-reports.md) | Provider dashboard, demand insights, Excel / PDF reports, privacy rules for stats |
 | [docs/11-activity-log.md](docs/11-activity-log.md) | Activity log / audit trail of user, provider and admin actions |
+| [docs/12-data-model.md](docs/12-data-model.md) | The schema spec: tables, columns, rules, deletion map. Entities and migrations must match it |
 | [docs/13-auth.md](docs/13-auth.md) | Auth flows, tokens, hashing and encryption, endpoints, error codes, rate limits, env vars, what Google / Apple sign-in adds |
 | [docs/14-api-reference-data.md](docs/14-api-reference-data.md) | Read-only reference-data endpoints (cities, districts, branches, enums), shapes, errors, caching |
 | [docs/15-api-providers.md](docs/15-api-providers.md) | Provider, manager, invitation, location and service-area endpoints: rules, permissions matrix, error codes, what is deferred |
 | [docs/16-api-courses.md](docs/16-api-courses.md) | Course endpoints (provider side): fields, type-rule matrix, lifecycle, permissions, error codes, what is deferred |
 | [API docs (Swagger)](docs/13-auth.md#api-docs-swagger) | Local URL `http://localhost:8080/swagger-ui/index.html`; off in prod |
-| [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `courseman` schema, extensions, roles |
-| [docs/setup/render.md](docs/setup/render.md) | Deploying to Render (Docker, env vars, domain `api.courseman.app`) and Brevo email setup |
+| [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `kursbul` schema, extensions, roles |
+| [docs/setup/render.md](docs/setup/render.md) | Deploying to Render (Docker, env vars, domain `api.kursbul.app`) and Brevo email setup |
 | [docs/COSTS.md](docs/COSTS.md) | What the project has cost so far and what it costs to run (update on every purchase or plan change) |
-| [docs/research/](docs/research/) | Research notes (e.g. public transport data sources) |
+| [docs/research/](docs/research/) | Research notes: [course-types.md](docs/research/course-types.md) (the 5 types, seed list, **rules per type**), [branch-list.md](docs/research/branch-list.md), [public-transport-data.md](docs/research/public-transport-data.md) |
 | [docs/checklists/api-attack-protections.md](docs/checklists/api-attack-protections.md) | **This project's** attack defences (Spring / Postgres / Vue) and release tests |
 | [docs/checklists/](docs/checklists/) | General checklists copied from everything-mds: attack-defense, login security, privacy, dependency check |
-| [bruno/](bruno/) | Bruno API collection (local environment) and curl examples for manual testing |
+| [bruno/](bruno/) | Bruno API collection (auth, account, social sign-in, reference data, providers; local environment) and curl examples for manual testing |
 
 ## Tech stack (summary, see doc 08)
 
-- **API:** Java 21, Spring Boot, hosted on Render
+- **API:** Java 21, Spring Boot 4.1, Maven, hosted on Render (Docker, Frankfurt; `api.kursbul.app`)
 - **Auth:** Spring Security + JWT
 - **Database:** PostgreSQL + PostGIS on **Neon** (Free for test, Launch for prod), decided 2026-11-29
-- **Image storage:** Cloudflare R2, with separate Courseman buckets per environment
-- **Web:** Vue (mainly for providers; users can also use it)
+- **Image storage:** Cloudflare R2, with separate Kursbul buckets per environment
+- **Web:** Vue, separate repo `kursbul-vue-ui` (mainly for providers; users can also use it), `kursbul.app`
+- **Email:** Brevo SMTP (`no-reply@kursbul.app`); `info@kursbul.app` forwards to the owner through Cloudflare Email Routing
 - **iOS:** Swift
 - **Android:** Kotlin + Jetpack Compose (native). **Never Flutter**: the owner has firmly ruled it out.
-- **Domain:** bought through Cloudflare
+- **Domain:** `kursbul.app`, bought through Cloudflare (DNS, Email Routing)
 
 ## Vocabulary
 
 Use these terms the same way in code and docs:
 
-- **Provider**: whoever offers courses (club, sports school or individual). Spoken as "club" for short; don't name the code entity `Club`.
-- **Course**: one offering from a provider. The same activity for different age groups or time slots is **separate courses**.
-- **Branch**: a sport (volleyball, fencing…). *Branş* in Turkish.
+- **Provider**: whoever offers courses (club, school, municipality or individual). Spoken as "club" for short in sports; don't name the code entity `Club`.
+- **Course**: one offering from a provider. The same activity for different age groups, grades or time slots is **separate courses**.
+- **Course type** (`CourseType`): Spor, Sanat, Müzik, El İşi & Hobi, Eğitim. A **category** (*kategori*) groups branches inside a type.
+- **Branch**: a sport, instrument, craft or subject (volleyball, piano, ebru, matematik…). *Branş* in Turkish.
 - **Sub-branch**: a discipline within a branch (fencing → sabre, foil, épée).
+- **Lesson format** (`LessonFormat`): `ONE_TO_ONE` (*birebir*, "özel ders") or `GROUP` (*grup*).
 - **User**: the account holder (often a parent).
-- **Applicant / Athlete**: the person who will take the course. It can be the user or someone they act for, such as their child. *Sporcu* in Turkish.
+- **Applicant** (learner / student / participant): the person who will take the course. It can be the user or someone they act for, such as their child. *Sporcu* in Turkish for sports. Use "applicant" in code and docs, and "athlete" only where a rule is about sports.
 - **Application**: an applicant's request to join a course.
-- **Course space**: the private area of a course that accepted athletes and provider staff can see (announcements, updates).
+- **Course space**: the private area of a course that accepted applicants and provider staff can see (announcements, updates).
 - **Provider staff / manager**: a person who manages a provider's pages and applications, with admin rights over its courses.
 
 ## Language
