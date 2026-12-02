@@ -16,7 +16,7 @@ _Last updated: 2026-12-02_
 | 4a. Skeleton | ✅ Done | Spring Boot 4.1.3 app, config, profiles |
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
 | 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5 sports; V7 adds 4 more course types: now 22 categories, 152 branches, 116 sub-branches, 83 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql`, `V7__course_types_and_new_branches.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md`, `docs/research/course-types.md` |
-| 4d. Repositories + DB tests | 🔄 Repositories ✅ (46, minimal; methods added per feature) · DB tests 🔄 (Testcontainers + PostGIS; first run found 2 issues, fixed; re-run waits for Docker Desktop to start) | `src/main/java/com/courseman/api/repository/` |
+| 4d. Repositories + DB tests | ✅ Done: repositories (46, minimal; methods added per feature) · DB tests (10, Testcontainers + PostGIS, all pass; skip without Docker) | `src/main/java/com/courseman/api/repository/` |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
 | 4e+. Features | ⏳ | Auth first, then providers & courses, search, applications, course space, chat, stats… |
@@ -40,7 +40,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ## 3. In progress
 
-- **Courseman now has five course types.** Sport rules (doc 01–11) apply to SPORTS; rules for Sanat, Müzik, El İşi & Hobi and Eğitim are still to be discussed (which sport-specific fields, e.g. height / weight / health report, they skip). Search must filter by type. Database tests are written; their re-run waits for Docker Desktop (it failed to start on 2026-12-02).
+- **Courseman now has five course types.** Sport rules (doc 01–11) apply to SPORTS; rules for Sanat, Müzik, El İşi & Hobi and Eğitim are still to be discussed (which sport-specific fields, e.g. height / weight / health report, they skip). Search must filter by type. Database tests: 10, all pass (2026-12-02).
 
 ### Notes from the district centre step
 - GeoNames gives a representative point (usually the district seat), not a geometric centroid. Good enough for "near me" service areas.
@@ -64,11 +64,10 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ## 4. Next steps (in order)
 
-1. Re-run the database tests once Docker Desktop starts (all 10 should pass), then commit.
-2. Discuss the rules for the four non-sport types (which course fields apply), then update the requirements docs.
-3. First deploy of the skeleton to Render (test), connected to Neon test.
-4. API design (OpenAPI), starting with auth.
-5. Features, one by one.
+1. Discuss the rules for the four non-sport types (which course fields apply), then update the requirements docs.
+2. First deploy of the skeleton to Render (test), connected to Neon test.
+3. API design (OpenAPI), starting with auth.
+4. Features, one by one.
 
 ## 5. Decisions that are still open
 
@@ -111,6 +110,7 @@ See `docs/09-open-questions.md` ("Still open"). Main ones:
    ```
 4. Create a **`.env`** file in the repo root (it's git-ignored), using `.env.example` as the template and your Neon connection details. See `docs/setup/neon.md` for the format.
 5. Build: `./mvnw -DskipTests package` (Windows: `mvnw.cmd -DskipTests package`). Run: `./mvnw spring-boot:run`, then open `http://localhost:8080/actuator/health`.
+6. Tests: start Docker Desktop (`docker desktop start`), then `./mvnw test` (Windows: `mvnw.cmd test`). The database tests start a throwaway PostGIS container; without Docker they are skipped.
 
 ### How we work
 - **Read `CLAUDE.md`** first: rules for git, security, privacy, dependencies, docs and the code layout. They apply to people and AI assistants alike.
