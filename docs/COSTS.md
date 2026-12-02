@@ -10,7 +10,7 @@ _Last updated: 2026-12-03_
 |---|---|---|---|---|
 | 2026-12-02 | Domain `courseman.app` (Cloudflare Registrar), the earlier product name | $8.20 | $14.20 / year | History: bought before the rename to Kursbul. First-year discount. |
 | 2026-12-03 | Domain `kursbul.app` (Cloudflare Registrar) | to be filled in by the owner | to be filled in by the owner | Current domain. |
-| 2026-12-03 | Google Play developer account | $25 | – (one-time) | Needed to publish the Android app. |
+| 2026-12-03 | Google Play developer account | $25 | – (one-time) | Needed to publish the Android app. Account setup still open (identity check, Android device, phone number), see `docs/STATUS.md`. |
 
 **Total paid so far: $33.20** (plus the kursbul.app price, once filled in)
 
