@@ -17,7 +17,8 @@ _Last updated: 2026-12-02_
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
 | 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5 sports; V7 adds 4 more course types: now 22 categories, 152 branches, 116 sub-branches, 83 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql`, `V7__course_types_and_new_branches.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md`, `docs/research/course-types.md` |
 | 4d. Repositories + DB tests | ✅ Done: repositories (46, minimal; methods added per feature) · DB tests (10, Testcontainers + PostGIS, all pass; skip without Docker) | `src/main/java/com/courseman/api/repository/` |
-| 4e. Auth | ✅ Done on branch `feature/auth` (not merged yet): email + password, Google + Apple sign-in, our JWTs, refresh rotation, roles from DB, email codes, password reset, account deletion (Apple token revoked), linking, Apple notifications, rate limits; 76 tests | `docs/13-auth.md`, branch `feature/auth` |
+| 4e. Auth | ✅ Done (PR #7, merged 2026-12-02): email + password, Google + Apple sign-in, our JWTs, refresh rotation, roles from DB, email codes, password reset, account deletion (Apple token revoked), linking, Apple notifications, rate limits; 76 tests | `docs/13-auth.md`, branch `feature/auth` |
+| 4e-web. Web skeleton | ✅ `courseman-vue-ui` (c451e8e): login, sign-up, email code, forgot password, Google + Apple buttons; email login tested end to end | separate repo |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
 | 4f+. Features | ⏳ | After auth: providers & courses, search, applications, course space, chat, stats… |
@@ -70,7 +71,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 
 ## 4. Next steps (in order)
 
-1. Merge `feature/auth` (PR). Owner: finish Apple setup (App ID with Sign in with Apple, Services ID web config, .p8 key) and fill the Apple values in `.env`.
+1. Owner: test Google sign-in on the web (localhost). Then the first deploy (API on Render + web on test.courseman.app), which also enables Apple sign-in on the web.
 2. First deploy of the skeleton to Render (test), connected to Neon test.
 3. API design (OpenAPI), starting with auth.
 4. Features, one by one.
