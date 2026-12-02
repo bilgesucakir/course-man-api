@@ -4,7 +4,8 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 
 ## Still open
 
-- (none right now)
+- **Organizations (maybe later, noted 2026-12-03):** the owner may add "organizations". Not designed yet. To clarify: a group above several providers (e.g. a federation or a chain with several branches, each its own provider), or a new provider type (association / foundation, *dernek / vakıf*)? Today one manager account = one provider (Q-DM1), so an organization layer would need its own table and permissions.
+- **Product name (open, 2026-12-03):** "Courseman" (domain `courseman.app` bought) vs. a Turkish name around *kurs* / *başlamak*. Shortlist in the chat of 2026-12-03; decide before launch (store listings, domain, Apple / Google names).
 
 ## Decided in this round
 

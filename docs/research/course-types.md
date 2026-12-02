@@ -75,4 +75,4 @@ teog → LGS; üniversite sınavı → YKS; ielts, toefl → İngilizce; saz →
 - **Grades for EDUCATION:** 1st to 12th grade (1.–12. sınıf), university, and "all levels". A course gives a grade range (e.g. 9.–12. sınıf).
 - `ONLINE` already exists as a location mode, so no schema change is needed for it.
 - **To confirm:** "health report required" is understood as sports only, like height / weight.
-- **Not built yet.** The grade range needs a migration (new course columns and CHECK rules) and the service must enforce the table above. That comes after auth, with the course feature.
+- **Built in API step 3 (2026-12-02).** Migration `V10__courses.sql` adds the grade columns and the CHECK rules; `CourseRules` and `CourseService` enforce the table above. Details and error codes: [../16-api-courses.md](../16-api-courses.md). (The height / weight rule belongs to applications, step 6.)

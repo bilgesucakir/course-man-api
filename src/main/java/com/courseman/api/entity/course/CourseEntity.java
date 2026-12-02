@@ -102,11 +102,23 @@ public class CourseEntity extends AuditedEntity {
     @Column(name = "gender", nullable = false, length = 30)
     private CourseGender gender;
 
-    @Column(name = "age_min", nullable = false)
+    /** Null for EDUCATION courses (they use grades instead, V10). */
+    @Column(name = "age_min")
     private Short ageMin;
 
     @Column(name = "age_max")
     private Short ageMax;
+
+    /** EDUCATION only: 1 to 12 = school grades, 13 = university. Both null when {@code allGradeLevels} (V10). */
+    @Column(name = "grade_min")
+    private Short gradeMin;
+
+    @Column(name = "grade_max")
+    private Short gradeMax;
+
+    /** EDUCATION only: "all levels" (then both grades are null). */
+    @Column(name = "all_grade_levels", nullable = false)
+    private Boolean allGradeLevels = false;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "level", length = 30)
@@ -324,6 +336,30 @@ public class CourseEntity extends AuditedEntity {
 
     public void setAgeMax(Short ageMax) {
         this.ageMax = ageMax;
+    }
+
+    public Short getGradeMin() {
+        return gradeMin;
+    }
+
+    public void setGradeMin(Short gradeMin) {
+        this.gradeMin = gradeMin;
+    }
+
+    public Short getGradeMax() {
+        return gradeMax;
+    }
+
+    public void setGradeMax(Short gradeMax) {
+        this.gradeMax = gradeMax;
+    }
+
+    public Boolean getAllGradeLevels() {
+        return allGradeLevels;
+    }
+
+    public void setAllGradeLevels(Boolean allGradeLevels) {
+        this.allGradeLevels = allGradeLevels;
     }
 
     public CourseLevel getLevel() {

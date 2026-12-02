@@ -4,6 +4,8 @@ import com.courseman.api.activitylog.service.ActivityActions;
 import com.courseman.api.activitylog.service.ActivityLogService;
 import com.courseman.api.common.error.ApiException;
 import com.courseman.api.common.text.Text;
+import com.courseman.api.entity.course.enums.CourseStatus;
+import com.courseman.api.entity.course.enums.LocationMode;
 import com.courseman.api.entity.location.LocationAccessibilityEntity;
 import com.courseman.api.entity.location.LocationAccessibilityId;
 import com.courseman.api.entity.location.LocationEntity;
@@ -20,6 +22,7 @@ import com.courseman.api.location.dto.TransitStopRequest;
 import com.courseman.api.location.dto.TransitStopResponse;
 import com.courseman.api.provider.service.ProviderAccess;
 import com.courseman.api.provider.service.ProviderService;
+import com.courseman.api.repository.course.CourseRepository;
 import com.courseman.api.repository.location.LocationAccessibilityRepository;
 import com.courseman.api.repository.location.LocationRepository;
 import com.courseman.api.repository.location.LocationTransitStopRepository;
@@ -67,6 +70,7 @@ public class LocationService {
     private final LocationRepository locations;
     private final LocationAccessibilityRepository accessibility;
     private final LocationTransitStopRepository stops;
+    private final CourseRepository courses;
     private final DistrictRepository districts;
     private final NeighborhoodRepository neighborhoods;
     private final ProviderAccess access;
@@ -75,11 +79,13 @@ public class LocationService {
     private final Clock clock;
 
     public LocationService(LocationRepository locations, LocationAccessibilityRepository accessibility,
-                           LocationTransitStopRepository stops, DistrictRepository districts, NeighborhoodRepository neighborhoods,
+                           LocationTransitStopRepository stops, CourseRepository courses, DistrictRepository districts,
+                           NeighborhoodRepository neighborhoods,
                            ProviderAccess access, ActivityLogService activity, EntityManager em, Clock clock) {
         this.locations = locations;
         this.accessibility = accessibility;
         this.stops = stops;
+        this.courses = courses;
         this.districts = districts;
         this.neighborhoods = neighborhoods;
         this.access = access;
@@ -167,13 +173,19 @@ public class LocationService {
     }
 
     /**
-     * Deletes the location; its accessibility answers and transit stops go with it (database cascade).
-     * Step 3 adds the rule "a location used by a course cannot be deleted" (course.location_id has no cascade).
+     * Deletes the location; its accessibility answers and transit stops go with it (database cascade). A location used by
+     * a course that is not archived cannot be deleted (409 LOCATION_IN_USE). Archived courses (history) do not block it:
+     * they are detached and become "to be agreed" (course.location_id has no cascade).
      */
     @Transactional
     public void delete(UUID providerId, UUID locationId) {
         access.requireOwnerOrAdmin(providerId);
         LocationEntity l = find(providerId, locationId);
+        if (courses.existsByLocation_IdAndStatusNot(locationId, CourseStatus.ARCHIVED)) {
+            throw new ApiException(HttpStatus.CONFLICT, "LOCATION_IN_USE",
+                    "A course uses this location. Move or archive the course first.");
+        }
+        courses.detachLocation(locationId, LocationMode.TO_BE_AGREED);
         locations.delete(l);
         locations.flush();
         activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.LOCATION_DELETED,

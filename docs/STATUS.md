@@ -23,7 +23,7 @@ _Last updated: 2026-12-02_
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
 | API step 1. Reference data endpoints | ✅ Done (#9, branch `feature/reference-data`) | provinces → districts → neighbourhoods, types → categories → branches, disability types, lesson formats; + OpenAPI docs (springdoc 3.2.0, approved) |
 | API step 2. Providers | ✅ Done (#10, branch `feature/providers`) | provider page, managers (owner / staff), locations, service areas |
-| API step 3. Courses | ⏳ Open (#11) | all course fields, type rules (Eğitim grades, V9), schedule, fees, equipment |
+| API step 3. Courses | ✅ Done (#11, branch `feature/courses`) | all course fields, type rules (Eğitim grades, V9), schedule, fees, equipment |
 | API step 4. Users and applicants | ⏳ Open (#12) | profile, people a user acts for, branch interests |
 | API step 5. Search and discovery | ⏳ Open (#13) | filters incl. type, distance (PostGIS), Turkish-insensitive text search |
 | API step 6. Applications | ⏳ Open (#14) | apply, health data, consents, status flow, 2-year deletion job |
@@ -49,7 +49,8 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 | 2026-12-02 | Renamed Sportsman → **Courseman** (repo `course-man-api`, package `com.courseman.api`, schema `courseman`); new Neon project rebuilt from V1–V7. Five course types (`CourseType`: Spor, Sanat, Müzik, El İşi & Hobi, Eğitim) on `branch_category` and `course`, `course.lesson_format` (birebir / grup), V7 seeds 13 categories / 80 branches for the new types. Database tests (Testcontainers, 8+ tests); email lookups made case-insensitive (citext cast) | (this change) |
 | 2026-12-02 | Authentication (PR #7): email, Google, Apple, roles, codes, deletion; web skeleton in `courseman-vue-ui`; costs doc | `2065430` |
 | 2026-12-02 | API step 1: reference data endpoints (`docs/14-api-reference-data.md`), OpenAPI / Swagger docs (springdoc 3.2.0, local only); API and UI steps on the board | `a473b32` (PR #18) |
-| 2026-12-03 | API step 2: providers, managers (owner / staff, email invitations), locations (accessibility, transit stops), service areas, completeness check, activity log; V9 (default plan, invitations); Bruno collection with curl examples (`bruno/`) | (this change) |
+| 2026-12-03 | API step 2: providers, managers (owner / staff, email invitations), locations (accessibility, transit stops), service areas, completeness check, activity log; V9 (default plan, invitations); Bruno collection with curl examples (`bruno/`) | `5a2cbac` (PR #19) |
+| 2026-12-03 | API step 3: courses (type rules, Eğitim grades, schedule, price, equipment, fees, publish / unpublish / archive / duplicate, accepting applications); V10; location-in-use check; open questions: organizations, product name | (this change) |
 
 ## 3. In progress
 
