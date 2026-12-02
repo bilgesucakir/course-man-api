@@ -1,0 +1,32 @@
+meta {
+  name: Districts of a city
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reference/cities/{{cityId}}/districts
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  // remember Kadikoy for the neighborhood request
+  const district = res.body.find((d) => d.slug === "kadikoy");
+  if (district) {
+    bru.setEnvVar("districtId", district.id);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Districts of the city "cityId" (run "Cities" first), Turkish name order: [{id, slug, name, centroid: {lat, lon} | null}]. The script stores the id of slug "kadikoy" in "districtId".
+  Errors: 404 CITY_NOT_FOUND; 400 INVALID_REQUEST (non-numeric id).
+
+  Needs a logged-in account with a verified email. Responses carry Cache-Control: max-age=3600, private. Errors: 401 UNAUTHENTICATED, 403 EMAIL_NOT_VERIFIED.
+}

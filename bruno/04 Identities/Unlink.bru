@@ -1,0 +1,23 @@
+meta {
+  name: Unlink
+  type: http
+  seq: 4
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/identities/{{identityId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes one login method (run "List" first so "identityId" is set). 204 with no body. Unlinking Apple revokes the Apple token.
+
+  Errors: 404 NOT_FOUND (unknown id or another account's identity); 409 LAST_LOGIN_METHOD (the only identity), PASSWORD_NOT_UNLINKABLE (password identity); 403 EMAIL_NOT_VERIFIED.
+}

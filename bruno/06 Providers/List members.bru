@@ -1,0 +1,29 @@
+meta {
+  name: List members
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/members
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  // remember another member (not the caller) for role change / removal
+  const other = (res.body || []).find((m) => m.accountId !== bru.getEnvVar("accountId"));
+  if (other) {
+    bru.setEnvVar("memberAccountId", other.accountId);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Managers of the provider: [{accountId, firstName, lastName, email, role, joinedAt}]. Owner or admin only. Stores the first member other than the caller in "memberAccountId". Errors: 403 OWNER_ONLY.
+}

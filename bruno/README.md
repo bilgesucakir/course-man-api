@@ -1,0 +1,699 @@
+# Courseman API: Bruno collection
+
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Courseman API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+
+## Setup
+
+1. Install Bruno from https://www.usebruno.com/downloads (or `winget install Bruno.Bruno`).
+2. In Bruno: **Open Collection** and choose this `bruno/` folder.
+3. Top right, choose the environment **local** (`local-provider` is the same with a PROVIDER_MANAGER account). Open the environment and set `password` (at least 10 characters, a letter and a digit; the file only has a placeholder). Change `email` if you like.
+4. Start the API with the local profile (separate terminal, not done by Bruno):
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+The API listens on http://localhost:8080. Swagger UI (local only): http://localhost:8080/swagger-ui/index.html.
+
+## Environment variables
+
+Plain vars in `environments/local.bru`: `baseUrl`, `email`, `password`, `firstName`, `lastName`, `birthDate`, `accountType` (USER or PROVIDER_MANAGER), `termsVersion`, `privacyVersion`, `code`, `newPassword`.
+Secret vars (kept by Bruno on your machine, not in the file): `accessToken`, `refreshToken`, `accountId`, `googleIdToken`, `appleIdentityToken`, `rawNonce`, `signupToken`. Scripts also set `cityId`, `districtId`, `branchId` and `identityId` while you run requests.
+
+## Run order
+
+1. `01 Auth / Register` (202). The API console prints `verification code for account <uuid>: 123456`.
+2. Copy that code into the `code` environment variable.
+3. `01 Auth / Login`: stores `accessToken`, `refreshToken` and `accountId`. Unverified accounts can log in but most endpoints answer 403 `EMAIL_NOT_VERIFIED`.
+4. `02 Account / Confirm email code` (204). Use `Resend email code` for a new code (60 s cooldown).
+5. `02 Account / Get account`, then `05 Reference data`: `Cities` first (stores `cityId`), `Districts of a city` (stores `districtId`), `Neighborhoods of a district`, `Branches` (stores `branchId` for slug `yks`), `Branch detail`, and the other lists.
+6. Optional: `01 Auth / Refresh`, `Password reset request` then `Password reset confirm` (set `code` and `newPassword`; afterwards update `password`), `Change password`, `Log out everywhere`.
+7. Last: `Logout`, or `Delete account` (permanent; the body sends the `password`).
+
+Access tokens live 15 minutes: run `Refresh` or `Login` when you get 401. The collection sends `Bearer {{accessToken}}` on every request except the public ones (register, login, refresh, password reset, social sign-in, Apple notification).
+
+## Providers (06 Providers)
+
+Use the environment **local-provider** (PROVIDER_MANAGER, provider.manager@example.com) and the normal run order above (Register, Login, Confirm email code). Then:
+
+1. Run `05 Reference data` `Cities` and `Districts of a city` first: the location requests use `districtId` (Kadıköy).
+2. `Create provider` (stores `providerId`, `providerVersion`; you become OWNER). The provider stays incomplete until a primary location exists. After a later login use `Get my account's provider` to pick up `providerId` again.
+3. `Create location` (primary, all 5 accessibility answers; stores `locationId`, `locationVersion`), `List locations`, `Get location`, `Update location`.
+4. `Add transit stop`, `List transit stops`, `Delete transit stop`; `Get service areas`, `Put service areas`.
+5. `Update provider` and `Update location` send the stored version (409 `STALE_VERSION` when it is old: run the Get request again). Scripts refresh the versions after every create, get and update.
+6. Invitations: `Create invitation` for `inviteEmail`. The API console prints `invitation for provider <uuid>: <token>`; copy the token into `invitationToken`. To accept it, register and verify a second PROVIDER_MANAGER account with that email (change `email` in the environment, or use a copy of it), log in and run `Accept invitation`. Then log in again as the owner for `List members` (stores `memberAccountId`), `Change member role`, `Remove member`. `Revoke invitation` kills an open one.
+7. `Delete provider` is permanent (body sends the `password`; password-less owners use `Request deletion code` and a `code`). An owner who is the sole owner cannot delete the account before the provider is gone.
+
+## Google and Apple tokens
+
+- **Google:** the ID token must come from a real Google sign-in in the web app (Google Identity Services, a client id listed in `GOOGLE_CLIENT_IDS`). Copy the `idToken` into `googleIdToken` right away (it expires within about an hour), then run `03 Social sign-in / Google sign-in`. `SIGNUP_REQUIRED` stores `signupToken` (valid 10 minutes); fill `birthDate` etc. and run `Complete social sign-up`.
+- **Apple:** only works on test.courseman.app, not on localhost. Create a random `rawNonce`, give Apple its lowercase hex SHA-256, then put the identity token in `appleIdentityToken` and the raw nonce in `rawNonce`.
+- Without client ids configured the API answers 503 `PROVIDER_NOT_CONFIGURED`; an invalid token gives 401 `INVALID_SOCIAL_TOKEN`.
+- `Apple notification` has a placeholder payload: expect 400 `INVALID_NOTIFICATION` unless you paste a real Apple-signed JWT.
+
+## curl
+
+One command per request. Set the variables first (bash):
+
+```bash
+BASE=http://localhost:8080
+TOKEN=...        # accessToken from the login answer
+ACCOUNT_ID=...   # accountId from the login answer
+REFRESH_TOKEN=...
+EMAIL=test.user@example.com
+PASSWORD=...
+```
+
+The same commands are in `curl/auth.sh`, `curl/account.sh` and `curl/reference.sh`, `curl/providers.sh` (for example `./curl/auth.sh login`; they read the variables from the environment and contain no secrets). The examples print the status line and headers (`-i`). Further variables used below: `FIRST_NAME`, `LAST_NAME`, `BIRTH_DATE`, `ACCOUNT_TYPE`, `TERMS_VERSION`, `PRIVACY_VERSION`, `CODE`, `NEW_PASSWORD`, `GOOGLE_ID_TOKEN`, `APPLE_IDENTITY_TOKEN`, `RAW_NONCE`, `SIGNUP_TOKEN`, `IDENTITY_ID`, `CITY_ID`, `DISTRICT_ID`, `BRANCH_ID`, `PROVIDER_ID`, `PROVIDER_VERSION`, `LOCATION_ID`, `LOCATION_VERSION`, `STOP_ID`, `INVITATION_ID`, `INVITATION_TOKEN`, `MEMBER_ACCOUNT_ID`, `INVITE_EMAIL`. Requests with a body need the JSON content type (the API answers 415 without it), also `DELETE /accounts/{id}`.
+
+### Auth: Register
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/register" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "email": "$EMAIL",
+  "password": "$PASSWORD",
+  "firstName": "$FIRST_NAME",
+  "lastName": "$LAST_NAME",
+  "birthDate": "$BIRTH_DATE",
+  "accountType": "$ACCOUNT_TYPE",
+  "acceptedTermsVersion": "$TERMS_VERSION",
+  "acceptedPrivacyVersion": "$PRIVACY_VERSION"
+}
+JSON
+```
+
+### Auth: Login
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "email": "$EMAIL",
+  "password": "$PASSWORD",
+  "deviceLabel": "curl"
+}
+JSON
+```
+
+### Auth: Refresh
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/refresh" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "refreshToken": "$REFRESH_TOKEN",
+  "deviceLabel": "curl"
+}
+JSON
+```
+
+### Auth: Logout
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/logout" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "refreshToken": "$REFRESH_TOKEN"
+}
+JSON
+```
+
+### Auth: Password reset request
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/password-reset/request" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "email": "$EMAIL"
+}
+JSON
+```
+
+### Auth: Password reset confirm
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/password-reset/confirm" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "email": "$EMAIL",
+  "code": "$CODE",
+  "newPassword": "$NEW_PASSWORD"
+}
+JSON
+```
+
+### Account: Get account
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/accounts/$ACCOUNT_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Account: Confirm email code
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/email-verification/confirm" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "code": "$CODE"
+}
+JSON
+```
+
+### Account: Resend email code
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/email-verification/resend" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Account: Change password
+
+```bash
+curl -sS -i -X PUT "$BASE/api/v1/accounts/$ACCOUNT_ID/password" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "currentPassword": "$PASSWORD",
+  "newPassword": "$NEW_PASSWORD"
+}
+JSON
+```
+
+### Account: Log out everywhere
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/sessions/revoke-all" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Account: Request deletion code
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/deletion-code" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Account: Delete account
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/accounts/$ACCOUNT_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "password": "$PASSWORD"
+}
+JSON
+```
+
+### Social sign-in: Google sign-in
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/google" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "idToken": "$GOOGLE_ID_TOKEN",
+  "deviceLabel": "curl"
+}
+JSON
+```
+
+### Social sign-in: Apple sign-in
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/apple" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "identityToken": "$APPLE_IDENTITY_TOKEN",
+  "rawNonce": "$RAW_NONCE",
+  "deviceLabel": "curl"
+}
+JSON
+```
+
+### Social sign-in: Complete social sign-up
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/social/complete" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "signupToken": "$SIGNUP_TOKEN",
+  "birthDate": "$BIRTH_DATE",
+  "accountType": "$ACCOUNT_TYPE",
+  "acceptedTermsVersion": "$TERMS_VERSION",
+  "acceptedPrivacyVersion": "$PRIVACY_VERSION",
+  "firstName": "$FIRST_NAME",
+  "lastName": "$LAST_NAME"
+}
+JSON
+```
+
+### Social sign-in: Apple notification
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/auth/apple/notifications" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "payload": "PASTE_APPLE_SIGNED_JWT_HERE"
+}
+JSON
+```
+
+### Identities: List
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/accounts/$ACCOUNT_ID/identities" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Identities: Link Google
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/identities/google" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "idToken": "$GOOGLE_ID_TOKEN"
+}
+JSON
+```
+
+### Identities: Link Apple
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/identities/apple" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "identityToken": "$APPLE_IDENTITY_TOKEN",
+  "rawNonce": "$RAW_NONCE"
+}
+JSON
+```
+
+### Identities: Unlink
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/accounts/$ACCOUNT_ID/identities/$IDENTITY_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Cities
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/cities" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Districts of a city
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/cities/$CITY_ID/districts" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Neighborhoods of a district
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/districts/$DISTRICT_ID/neighborhoods" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Course types
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/course-types" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Branch categories
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/branch-categories?type=SPORTS" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Branches
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/branches?type=SPORTS&featured=true" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Branch detail
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/branches/$BRANCH_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Disability types
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/disability-types" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Reference data: Lesson formats
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/reference/lesson-formats" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Create provider
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/providers" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "providerType": "CLUB",
+  "name": "Kadıköy Gençlik Spor Kulübü",
+  "description": "Kadıköy'de çocuklar ve gençler için voleybol, yüzme ve jimnastik kursları.",
+  "phone": "+90 532 123 45 67",
+  "email": "info@example.com",
+  "website": "https://www.example.com/kadikoy-genclik",
+  "socialLinks": {
+    "instagram": "https://www.instagram.com/example",
+    "other": "https://www.example.com/blog"
+  },
+  "workingHoursText": "Hafta içi 09:00-21:00, Cumartesi 10:00-17:00",
+  "ageMin": 6,
+  "ageMax": 18,
+  "activitiesText": "Voleybol, yüzme, jimnastik",
+  "activeAthleteCount": 120,
+  "worksWithDisabilities": true,
+  "disabilityApproach": "INCLUSIVE",
+  "disabilityTypes": ["PHYSICAL", "VISUAL"],
+  "staffExperienceText": "Antrenörlerimiz engelli sporcularla çalışma eğitimi almıştır.",
+  "keyPeople": [
+    {
+      "name": "Ayşe Yılmaz",
+      "title": "Kulüp Başkanı",
+      "phone": "+90 532 765 43 21",
+      "email": "ayse.yilmaz@example.com"
+    }
+  ]
+}
+JSON
+```
+
+### Providers: Get provider
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Get my account's provider
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/accounts/$ACCOUNT_ID/provider" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Update provider
+
+```bash
+curl -sS -i -X PUT "$BASE/api/v1/providers/$PROVIDER_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "version": $PROVIDER_VERSION,
+  "providerType": "CLUB",
+  "name": "Kadıköy Gençlik Spor Kulübü (güncel)",
+  "description": "Kadıköy'de çocuklar ve gençler için voleybol, yüzme ve jimnastik kursları.",
+  "phone": "+90 532 123 45 67",
+  "email": "info@example.com",
+  "website": "https://www.example.com/kadikoy-genclik",
+  "socialLinks": {
+    "instagram": "https://www.instagram.com/example",
+    "other": "https://www.example.com/blog"
+  },
+  "workingHoursText": "Hafta içi 09:00-21:00, Cumartesi 10:00-17:00",
+  "ageMin": 6,
+  "ageMax": 18,
+  "activitiesText": "Voleybol, yüzme, jimnastik",
+  "activeAthleteCount": 120,
+  "worksWithDisabilities": true,
+  "disabilityApproach": "INCLUSIVE",
+  "disabilityTypes": ["PHYSICAL", "VISUAL"],
+  "staffExperienceText": "Antrenörlerimiz engelli sporcularla çalışma eğitimi almıştır.",
+  "keyPeople": [
+    {
+      "name": "Ayşe Yılmaz",
+      "title": "Kulüp Başkanı",
+      "phone": "+90 532 765 43 21",
+      "email": "ayse.yilmaz@example.com"
+    }
+  ]
+}
+JSON
+```
+
+### Providers: Create location
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/providers/$PROVIDER_ID/locations" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "label": "Moda şubesi",
+  "addressLine": "Moda Caddesi No: 1, Kadıköy",
+  "districtId": $DISTRICT_ID,
+  "latitude": 40.9903,
+  "longitude": 29.0290,
+  "primary": true,
+  "accessibility": {
+    "STEP_FREE_ACCESS": true,
+    "LIFT_OR_SINGLE_FLOOR": true,
+    "ACCESSIBLE_TOILET": true,
+    "ACCESSIBLE_CHANGING_ROOM": false,
+    "ACCESSIBLE_PARKING": false
+  },
+  "otherAccessibilityText": "Girişte rampa var."
+}
+JSON
+```
+
+### Providers: List locations
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID/locations" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Get location
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Update location
+
+```bash
+curl -sS -i -X PUT "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "version": $LOCATION_VERSION,
+  "label": "Moda şubesi (güncel)",
+  "addressLine": "Moda Caddesi No: 1, Kadıköy",
+  "districtId": $DISTRICT_ID,
+  "latitude": 40.9903,
+  "longitude": 29.0290,
+  "primary": true,
+  "accessibility": {
+    "STEP_FREE_ACCESS": true,
+    "LIFT_OR_SINGLE_FLOOR": true,
+    "ACCESSIBLE_TOILET": true,
+    "ACCESSIBLE_CHANGING_ROOM": false,
+    "ACCESSIBLE_PARKING": false
+  },
+  "otherAccessibilityText": "Girişte rampa var."
+}
+JSON
+```
+
+### Providers: Delete location
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Add transit stop
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID/transit-stops" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "stopName": "Kadıköy İskelesi",
+  "mode": "FERRY",
+  "lineRefs": ["M4"],
+  "distanceM": 450,
+  "wheelchair": "YES"
+}
+JSON
+```
+
+### Providers: List transit stops
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID/transit-stops" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Delete transit stop
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID/transit-stops/$STOP_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Get service areas
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID/service-areas" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Put service areas
+
+```bash
+curl -sS -i -X PUT "$BASE/api/v1/providers/$PROVIDER_ID/service-areas" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "districtIds": [$DISTRICT_ID]
+}
+JSON
+```
+
+### Providers: Create invitation
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/providers/$PROVIDER_ID/invitations" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "email": "$INVITE_EMAIL",
+  "role": "STAFF"
+}
+JSON
+```
+
+### Providers: List invitations
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID/invitations" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Revoke invitation
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/providers/$PROVIDER_ID/invitations/$INVITATION_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Accept invitation
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/provider-invitations/accept" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "token": "$INVITATION_TOKEN"
+}
+JSON
+```
+
+### Providers: List members
+
+```bash
+curl -sS -i -X GET "$BASE/api/v1/providers/$PROVIDER_ID/members" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Change member role
+
+```bash
+curl -sS -i -X PUT "$BASE/api/v1/providers/$PROVIDER_ID/members/$MEMBER_ACCOUNT_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "role": "OWNER"
+}
+JSON
+```
+
+### Providers: Remove member
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/providers/$PROVIDER_ID/members/$MEMBER_ACCOUNT_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Request deletion code
+
+```bash
+curl -sS -i -X POST "$BASE/api/v1/providers/$PROVIDER_ID/deletion-code" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Providers: Delete provider
+
+```bash
+curl -sS -i -X DELETE "$BASE/api/v1/providers/$PROVIDER_ID" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  --data @- <<JSON
+{
+  "password": "$PASSWORD"
+}
+JSON
+```
+
+### PowerShell
+
+Windows PowerShell has an alias `curl` for `Invoke-WebRequest`: always type `curl.exe`. Use the backtick for line breaks (or one line) and PowerShell variables such as `$BASE = "http://localhost:8080"`. The `<<JSON` here-documents above are bash only; in PowerShell put the body in a file and pass it with `--data "@body.json"`:
+
+```powershell
+'{"email":"test.user@example.com","password":"ChangeMe2026x"}' | Set-Content body.json
+curl.exe -sS -i -X POST "$BASE/api/v1/auth/login" `
+  -H "Content-Type: application/json" `
+  --data "@body.json"
+curl.exe -sS -i "$BASE/api/v1/reference/cities" -H "Authorization: Bearer $TOKEN"
+```

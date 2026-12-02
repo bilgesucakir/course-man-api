@@ -1,0 +1,46 @@
+meta {
+  name: Complete social sign-up
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/social/complete
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "signupToken": "{{signupToken}}",
+    "birthDate": "{{birthDate}}",
+    "accountType": "{{accountType}}",
+    "acceptedTermsVersion": "{{termsVersion}}",
+    "acceptedPrivacyVersion": "{{privacyVersion}}",
+    "firstName": "{{firstName}}",
+    "lastName": "{{lastName}}",
+    "deviceLabel": "Bruno"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.result === "SESSION") {
+    bru.setEnvVar("accessToken", res.body.accessToken);
+    bru.setEnvVar("refreshToken", res.body.refreshToken);
+    bru.setEnvVar("accountId", res.body.accountId);
+  } else if (res.body && res.body.result === "SIGNUP_REQUIRED") {
+    bru.setEnvVar("signupToken", res.body.signupToken);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Second step after a SIGNUP_REQUIRED answer: creates the account (email taken from the signup token, already verified) and answers SESSION. Needs the "signupToken" var (set by the sign-in script), valid 10 minutes.
+
+  Errors: 401 INVALID_SIGNUP_TOKEN; 400 UNDERAGE, VALIDATION_FAILED; 409 IDENTITY_IN_USE (token already used), ACCOUNT_EXISTS.
+}

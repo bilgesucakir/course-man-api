@@ -1,0 +1,64 @@
+meta {
+  name: Create provider
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "providerType": "CLUB",
+    "name": "Kadıköy Gençlik Spor Kulübü",
+    "description": "Kadıköy'de çocuklar ve gençler için voleybol, yüzme ve jimnastik kursları.",
+    "phone": "+90 532 123 45 67",
+    "email": "info@example.com",
+    "website": "https://www.example.com/kadikoy-genclik",
+    "socialLinks": {
+      "instagram": "https://www.instagram.com/example",
+      "other": "https://www.example.com/blog"
+    },
+    "workingHoursText": "Hafta içi 09:00-21:00, Cumartesi 10:00-17:00",
+    "ageMin": 6,
+    "ageMax": 18,
+    "activitiesText": "Voleybol, yüzme, jimnastik",
+    "activeAthleteCount": 120,
+    "worksWithDisabilities": true,
+    "disabilityApproach": "INCLUSIVE",
+    "disabilityTypes": ["PHYSICAL", "VISUAL"],
+    "staffExperienceText": "Antrenörlerimiz engelli sporcularla çalışma eğitimi almıştır.",
+    "keyPeople": [
+      {
+        "name": "Ayşe Yılmaz",
+        "title": "Kulüp Başkanı",
+        "phone": "+90 532 765 43 21",
+        "email": "ayse.yilmaz@example.com"
+      }
+    ]
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("providerId", res.body.id);
+  bru.setEnvVar("providerVersion", res.body.version);
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+  test("caller is OWNER", function () {
+    expect(res.body.myRole).to.equal("OWNER");
+  });
+}
+
+docs {
+  Creates a provider; the caller becomes OWNER. Needs the local-provider environment (a verified PROVIDER_MANAGER account) and a logged-in session. Provider ids you are not a member of answer 403 FORBIDDEN (never 404, except for admins). Stores "providerId" and "providerVersion".
+
+  Needs at least a phone or an email (Turkish phone numbers are stored as +90XXXXXXXXXX). The answer has "completeness": a CLUB stays incomplete (missing PRIMARY_LOCATION) until a location is marked primary.
+  Errors: 400 CONTACT_REQUIRED, INVALID_PHONE, INVALID_URL, UNKNOWN_SOCIAL_LINK_KEY, INVALID_AGE_RANGE, DISABILITY_* codes, KEY_PEOPLE_NOT_ALLOWED, VALIDATION_FAILED; 403 FORBIDDEN (not a PROVIDER_MANAGER), EMAIL_NOT_VERIFIED; 409 ALREADY_PROVIDER_MEMBER.
+}

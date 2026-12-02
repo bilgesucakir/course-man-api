@@ -1,0 +1,24 @@
+meta {
+  name: Branch detail
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reference/branches/{{branchId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One branch: the branch shape plus "aliases": [string]. Uses "branchId" (run "Branches" first).
+  Errors: 404 BRANCH_NOT_FOUND; 400 INVALID_REQUEST.
+
+  Needs a logged-in account with a verified email. Responses carry Cache-Control: max-age=3600, private. Errors: 401 UNAUTHENTICATED, 403 EMAIL_NOT_VERIFIED.
+}

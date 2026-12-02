@@ -26,7 +26,7 @@ To avoid retyping, the provider UI offers **"Duplicate course"**: copy an existi
 | Field | Required | Notes |
 |---|---|---|
 | Name | ✅ | |
-| Provider type | ✅ | **Club / sports school / individual instructor / municipality (*belediye*) or public centre**. The type decides some validation rules (see "Rules per provider type"). |
+| Provider type | ✅ | **Club / school / individual instructor / municipality (*belediye*) or public centre**. "School" (`SCHOOL`) covers sports schools **and** music and art schools, course centres and *dershane*s (decided 2026-12-02: one type, not a new one per kind). The type decides some validation rules (see "Rules per provider type"). |
 | Description / about | | Free text |
 | Logo | optional | Asked for at sign-up, not enforced |
 | Photos | optional | Gallery of the venue, training sessions… |

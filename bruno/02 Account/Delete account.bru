@@ -1,0 +1,35 @@
+meta {
+  name: Delete account
+  type: http
+  seq: 7
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "password": "{{password}}"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("accessToken", "");
+  bru.setEnvVar("refreshToken", "");
+  bru.setEnvVar("accountId", "");
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  PERMANENTLY deletes the account and its data. 204 with no body. Self only (an admin cannot delete another account here). Re-authenticate with ONE of: "password"; "code" (from "Request deletion code", password-less accounts); "googleIdToken"; "appleIdentityToken" + "rawNonce" (the provider token must be less than 5 minutes old). The default body sends the password; edit it for the other options. The script clears tokens and accountId.
+
+  Errors: 400 REAUTHENTICATION_REQUIRED, INVALID_OR_EXPIRED_CODE; 403 REAUTHENTICATION_FAILED, FORBIDDEN; 409 SOLE_PROVIDER_OWNER; 429 TOO_MANY_REQUESTS.
+}

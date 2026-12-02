@@ -1,0 +1,31 @@
+meta {
+  name: List
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/identities
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  // remember the first social identity so "Unlink" has an id
+  const social = (res.body || []).find((i) => i.method !== "EMAIL_PASSWORD");
+  if (social) {
+    bru.setEnvVar("identityId", social.id);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Lists the login methods of the account: [{id, method (EMAIL_PASSWORD | GOOGLE | APPLE), providerEmail, createdAt, lastUsedAt}]. Never returns subject, hash or token. Self only, verified email required. The script stores the first Google/Apple identity id in "identityId" for the Unlink request.
+
+  Errors: 401 UNAUTHENTICATED; 403 EMAIL_NOT_VERIFIED, FORBIDDEN.
+}

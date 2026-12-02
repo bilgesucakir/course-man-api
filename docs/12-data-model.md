@@ -98,7 +98,7 @@ How the account signs in. One account can have several (email + Google, doc 08).
 
 ### `one_time_code`
 Email verification and password reset (login checklist §6).
-| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD` \| `DELETE_ACCOUNT`; the last one added in V8), code_hash, expires_at, used_at, failed_attempts |
+| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD` \| `DELETE_ACCOUNT` \| `DELETE_PROVIDER`; added in V8 and V9), code_hash, expires_at, used_at, failed_attempts |
 
 ### `device_token`
 Push notification targets.
@@ -147,6 +147,14 @@ Managers of a provider and their level (doc 02).
 - Rule: at least one `OWNER` per provider (checked in the service; the last owner can't be removed or demoted).
 - ✅ **Q-DM1 (decided 2026-11-28): one provider per manager account**, enforced with `UNIQUE (account_id)`. Someone working for two clubs uses two accounts.
 - ✅ **Q-DM5:** when a provider is deleted, its manager accounts **stay**, as accounts with no provider. The owner can then **open a new provider** (still only one at a time).
+
+### `provider_invitation` (added in V9)
+Manager invitations (doc 15). Created because "invite by email" needs somewhere to keep the open invite until the invitee accepts.
+| id, provider_id (cascade), email (citext), role (`OWNER` \| `STAFF`), token_hash varchar(128) UNIQUE, invited_by → account (set null), expires_at (7 days), accepted_at, revoked_at, created_at |
+
+- `token_hash` is `HMAC-SHA256(TOKEN_PEPPER)` of the raw 32-byte token (purpose label `provider-invitation`), like refresh tokens. The raw token only goes into the email.
+- `CHECK (accepted_at IS NULL OR revoked_at IS NULL)`. **Partial unique index** `(provider_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`: one open invitation per provider and address (inviting again revokes the old one first).
+- **V9 also** seeds the plan `DEFAULT` ("Varsayılan") with all eight feature keys enabled and no limits, and adds `DELETE_PROVIDER` to the `one_time_code.purpose` CHECK.
 
 ### `provider_key_person`
 Founders / key people (optional).

@@ -1,0 +1,42 @@
+meta {
+  name: Login
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{email}}",
+    "password": "{{password}}",
+    "deviceLabel": "Bruno"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("accessToken", res.body.accessToken);
+  bru.setEnvVar("refreshToken", res.body.refreshToken);
+  bru.setEnvVar("accountId", res.body.accountId);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("returns tokens", function () {
+    expect(res.body.accessToken).to.be.a("string");
+    expect(res.body.refreshToken).to.be.a("string");
+  });
+}
+
+docs {
+  Logs in with email and password. 200 {accessToken, refreshToken, accessTokenExpiresIn, accountId, emailVerified}. The post-response script stores accessToken, refreshToken and accountId in the environment (they are secret vars, not written to the file).
+
+  An unverified account can log in, but most endpoints answer 403 EMAIL_NOT_VERIFIED until the email is confirmed.
+  Errors: 401 INVALID_CREDENTIALS; 403 ACCOUNT_DISABLED (correct password, disabled account); 429 TOO_MANY_REQUESTS (20 per IP / 10 per email per 15 min); 503 SERVER_BUSY.
+}

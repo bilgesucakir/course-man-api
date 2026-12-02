@@ -1,0 +1,28 @@
+meta {
+  name: Log out everywhere
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/sessions/revoke-all
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("accessToken", "");
+  bru.setEnvVar("refreshToken", "");
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Revokes every refresh token of the account and bumps the token version, so access tokens that are already out stop working too. 204 with no body. Self only, verified email required. Log in again afterwards.
+
+  Errors: 401 UNAUTHENTICATED; 403 EMAIL_NOT_VERIFIED, FORBIDDEN.
+}

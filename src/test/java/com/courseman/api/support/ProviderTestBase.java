@@ -1,0 +1,86 @@
+package com.courseman.api.support;
+
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.courseman.api.entity.account.enums.OneTimeCodePurpose;
+import java.util.UUID;
+import org.springframework.test.web.servlet.MvcResult;
+
+/** Helpers for the provider API tests: accounts of every kind, provider and location bodies, direct membership setup. */
+public abstract class ProviderTestBase extends AuthTestBase {
+
+    /** A logged-in, verified account. */
+    protected record Login(String accountId, String token, String email) {
+    }
+
+    protected Login registerAs(String email, String accountType) throws Exception {
+        String body = json("email", email, "password", PASSWORD, "firstName", "Test", "lastName", "Person",
+                "birthDate", "1990-05-17", "accountType", accountType,
+                "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+        mvc.perform(postJson("/api/v1/auth/register", body)).andExpect(status().isAccepted());
+        String first = login(email, PASSWORD).getResponse().getContentAsString();
+        String id = read(first, "$.accountId");
+        String code = mail.lastCode(email, OneTimeCodePurpose.VERIFY_EMAIL).orElseThrow();
+        mvc.perform(authed(postJson("/api/v1/accounts/" + id + "/email-verification/confirm", json("code", code)), read(first, "$.accessToken")))
+                .andExpect(status().isNoContent());
+        String second = login(email, PASSWORD).getResponse().getContentAsString();
+        return new Login(id, read(second, "$.accessToken"), email);
+    }
+
+    protected Login manager() throws Exception {
+        return registerAs(uniqueEmail(), "PROVIDER_MANAGER");
+    }
+
+    protected Login plainUser() throws Exception {
+        return registerAs(uniqueEmail(), "USER");
+    }
+
+    protected Login admin() throws Exception {
+        Login l = registerAs(uniqueEmail(), "USER");
+        // The role is read from the database on every request, so flipping the type is enough.
+        jdbc.update("update account set account_type = 'ADMIN' where id = ?::uuid", l.accountId());
+        return l;
+    }
+
+    /** Minimal valid provider body. */
+    protected static String providerBody(String type, String name) {
+        return "{\"providerType\":\"" + type + "\",\"name\":\"" + name + "\",\"phone\":\"0532 123 45 67\"}";
+    }
+
+    protected MvcResult postAs(Login who, String url, String body) throws Exception {
+        return mvc.perform(authed(postJson(url, body), who.token())).andReturn();
+    }
+
+    /** Creates a provider (201 expected) and returns its JSON. */
+    protected String createProvider(Login owner, String type) throws Exception {
+        MvcResult r = postAs(owner, "/api/v1/providers", providerBody(type, "Test " + type + " " + UUID.randomUUID()));
+        org.junit.jupiter.api.Assertions.assertEquals(201, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        return r.getResponse().getContentAsString();
+    }
+
+    /** Puts an existing account into a provider with a role, bypassing the invitation flow. */
+    protected void addMember(String providerId, String accountId, String role) {
+        jdbc.update("insert into provider_member (provider_id, account_id, role) values (?::uuid, ?::uuid, ?)", providerId, accountId, role);
+    }
+
+    protected int districtId(int plateCode, int index) {
+        return jdbc.queryForObject("select d.id from district d join city c on c.id = d.city_id where c.plate_code = ? order by d.id limit 1 offset ?",
+                Integer.class, plateCode, index);
+    }
+
+    protected static final String ALL_ANSWERS = "{\"STEP_FREE_ACCESS\":true,\"LIFT_OR_SINGLE_FLOOR\":false,\"ACCESSIBLE_TOILET\":true,"
+            + "\"ACCESSIBLE_CHANGING_ROOM\":false,\"ACCESSIBLE_PARKING\":true}";
+
+    protected static String locationBody(int districtId, double lat, double lon, boolean primary, String accessibilityJson, Integer version) {
+        return "{" + (version == null ? "" : "\"version\":" + version + ",") + "\"label\":\"Main hall\",\"addressLine\":\"Test Sokak 1\","
+                + "\"districtId\":" + districtId + ",\"latitude\":" + lat + ",\"longitude\":" + lon + ",\"primary\":" + primary
+                + (accessibilityJson == null ? "" : ",\"accessibility\":" + accessibilityJson) + "}";
+    }
+
+    protected String createLocation(Login owner, String providerId, boolean primary) throws Exception {
+        MvcResult r = postAs(owner, "/api/v1/providers/" + providerId + "/locations",
+                locationBody(districtId(34, 0), 40.99, 29.03, primary, ALL_ANSWERS, null));
+        org.junit.jupiter.api.Assertions.assertEquals(201, r.getResponse().getStatus(), r.getResponse().getContentAsString());
+        return r.getResponse().getContentAsString();
+    }
+}

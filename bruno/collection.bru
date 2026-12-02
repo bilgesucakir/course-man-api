@@ -1,0 +1,12 @@
+auth {
+  mode: bearer
+}
+
+auth:bearer {
+  token: {{accessToken}}
+}
+
+docs {
+  Courseman API, local environment. See README.md in the bruno folder for the run order.
+  Public requests (register, login, refresh, password reset, social sign-in) use auth: none; everything else inherits the bearer token from the accessToken environment variable.
+}

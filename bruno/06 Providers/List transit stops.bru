@@ -1,0 +1,27 @@
+meta {
+  name: List transit stops
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}/transit-stops
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.body && res.body.length) {
+    bru.setEnvVar("stopId", res.body[0].id);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Transit stops of the location: [{id, stopName, mode, lineRefs, distanceM, wheelchair, source, confirmedByProvider}]. Stores the first id in "stopId". Errors: 404 LOCATION_NOT_FOUND; 403 FORBIDDEN.
+}

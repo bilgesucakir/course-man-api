@@ -1,0 +1,47 @@
+meta {
+  name: Update location
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "version": {{locationVersion}},
+    "label": "Moda şubesi (güncel)",
+    "addressLine": "Moda Caddesi No: 1, Kadıköy",
+    "districtId": {{districtId}},
+    "latitude": 40.9903,
+    "longitude": 29.0290,
+    "primary": true,
+    "accessibility": {
+      "STEP_FREE_ACCESS": true,
+      "LIFT_OR_SINGLE_FLOOR": true,
+      "ACCESSIBLE_TOILET": true,
+      "ACCESSIBLE_CHANGING_ROOM": false,
+      "ACCESSIBLE_PARKING": false
+    },
+    "otherAccessibilityText": "Girişte rampa var."
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("locationId", res.body.id);
+  bru.setEnvVar("locationVersion", res.body.version);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Full replace, needs the current "version" ("locationVersion"). Owner or admin only. Stores the new version.
+  Errors: 400 VERSION_REQUIRED plus the create errors; 404 LOCATION_NOT_FOUND; 409 STALE_VERSION.
+}

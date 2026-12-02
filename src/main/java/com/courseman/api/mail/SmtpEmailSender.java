@@ -28,4 +28,14 @@ public class SmtpEmailSender implements EmailSender {
         message.setText(EmailTemplates.body(email.purpose(), email.code()));
         mailSender.send(message);
     }
+
+    @Override
+    public void sendProviderInvitation(ProviderInvitationEmail email) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(props.from());
+        message.setTo(email.toEmail());
+        message.setSubject(EmailTemplates.invitationSubject());
+        message.setText(EmailTemplates.invitationBody(email));
+        mailSender.send(message);
+    }
 }

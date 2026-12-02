@@ -1,0 +1,35 @@
+meta {
+  name: Delete provider
+  type: http
+  seq: 23
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "password": "{{password}}"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("providerId", "");
+  bru.setEnvVar("locationId", "");
+  bru.setEnvVar("providerVersion", "");
+  bru.setEnvVar("locationVersion", "");
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  PERMANENTLY deletes the provider with its locations, members' memberships and everything under it (the manager accounts stay). Owner only (an admin gets 403 OWNER_ONLY). Re-authenticate with "password", or "code" (from Request deletion code) for password-less owners. Clears the provider vars.
+  Errors: 400 REAUTHENTICATION_REQUIRED, INVALID_OR_EXPIRED_CODE; 403 REAUTHENTICATION_FAILED, OWNER_ONLY; 429 TOO_MANY_REQUESTS.
+}

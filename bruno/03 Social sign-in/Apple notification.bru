@@ -1,0 +1,29 @@
+meta {
+  name: Apple notification
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/apple/notifications
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "payload": "PASTE_APPLE_SIGNED_JWT_HERE"
+  }
+}
+
+tests {
+  test("status is 200 (valid payload) or 400 (placeholder)", function () {
+    expect([200, 400]).to.include(res.status);
+  });
+}
+
+docs {
+  Apple server-to-server notification endpoint (register its URL in the Apple developer console). The body is {"payload": "<Apple-signed JWT>"}. The example placeholder is not a valid JWT, so expect 400 INVALID_NOTIFICATION; a really signed payload gives 200 (also for unknown subjects and event types).
+
+  consent-revoked and account-delete delete the APPLE identity and end all sessions; the account itself is not deleted.
+}

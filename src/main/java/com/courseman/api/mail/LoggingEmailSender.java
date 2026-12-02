@@ -23,7 +23,13 @@ public class LoggingEmailSender implements EmailSender {
             case VERIFY_EMAIL -> "verification";
             case RESET_PASSWORD -> "password reset";
             case DELETE_ACCOUNT -> "account deletion";
+            case DELETE_PROVIDER -> "provider deletion";
         };
         log.info("{} code for account {}: {}", label, email.accountId(), email.code());
+    }
+
+    @Override
+    public void sendProviderInvitation(ProviderInvitationEmail email) {
+        log.info("invitation for provider {}: {}", email.providerId(), email.token());
     }
 }

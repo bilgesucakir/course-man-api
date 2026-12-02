@@ -1,0 +1,26 @@
+meta {
+  name: Get account
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("hasPassword is a boolean", function () {
+    expect(res.body.hasPassword).to.be.a("boolean");
+  });
+}
+
+docs {
+  Returns the account: {id, accountType, email, emailVerified, firstName, lastName, birthDate, status, hasPassword, createdAt}. Never returns secrets. Self or admin only; allowed with an unverified email.
+
+  Errors: 401 UNAUTHENTICATED; 403 FORBIDDEN (someone else's id); 404 NOT_FOUND.
+}

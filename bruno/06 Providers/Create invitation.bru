@@ -1,0 +1,33 @@
+meta {
+  name: Create invitation
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/invitations
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "email": "{{inviteEmail}}",
+    "role": "STAFF"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("invitationId", res.body.id);
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Invites a manager by email (role OWNER or STAFF). 201 {id, email, role, expiresAt, createdAt}; the token is never in the answer. The local profile prints it to the API console: "invitation for provider <uuid>: <token>". Copy it into the "invitationToken" var. Valid 7 days; inviting the same address again replaces the open invitation. Stores "invitationId". Owner or admin only.
+  Errors: 400 VALIDATION_FAILED; 403 OWNER_ONLY; 409 TOO_MANY_INVITATIONS (50); 429 TOO_MANY_REQUESTS.
+}

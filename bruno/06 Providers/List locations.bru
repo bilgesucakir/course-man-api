@@ -1,0 +1,21 @@
+meta {
+  name: List locations
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  All locations of the provider (members and admins), with accessibility, transitStops and primary. Errors: 403 FORBIDDEN.
+}

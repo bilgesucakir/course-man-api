@@ -1,0 +1,42 @@
+meta {
+  name: Apple sign-in
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/apple
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "identityToken": "{{appleIdentityToken}}",
+    "rawNonce": "{{rawNonce}}",
+    "deviceLabel": "Bruno"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.result === "SESSION") {
+    bru.setEnvVar("accessToken", res.body.accessToken);
+    bru.setEnvVar("refreshToken", res.body.refreshToken);
+    bru.setEnvVar("accountId", res.body.accountId);
+  } else if (res.body && res.body.result === "SIGNUP_REQUIRED") {
+    bru.setEnvVar("signupToken", res.body.signupToken);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Signs in with an Apple identity token. The token's nonce claim must be the lowercase hex SHA-256 of "rawNonce", so set "appleIdentityToken" and the matching "rawNonce" together. Apple only works on test.courseman.app (not on localhost). Optional body fields: authorizationCode, firstName, lastName (Apple sends the name only once).
+
+  200 with "result": "SESSION" or "SIGNUP_REQUIRED" (same as Google).
+  Errors: 401 INVALID_SOCIAL_TOKEN; 400 SOCIAL_EMAIL_MISSING; 403 ACCOUNT_DISABLED; 409 ACCOUNT_EXISTS_UNVERIFIED; 503 PROVIDER_NOT_CONFIGURED.
+}

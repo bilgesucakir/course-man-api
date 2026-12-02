@@ -1,0 +1,29 @@
+meta {
+  name: Confirm email code
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/email-verification/confirm
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "code": "{{code}}"
+  }
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Confirms the email with the 6-digit code from the API console (set the "code" var first). 204 with no body. Self only. Codes live 15 minutes, 5 wrong tries kill a code.
+
+  Errors: 400 INVALID_OR_EXPIRED_CODE, VALIDATION_FAILED; 403 FORBIDDEN; 429 TOO_MANY_REQUESTS (30 per IP / 10 per account per 15 min).
+}

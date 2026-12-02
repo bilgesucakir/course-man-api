@@ -1,0 +1,23 @@
+meta {
+  name: Resend email code
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/email-verification/resend
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 202", function () {
+    expect(res.status).to.equal(202);
+  });
+}
+
+docs {
+  Sends a new verification code (older unused codes die). 202 {"message": "..."}. Self only.
+
+  Errors: 429 CODE_COOLDOWN (60 s between codes, with Retry-After), TOO_MANY_REQUESTS (10 per IP / 5 per account per hour); 403 FORBIDDEN.
+}

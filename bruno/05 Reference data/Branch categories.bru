@@ -1,0 +1,28 @@
+meta {
+  name: Branch categories
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reference/branch-categories
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~type: SPORTS
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  [{id, slug, type, nameTr, nameEn, sortOrder}], ordered by type then sortOrder. Optional filter (enable the "type" query param): type = a course type name.
+  Errors: 400 INVALID_COURSE_TYPE.
+
+  Needs a logged-in account with a verified email. Responses carry Cache-Control: max-age=3600, private. Errors: 401 UNAUTHENTICATED, 403 EMAIL_NOT_VERIFIED.
+}

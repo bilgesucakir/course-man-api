@@ -1,0 +1,23 @@
+meta {
+  name: Lesson formats
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reference/lesson-formats
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  [{format, nameTr, nameEn}] in enum order: ONE_TO_ONE (Birebir), GROUP (Grup).
+
+  Needs a logged-in account with a verified email. Responses carry Cache-Control: max-age=3600, private. Errors: 401 UNAUTHENTICATED, 403 EMAIL_NOT_VERIFIED.
+}

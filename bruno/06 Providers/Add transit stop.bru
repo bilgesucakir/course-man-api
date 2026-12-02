@@ -1,0 +1,36 @@
+meta {
+  name: Add transit stop
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}/transit-stops
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "stopName": "Kadıköy İskelesi",
+    "mode": "FERRY",
+    "lineRefs": ["M4"],
+    "distanceM": 450,
+    "wheelchair": "YES"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("stopId", res.body.id);
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Adds a manually entered transit stop to the location (modes METRO, BUS, TRAM, FERRY, TRAIN, OTHER; wheelchair YES, NO, UNKNOWN). The server sets source MANUAL and confirmedByProvider true. Stores "stopId".
+  Errors: 400 VALIDATION_FAILED, INVALID_REQUEST; 404 LOCATION_NOT_FOUND; 403 OWNER_ONLY; 409 TRANSIT_STOP_LIMIT_REACHED (30).
+}
