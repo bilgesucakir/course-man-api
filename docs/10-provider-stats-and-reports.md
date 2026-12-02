@@ -1,6 +1,6 @@
 # 10: Provider Stats and Reports
 
-Providers pay for Sportsman (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
+Providers pay for Courseman (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
 
 **Stats are about courses, not people** (decided 2026-11-28). They answer the questions a club asks itself, never "who is this person":
 - Are our courses full? (accepted athletes vs capacity, per course)

@@ -30,7 +30,7 @@ Events are **not a separate public page**. They live as a tab in each course spa
 
 - Provider staff post events for the course: matches, tournaments the team joins, camps, open training days, end-of-season shows…
 - Each event: title, date / time, place, description, optional link (e.g. the federation's page for an official competition).
-- **No registration for official events through Sportsman.** National or official competitions register through the official body (federation). The event only informs and links out.
+- **No registration for official events through Courseman.** National or official competitions register through the official body (federation). The event only informs and links out.
 - Public data sources (federation calendars) are no longer needed for now. Maybe later.
 - ✅ **Combined "Upcoming events" list in Kurslarım** (decided 2026-11-28): upcoming events from all the user's accepted courses, sorted by date, with the course name on each. It's a read-only summary. Events are still posted inside each course space.
 

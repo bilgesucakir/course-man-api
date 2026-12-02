@@ -1,15 +1,15 @@
-# Sportsman — API
+# Courseman — API
 
-> Name: **Sportsman** (from "sport management"), decided 2026-11-28. The domain is still to be bought at Cloudflare.
+> Name: **Courseman** (from "sport management"), decided 2026-11-28. The domain is still to be bought at Cloudflare.
 
 ## What this project is
 
-Sportsman is a platform that **brings both sides of sports courses into one place**:
+Courseman is a platform that **connects families and students with course providers** (sports, art, music, crafts & hobbies, and education/tutoring):
 
 - **Users** are students and their families looking for a sports course. They don't know what is offered where, for which branch (sport), for which age, or at what price.
 - **Providers** offer the courses. A provider can be a sports club, a sports school, or one person (an instructor, PT, coach) working alone.
 
-Sportsman is a **middleman**. Providers publish their information and are responsible for whether it's correct. Users search, compare, contact providers and apply. Sportsman does not verify or guarantee listings.
+Courseman is a **middleman**. Providers publish their information and are responsible for whether it's correct. Users search, compare, contact providers and apply. Courseman does not verify or guarantee listings.
 
 This repository holds the **backend API**. One API serves three clients: an iOS app, an Android app and a web app.
 
@@ -50,7 +50,7 @@ Responsibilities are split clearly:
 - The lead creates and moves cards as work progresses, and links commits / PRs to issues.
 - The board covers the **API first**. Client work gets cards later.
 - Board URL: https://github.com/users/bilgesucakir/projects/5/views/1 (user project #5)
-- Repo: https://github.com/bilgesucakir/sports-man-api (renamed from `sport-man-api` on 2026-11-28)
+- Repo: https://github.com/bilgesucakir/course-man-api (renamed from `sport-man-api` on 2026-11-28)
 - Each contributor commits under their **own** GitHub identity. Set it per repo (`git config --local user.name` / `user.email`) and check it before the first commit, because a machine's global git identity may belong to someone else.
 - Board access is through the `gh` CLI (`gh project …`), which needs the `project` scope.
 
@@ -80,7 +80,7 @@ Adapted from the user's [everything-mds](https://github.com/bilgesucakir/everyth
 - **Activity log:** every state-changing action writes an append-only activity log entry in the same transaction (doc 11). No sensitive values in it.
 
 ### Code layout (decided 2026-11-28)
-- Base package `com.sportsman.api`. **Layered by type at the top, by area below:**
+- Base package `com.courseman.api`. **Layered by type at the top, by area below:**
   - `entity/<area>/`: JPA entities and their `@Embeddable` id classes. Shared base classes in `entity/common/`.
   - `entity/<area>/enums/`: the enums of that area (e.g. `entity/course/enums/CourseGender.java`). Shared enums in `entity/common/enums/`. The package is `enums`, not `enum`, because `enum` is a reserved Java word.
   - `repository/<area>/`: Spring Data repositories, named `<Name>Repository`, one per entity (`AccountRepository` for `AccountEntity`). Keep them minimal: add query methods only when a feature needs them.
@@ -150,7 +150,7 @@ Use these Claude Code skills where they fit:
 | [docs/09-open-questions.md](docs/09-open-questions.md) | Decisions still to make |
 | [docs/10-provider-stats-and-reports.md](docs/10-provider-stats-and-reports.md) | Provider dashboard, demand insights, Excel / PDF reports, privacy rules for stats |
 | [docs/11-activity-log.md](docs/11-activity-log.md) | Activity log / audit trail of user, provider and admin actions |
-| [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `sportsman` schema, extensions, roles |
+| [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `courseman` schema, extensions, roles |
 | [docs/research/](docs/research/) | Research notes (e.g. public transport data sources) |
 | [docs/checklists/api-attack-protections.md](docs/checklists/api-attack-protections.md) | **This project's** attack defences (Spring / Postgres / Vue) and release tests |
 | [docs/checklists/](docs/checklists/) | General checklists copied from everything-mds: attack-defense, login security, privacy, dependency check |
@@ -160,7 +160,7 @@ Use these Claude Code skills where they fit:
 - **API:** Java 21, Spring Boot, hosted on Render
 - **Auth:** Spring Security + JWT
 - **Database:** PostgreSQL + PostGIS on **Neon** (Free for test, Launch for prod), decided 2026-11-29
-- **Image storage:** Cloudflare R2, with separate Sportsman buckets per environment
+- **Image storage:** Cloudflare R2, with separate Courseman buckets per environment
 - **Web:** Vue (mainly for providers; users can also use it)
 - **iOS:** Swift
 - **Android:** Kotlin + Jetpack Compose (native). **Never Flutter**: the owner has firmly ruled it out.

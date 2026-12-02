@@ -210,10 +210,12 @@ Nearby public transport (research doc).
 ## 5. Branches
 
 ### `branch_category`, `branch`, `sub_branch`
-Admin-managed fixed list (doc 02). Seeded in V3 from [research/branch-list.md](research/branch-list.md) (9 categories, 64 branches, 88 sub-branches).
-| branch_category: id, slug, name_tr, name_en, sort_order, active · branch: id, category_id (FK, not null), slug, name_tr, name_en, featured, active · sub_branch: id, branch_id, slug, name_tr, name_en, active |
+Admin-managed fixed list (doc 02). Seeded in V3 from [research/branch-list.md](research/branch-list.md) (9 categories, 64 branches, 88 sub-branches), extended in V4 and V5 (sports) and V7 (the four new course types: 22 categories, 152 branches, 116 sub-branches, 83 aliases in total). The five course types and the full new list are in [research/course-types.md](research/course-types.md).
 
-- `branch_category` groups branches for browsing in the UI only; it carries no data rules. `branch.featured` is the star marker (popular for children's courses).
+**Hierarchy: type → category → branch → sub-branch.** The type (`SPORTS`, `ART`, `MUSIC`, `CRAFTS_HOBBIES`, `EDUCATION`; enum `CourseType`) is stored on `branch_category.type`, not on the branch.
+| branch_category: id, slug, name_tr, name_en, **type varchar(30) NOT NULL** (CHECK in the five types; index), sort_order, active · branch: id, category_id (FK, not null), slug, name_tr, name_en, featured, active · sub_branch: id, branch_id, slug, name_tr, name_en, active |
+
+- `branch_category` groups branches for browsing in the UI and carries the course `type`. The 9 original categories are `SPORTS`; `sort_order` restarts at 10 for each type. `branch.featured` is the star marker (popular for children's courses).
 - Trigram (`pg_trgm`) GIN indexes on `branch.name_tr` and `sub_branch.name_tr` for text search.
 
 ### `branch_alias`
@@ -235,6 +237,8 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 |---|---|---|
 | id | uuid PK | |
 | provider_id | FK, cascade | |
+| type | varchar(30) NOT NULL | `SPORTS` | `ART` | `MUSIC` | `CRAFTS_HOBBIES` | `EDUCATION` (CHECK; index). Repeated here so a course with a custom branch name (no `branch_id`) can still be filtered by type. **The service must keep it equal to the type of the branch's category** |
+| lesson_format | varchar(30) NOT NULL | `ONE_TO_ONE` ("özel ders", Birebir) | `GROUP` (Grup) (CHECK). Applies to every type |
 | status | varchar | `DRAFT` \| `PUBLISHED` (✅ Q-DM2: providers can save a draft, not visible in search, then publish it themselves) |
 | name | varchar(150) NOT NULL | |
 | description | varchar(5000) | |

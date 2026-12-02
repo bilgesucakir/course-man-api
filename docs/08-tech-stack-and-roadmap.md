@@ -9,7 +9,7 @@
 | API hosting | **Render** | |
 | Web app | **Vue** | Main channel for providers |
 | iOS app | **Swift** | Same App Store process the user already went through with the Wingmark iOS app |
-| Domain | **Cloudflare** | Name: **Sportsman** (decided). Domain not bought yet. |
+| Domain | **Cloudflare** | Name: **Courseman** (decided). Domain not bought yet. |
 | Android | **Kotlin + Jetpack Compose** (native, NOT Flutter) | Decided 2026-11-28 |
 | Auth | **Spring Security + JWT** | The API issues and checks its own tokens. Supabase Auth is not used. Details (access/refresh token lifetimes, revocation) go in phase 3. |
 | Login methods | **Email + password, Google, Sign in with Apple** | All three issue our own JWT after verification. Apple is required on iOS because Google sign-in is offered. |
@@ -26,7 +26,7 @@
   | Growing (hundreds of daily users) | ~$15 | ~$27 | ~$40 |
   | Worst realistic (thousands, ~4 GB RAM DB, 20 GB, 400 GB egress) | ~$46–84 | ~$87 | ~$100 (no PITR) / ~$200 (with PITR) |
 
-- **Test:** Neon **Free** plan, project `sportsman-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection.
+- **Test:** Neon **Free** plan, project `courseman-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection.
 - **Prod:** Neon **Launch** (pay per use: ~$0.106 per compute-unit-hour, storage $0.35/GB-month, 500 GB egress included then $0.10/GB, no per-query fees, no minimum). Created just before real users, after the KVKK legal check.
 - **Trade-off:** waking from sleep adds a short delay to the first query after an idle period. Acceptable for test. For prod, decide whether to turn scale-to-zero off (then it costs like the "always on" scenario, ~$20+).
 - No per-operation fees (unlike Atlas Flex). Storage and egress are minor for us because images live in R2.
@@ -39,12 +39,12 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 
 | Option | Free tier (checked 2026-11-28) | Pros | Cons |
 |---|---|---|---|
-| **Cloudflare R2** | 10 GB-month storage, 1M write ops, 10M read ops / month, **no egress fees** | Free downloads, so no surprise bill when images are viewed a lot. The domain is at Cloudflare too (e.g. `images.<domain>`). Already used for Wingmark, and covered in everything-mds `render-backend.md` | The free 10 GB is **per account**, so it's **shared with Wingmark**. Wingmark's growth uses up Sportsman's room. Also one more service to configure. |
+| **Cloudflare R2** | 10 GB-month storage, 1M write ops, 10M read ops / month, **no egress fees** | Free downloads, so no surprise bill when images are viewed a lot. The domain is at Cloudflare too (e.g. `images.<domain>`). Already used for Wingmark, and covered in everything-mds `render-backend.md` | The free 10 GB is **per account**, so it's **shared with Wingmark**. Wingmark's growth uses up Courseman's room. Also one more service to configure. |
 | **Supabase Storage** | 1 GB storage, 5 GB egress + 5 GB cached egress, 50 MB max file | Same place as the DB if we pick Supabase | Small free storage and egress, with egress charged after that. Tied to Supabase, and the free project pauses when idle. |
 
 ✅ **Decided (2026-11-28): Cloudflare R2**, with:
-- **a separate bucket per environment** (`sportsman-test`, `sportsman-prod`), never mixed with Wingmark's buckets
-- **API tokens scoped to those buckets only**, so a Sportsman key can't touch Wingmark data
+- **a separate bucket per environment** (`courseman-test`, `courseman-prod`), never mixed with Wingmark's buckets
+- **API tokens scoped to those buckets only**, so a Courseman key can't touch Wingmark data
 - images resized and re-encoded on upload (already required by the security checklist), keeping files around 100–300 KB
 - a small **storage interface** in the code (e.g. `ImageStorage`), so switching to Supabase / S3 later only means a new implementation
 - watching the shared 10 GB. If both apps together get close, R2 Standard is cheap beyond the free tier (~$0.015 / GB-month)
@@ -67,8 +67,8 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 | Env | Runs on | Database | Used for |
 |---|---|---|---|
 | **local** | Developer machine | The Neon test DB (or a Neon branch of it), optionally local Postgres in Docker | Day-to-day development |
-| **test** | Render (free service, sleeps when idle) | Neon Free project `sportsman-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. |
-| **prod** | Render (paid, always on) | Neon Launch project `sportsman-prod` (Frankfurt) | Real users. **Set up later**, just before the first real users. |
+| **test** | Render (free service, sleeps when idle) | Neon Free project `courseman-test` (Frankfurt) | Testing from real phones and other devices. Seeded with fake data. |
+| **prod** | Render (paid, always on) | Neon Launch project `courseman-prod` (Frankfurt) | Real users. **Set up later**, just before the first real users. |
 
 **How it's set up**
 - One codebase. Spring profiles `local`, `test` and `prod` (`application-<profile>.yml`) only change settings.

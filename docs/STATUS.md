@@ -1,8 +1,9 @@
 # Project Status
+Courseman is a platform that connects families and students with course providers: sports, art, music, crafts & hobbies, and education/tutoring.
 
 **Read this first if you're new to the project.** It says what's done, what's in progress, what's next, and how to start contributing. Updated in the same change as the work it describes.
 
-_Last updated: 2026-11-29_
+_Last updated: 2026-12-02_
 
 ---
 
@@ -11,11 +12,11 @@ _Last updated: 2026-11-29_
 | Phase | Status | Output |
 |---|---|---|
 | 1. Requirements | ✅ Done | `docs/01`–`docs/11`, `docs/checklists/`, `docs/research/` |
-| 2. Data model | ✅ Done | `docs/12-data-model.md` + JPA entities in `src/main/java/com/sportsman/api/entity/` |
+| 2. Data model | ✅ Done | `docs/12-data-model.md` + JPA entities in `src/main/java/com/courseman/api/entity/` |
 | 4a. Skeleton | ✅ Done | Spring Boot 4.1.3 app, config, profiles |
 | 4b. Database migrations | ✅ Done | Flyway 12.4.0 + `V1__initial_schema.sql` applied to the Neon test DB; Hibernate `validate` passes |
-| 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5: 9 categories, 72 branches, 93 sub-branches, 73 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md` |
-| 4d. Repositories + DB tests | 🔄 Repositories ✅ (46, minimal; methods added per feature) · DB tests ⏳ (Testcontainers checked clean; needs Docker) | `src/main/java/com/sportsman/api/repository/` |
+| 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5 sports; V7 adds 4 more course types: now 22 categories, 152 branches, 116 sub-branches, 83 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql`, `V7__course_types_and_new_branches.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md`, `docs/research/course-types.md` |
+| 4d. Repositories + DB tests | 🔄 Repositories ✅ (46, minimal; methods added per feature) · DB tests 🔄 (Testcontainers + PostGIS; first run found 2 issues, fixed; re-run waits for Docker Desktop to start) | `src/main/java/com/courseman/api/repository/` |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
 | 4e+. Features | ⏳ | Auth first, then providers & courses, search, applications, course space, chat, stats… |
@@ -29,16 +30,17 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 | 2026-11-28 | Requirements docs, rules (CLAUDE.md), checklists | `4794d4e` |
 | 2026-11-28 | Spring Boot skeleton + 42 JPA entities, data model doc | `1343241` |
 | 2026-11-29 | Database switched to Neon, Neon setup guide, data model gaps closed | `ade88f8` |
-| 2026-11-29 | Flyway + V1 migration: 43 tables in schema `sportsman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | `ab15106` |
+| 2026-11-29 | Flyway + V1 migration: 43 tables in schema `courseman`, 68 CHECK rules, partial unique indexes, 130 indexes; app reads `.env`; Hibernate `validate`; verified on Neon test (app starts, health UP) | `ab15106` |
 | 2026-11-29 | Geography seed (V2): 81 provinces with plate codes, 973 districts, 32,354 mahalle, `neighborhood` table + optional mahalle on location / user home; generator + NOTICE | `2b093a8` |
 | 2026-11-29 | Branch seed (V3): `branch_category` (9 browsing groups), `branch.featured`, `branch_alias` search words, 64 branches / 88 sub-branches; applied to Neon test | `d744cde` |
 | 2026-11-30 | More branches (V4) from the owner's federation list: Beyzbol, Softbol, Korfbol, Kriket, Pickleball, Geleneksel Güreşler, Bilek Güreşi, Halter + aliases; Beyzbol5 removed again in V5 (owner decision); applied to Neon test | `8f5e8a6` |
 | 2026-11-30 | District centre points (V6): one point per district for all 973 from GeoNames (CC BY 4.0), matched by name and checked against V2 slugs; NOTICE updated. Q25c decided (2-year deletion of rejected / withdrawn applications) | `89cc9d8` |
-| 2026-11-30 | Spring Data repositories: one per entity (46), minimal (slug / email lookups only); app starts against Neon test | (this change) |
+| 2026-11-30 | Spring Data repositories: one per entity (46), minimal (slug / email lookups only); app starts against Neon test | `2f2e89b` |
+| 2026-12-02 | Renamed Sportsman → **Courseman** (repo `course-man-api`, package `com.courseman.api`, schema `courseman`); new Neon project rebuilt from V1–V7. Five course types (`CourseType`: Spor, Sanat, Müzik, El İşi & Hobi, Eğitim) on `branch_category` and `course`, `course.lesson_format` (birebir / grup), V7 seeds 13 categories / 80 branches for the new types. Database tests (Testcontainers, 8+ tests); email lookups made case-insensitive (citext cast) | (this change) |
 
 ## 3. In progress
 
-- **Reference data is complete** (V2–V6) and the **repositories** are in (46, minimal). Next: database tests. Testcontainers 2.0.5 (Boot-managed) and its dependencies had no known vulnerabilities on OSV (checked 2026-11-30), but it needs Docker, which this PC doesn't have yet.
+- **Courseman now has five course types.** Sport rules (doc 01–11) apply to SPORTS; rules for Sanat, Müzik, El İşi & Hobi and Eğitim are still to be discussed (which sport-specific fields, e.g. height / weight / health report, they skip). Search must filter by type. Database tests are written; their re-run waits for Docker Desktop (it failed to start on 2026-12-02).
 
 ### Notes from the district centre step
 - GeoNames gives a representative point (usually the district seat), not a geometric centroid. Good enough for "near me" service areas.
@@ -51,7 +53,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ### Notes from the geography step
 - Names were cleaned with a fixed rule (the source had lowercased Turkish capitals wrongly) and all 81 provinces / 973 districts match the official list exactly. Villages (*köy*, mevkii, mezra, yayla) are excluded.
-- **Never edit an applied migration** (V1, V2…): Flyway checks the checksum. Data fixes go in a new migration (V3…).
+- **Never edit an applied migration** (V1, V2…): Flyway checks the checksum. Data fixes go in a new migration (V3…). One exception so far: the Courseman rename (2026-12-02) changed the schema name inside V1–V6 and the Neon test DB was rebuilt from scratch.
 - Source data credit is in `NOTICE` (MIT). The raw source JSON isn't committed; `tools/geo-seed/README.md` explains how to rebuild V2.
 
 ### Notes from the migration step
@@ -62,16 +64,17 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small 
 
 ## 4. Next steps (in order)
 
-1. Database tests (Testcontainers + PostGIS; needs Docker locally, or run in CI).
-2. First deploy of the skeleton to Render (test), connected to Neon test.
-3. API design (OpenAPI), starting with auth.
-4. Features, one by one.
+1. Re-run the database tests once Docker Desktop starts (all 10 should pass), then commit.
+2. Discuss the rules for the four non-sport types (which course fields apply), then update the requirements docs.
+3. First deploy of the skeleton to Render (test), connected to Neon test.
+4. API design (OpenAPI), starting with auth.
+5. Features, one by one.
 
 ## 5. Decisions that are still open
 
 See `docs/09-open-questions.md` ("Still open"). Main ones:
 - Prod database: Neon Launch (or Render) and the **KVKK legal check** before launch (data stored abroad, minors' data, height / weight).
-- A limited `sportsman_app` database role for the running API (after the first migrations).
+- A limited `courseman_app` database role for the running API (after the first migrations).
 - Spring Boot 4.2 upgrade: later, once it has had a few patch releases.
 
 ## 6. Key decisions (short version)
@@ -80,11 +83,11 @@ See `docs/09-open-questions.md` ("Still open"). Main ones:
 |---|---|---|
 | Backend | Java 21, Spring Boot 4.1.3, Maven | doc 08 |
 | Database | PostgreSQL + PostGIS on **Neon** (Free for test, Launch for prod) | doc 08, `docs/setup/neon.md` |
-| Images | Cloudflare R2, separate Sportsman buckets | doc 08 |
+| Images | Cloudflare R2, separate Courseman buckets | doc 08 |
 | Hosting | Render, Frankfurt | doc 08 |
 | Auth | Spring Security + JWT; email + password, Google, Apple | doc 08 |
 | Clients | Vue web (providers first), Swift iOS, Kotlin + Jetpack Compose Android (never Flutter) | doc 08 |
-| Code layout | `com.sportsman.api.entity.<area>` with `…Entity` classes, enums in `entity/<area>/enums` | CLAUDE.md |
+| Code layout | `com.courseman.api.entity.<area>` with `…Entity` classes, enums in `entity/<area>/enums` | CLAUDE.md |
 | API style | No `/me` endpoints; explicit ids + ownership checks | CLAUDE.md |
 
 ---
@@ -92,14 +95,14 @@ See `docs/09-open-questions.md` ("Still open"). Main ones:
 ## 7. How to start contributing
 
 ### Accounts you need
-- **GitHub:** access to the repo `bilgesucakir/sports-man-api` and the project board (ask the owner for both invites).
-- **Neon:** ask the owner to give you access to the `sportsman-test` project, or to create a **Neon branch** of it for you, so your experiments don't affect hers. Never share database passwords in chat or commits.
+- **GitHub:** access to the repo `bilgesucakir/course-man-api` and the project board (ask the owner for both invites).
+- **Neon:** ask the owner to give you access to the `courseman-test` project, or to create a **Neon branch** of it for you, so your experiments don't affect hers. Never share database passwords in chat or commits.
 
 ### Your machine
 1. Install **JDK 21** and an IDE (IntelliJ IDEA recommended). Maven isn't needed; the repo has the Maven wrapper (`mvnw`).
 2. Clone the repo **outside OneDrive / cloud-synced folders** (sync can lock files during git operations):
    ```
-   git clone https://github.com/bilgesucakir/sports-man-api.git
+   git clone https://github.com/bilgesucakir/course-man-api.git
    ```
 3. **Set your own git identity for this repo**, so your commits show as you:
    ```

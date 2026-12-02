@@ -25,7 +25,7 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 - ✅ **Q5. In-app chat:** in the first release (doc 06).
 - ✅ **Q6. Events:** a tab inside each course space, with no public events page.
 - ✅ **Q7. Interested branches:** used for notifications, plus "a course near you opened".
-- ✅ **Q8. Name:** Sportsman. The domain is still to buy.
+- ✅ **Q8. Name:** Courseman. The domain is still to buy.
 - ✅ **Q9. Moderation:** none. Providers and courses publish immediately, and the admin handles reports.
 - ✅ **Q10. Reviews / ratings:** yes, asked from users who were accepted to the course (doc 02).
 - ✅ **Q35. Scope:** **one first release, no MVP / v1.1 split.** Only billing / prices are deferred (doc 08).
@@ -72,4 +72,4 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 - ✅ **Q29. First client after the API:** the provider web app.
 - ✅ **Q30. Pilot clubs:** none yet.
 - ✅ **Q39. Environments:** local + test now, prod before real users.
-- ✅ **Q44. Image storage:** Cloudflare R2, with separate Sportsman buckets.
+- ✅ **Q44. Image storage:** Cloudflare R2, with separate Courseman buckets.

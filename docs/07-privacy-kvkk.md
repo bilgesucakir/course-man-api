@@ -17,7 +17,7 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 
 ### Provider deletion
 - Delete the provider page, courses, locations, course spaces, announcements and events.
-- ✅ **Delete all applications to its courses too** (decided 2026-11-28). Affected users are notified ("This course is no longer on Sportsman").
+- ✅ **Delete all applications to its courses too** (decided 2026-11-28). Affected users are notified ("This course is no longer on Courseman").
 - Chats with the provider: delete them, or anonymise the provider side (decide in phase 2).
 - Reviews of the provider's courses are deleted with the courses.
 

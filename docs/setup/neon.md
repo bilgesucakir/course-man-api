@@ -1,6 +1,6 @@
 # Setup: Neon test database
 
-How to create the **test** database (`sportsman-test`) on Neon. Prod is created the same way later, on the **Launch** plan. Facts checked 2026-11-29; dashboard screens change, so items marked **(check)** may look slightly different. (Neon's console may show its Postgres as "Lakebase Postgres". It's the same product.)
+How to create the **test** database (`courseman-test`) on Neon. Prod is created the same way later, on the **Launch** plan. Facts checked 2026-11-29; dashboard screens change, so items marked **(check)** may look slightly different. (Neon's console may show its Postgres as "Lakebase Postgres". It's the same product.)
 
 > **Never paste the database password or connection string into chat, an issue, a commit or any file in this repo.** It goes into your password manager and your local `.env` (git-ignored) only.
 
@@ -8,7 +8,7 @@ How to create the **test** database (`sportsman-test`) on Neon. Prod is created 
 
 1. Sign in at neon.com (GitHub sign-in is fine). Stay on the **Free** plan for test. Launch is for prod, later.
 2. **Create project:**
-   - Name: `sportsman-test`
+   - Name: `courseman-test`
    - Postgres version: the newest offered (17 or later)
    - Region: **AWS Europe (Frankfurt)** **(check it's in the list)**. It's the closest to Turkey, and the Render API will run in Frankfurt too. The region can't be changed later.
 3. Neon creates a default database (`neondb`) and an owner role (`neondb_owner`). We'll use them for test.
@@ -35,8 +35,8 @@ Put these three lines in a **`.env` file in the repo root**. It's git-ignored. *
 
 ## 3. Schema and extensions (done by our first Flyway migration)
 
-- Our tables go in their own schema **`sportsman`** (`create schema if not exists sportsman`), not `public`. That keeps them apart from extension objects and makes roles and grants simpler.
-- `create extension if not exists postgis;` and `create extension if not exists citext;`. Both are officially supported on Neon. They live in `public`. The app's search path is `sportsman, public`.
+- Our tables go in their own schema **`courseman`** (`create schema if not exists courseman`), not `public`. That keeps them apart from extension objects and makes roles and grants simpler.
+- `create extension if not exists postgis;` and `create extension if not exists citext;`. Both are officially supported on Neon. They live in `public`. The app's search path is `courseman, public`.
 - Nothing to click for this. The migration does it.
 
 ## 4. Roles (least privilege, together with the first migrations)
@@ -44,7 +44,7 @@ Put these three lines in a **`.env` file in the repo root**. It's git-ignored. *
 | Role | Used by | Rights |
 |---|---|---|
 | `neondb_owner` | Flyway migrations | Owner of the database |
-| `sportsman_app` (we create it) | The running API | `SELECT, INSERT, UPDATE, DELETE` on `sportsman` tables. No DDL. On `activity_log` only `INSERT, SELECT, DELETE` (doc 11) |
+| `courseman_app` (we create it) | The running API | `SELECT, INSERT, UPDATE, DELETE` on `courseman` tables. No DDL. On `activity_log` only `INSERT, SELECT, DELETE` (doc 11) |
 
 The role is created in the Neon console (Roles) or with SQL. You choose its password. Until then, test can use `neondb_owner` for both.
 
@@ -56,7 +56,7 @@ The role is created in the Neon console (Roles) or with SQL. You choose its pass
 
 ## 6. Prod later (Launch plan)
 
-- Same steps, project `sportsman-prod`, region Frankfurt, on **Launch** (usage-based: ~$0.106 per CU-hour, $0.35 per GB-month).
+- Same steps, project `courseman-prod`, region Frankfurt, on **Launch** (usage-based: ~$0.106 per CU-hour, $0.35 per GB-month).
 - Decide whether to keep **scale-to-zero** on (cheaper, short wake-up delay) or off (always fast, ~$20+/month at the smallest size). See the cost table in doc 08.
 - Set a **spending limit / alert** in the Neon billing settings **(check)**, so a bug can't become a bill.
 

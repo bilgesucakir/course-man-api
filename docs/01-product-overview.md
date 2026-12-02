@@ -20,7 +20,7 @@ A single platform with two sides:
 | **User side** | Parents, students, adults looking for a course | Search and filter courses, view provider and course pages, contact the provider, apply, follow application status, see the course space once accepted |
 | **Provider side** | Clubs, sports schools, individual instructors / PTs | Create a provider page and course pages, review applications, accept or reject them, run each course's space (announcements), get notified of new applications |
 
-Sportsman is a **middleman**. Providers own their information and are responsible for whether it's correct. That has to be stated in the terms of use and in the UI.
+Courseman is a **middleman**. Providers own their information and are responsible for whether it's correct. That has to be stated in the terms of use and in the UI.
 
 ## Core principles
 
@@ -74,6 +74,6 @@ One API and three clients:
 
 ## Out of scope (for now)
 
-- Taking payments for course fees. Providers show prices; users pay providers directly outside the app. **How providers pay Sportsman is decided later.**
-- Taking official competition registrations. For national or official events, registration stays with the official bodies (federations etc.). Sportsman only shows such events.
+- Taking payments for course fees. Providers show prices; users pay providers directly outside the app. **How providers pay Courseman is decided later.**
+- Taking official competition registrations. For national or official events, registration stays with the official bodies (federations etc.). Courseman only shows such events.
 - Verifying provider information.

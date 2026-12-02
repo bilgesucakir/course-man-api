@@ -1,6 +1,6 @@
-# Sportsman API
+# Courseman API
 
-Sportsman is a platform that brings both sides of sports courses into one place: users (students and their families) search, compare and apply, and providers (clubs, schools, individual coaches) publish their courses. This repository is the backend API that serves the iOS, Android and web clients. It is a Spring Boot application on PostgreSQL + PostGIS.
+Courseman is a platform that connects families and students with course providers (sports, art, music, crafts & hobbies, and education/tutoring): users (students and their families) search, compare and apply, and providers (clubs, schools, individual coaches) publish their courses. This repository is the backend API that serves the iOS, Android and web clients. It is a Spring Boot application on PostgreSQL + PostGIS.
 
 **New here? Start with [docs/STATUS.md](docs/STATUS.md)**: project status and how to get set up.
 
@@ -22,7 +22,7 @@ Copy `.env.example` to `.env` for local use. The `.env` file is git-ignored.
 
 | Variable | Meaning |
 |---|---|
-| `DB_URL` | JDBC URL of the database, e.g. `jdbc:postgresql://localhost:5432/sportsman` |
+| `DB_URL` | JDBC URL of the database, e.g. `jdbc:postgresql://localhost:5432/courseman` |
 | `DB_USERNAME` | Database user |
 | `DB_PASSWORD` | Database password |
 

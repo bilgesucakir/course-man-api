@@ -164,9 +164,9 @@ One concrete offering (see "One course per age band" above).
 | Adaptations / equipment | | Free text, e.g. "Sports wheelchairs available", "Sign language instructor" |
 | Companion allowed | | Can a parent or carer attend the sessions? |
 | **Health warnings / exclusions** | optional, **shown prominently** | e.g. "Not suitable for people with heart conditions". Shown on the course page **and on the application form**. |
-| Health report required | | Yes / no. **Information only:** Sportsman never asks for, uploads or stores the report. The provider and the family handle it outside the app. |
+| Health report required | | Yes / no. **Information only:** Courseman never asks for, uploads or stores the report. The provider and the family handle it outside the app. |
 
-Health warnings are **informational**. Sportsman doesn't verify them or check the applicant's health.
+Health warnings are **informational**. Courseman doesn't verify them or check the applicant's health.
 
 ### Time and schedule
 
