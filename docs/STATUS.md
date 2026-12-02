@@ -21,7 +21,15 @@ _Last updated: 2026-12-02_
 | 4e-web. Web skeleton | ✅ `courseman-vue-ui` (c451e8e): login, sign-up, email code, forgot password, Google + Apple buttons; email login tested end to end | separate repo |
 | 5. First deploy (test) | ⏳ | Dockerfile, Render service (Frankfurt) → Neon test |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
-| 4f+. Features | ⏳ | After auth: providers & courses, search, applications, course space, chat, stats… |
+| API step 1. Reference data endpoints | ✅ Done (#9, branch `feature/reference-data`) | provinces → districts → neighbourhoods, types → categories → branches, disability types, lesson formats; + OpenAPI docs (springdoc 3.2.0, approved) |
+| API step 2. Providers | ⏳ Open (#10) | provider page, managers (owner / staff), locations, service areas |
+| API step 3. Courses | ⏳ Open (#11) | all course fields, type rules (Eğitim grades, V9), schedule, fees, equipment |
+| API step 4. Users and applicants | ⏳ Open (#12) | profile, people a user acts for, branch interests |
+| API step 5. Search and discovery | ⏳ Open (#13) | filters incl. type, distance (PostGIS), Turkish-insensitive text search |
+| API step 6. Applications | ⏳ Open (#14) | apply, health data, consents, status flow, 2-year deletion job |
+| API step 7. Course space | ⏳ Open (#15) | announcements, events, notifications, device tokens |
+| API step 8. Chat, reviews, reports | ⏳ Open (#16) | |
+| API step 9. Stats, activity log, admin | ⏳ Open (#17) | |
 
 Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and running costs: `docs/COSTS.md`. Work happens in small steps, each one a card on the board.
 
@@ -39,6 +47,8 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 | 2026-11-30 | District centre points (V6): one point per district for all 973 from GeoNames (CC BY 4.0), matched by name and checked against V2 slugs; NOTICE updated. Q25c decided (2-year deletion of rejected / withdrawn applications) | `89cc9d8` |
 | 2026-11-30 | Spring Data repositories: one per entity (46), minimal (slug / email lookups only); app starts against Neon test | `2f2e89b` |
 | 2026-12-02 | Renamed Sportsman → **Courseman** (repo `course-man-api`, package `com.courseman.api`, schema `courseman`); new Neon project rebuilt from V1–V7. Five course types (`CourseType`: Spor, Sanat, Müzik, El İşi & Hobi, Eğitim) on `branch_category` and `course`, `course.lesson_format` (birebir / grup), V7 seeds 13 categories / 80 branches for the new types. Database tests (Testcontainers, 8+ tests); email lookups made case-insensitive (citext cast) | (this change) |
+| 2026-12-02 | Authentication (PR #7): email, Google, Apple, roles, codes, deletion; web skeleton in `courseman-vue-ui`; costs doc | `2065430` |
+| 2026-12-02 | API step 1: reference data endpoints (`docs/14-api-reference-data.md`), OpenAPI / Swagger docs (springdoc 3.2.0, local only); API and UI steps on the board | (this change) |
 
 ## 3. In progress
 
@@ -71,7 +81,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 
 ## 4. Next steps (in order)
 
-1. Owner: test Google sign-in on the web (localhost). Then the first deploy (API on Render + web on test.courseman.app), which also enables Apple sign-in on the web.
+1. Finish the API first (steps 1–9 below, cards #9–#17), then the web and mobile UIs. Owner: test Google sign-in on the web (localhost) when convenient.
 2. First deploy of the skeleton to Render (test), connected to Neon test.
 3. API design (OpenAPI), starting with auth.
 4. Features, one by one.

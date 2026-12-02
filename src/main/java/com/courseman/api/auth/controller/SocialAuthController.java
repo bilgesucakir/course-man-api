@@ -1,5 +1,7 @@
 package com.courseman.api.auth.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.courseman.api.auth.dto.AppleNotificationRequest;
 import com.courseman.api.auth.dto.AppleSignInRequest;
 import com.courseman.api.auth.dto.GoogleSignInRequest;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Sign in with Google / Apple and Apple's notifications. All public (SecurityConfig) and rate limited per IP. */
+@Tag(name = "Social sign-in", description = "Sign in with Google and Apple")
 @RestController
 @RequestMapping(path = "/api/v1/auth", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
 public class SocialAuthController {
@@ -29,22 +32,26 @@ public class SocialAuthController {
         this.notifications = notifications;
     }
 
+    @Operation(summary = "Sign in with a Google ID token")
     @PostMapping("/google")
     public SocialSignInResponse google(@Valid @RequestBody GoogleSignInRequest request, HttpServletRequest http) {
         return socialAuth.signInWithGoogle(request, ClientIp.of(http));
     }
 
+    @Operation(summary = "Sign in with an Apple identity token")
     @PostMapping("/apple")
     public SocialSignInResponse apple(@Valid @RequestBody AppleSignInRequest request, HttpServletRequest http) {
         return socialAuth.signInWithApple(request, ClientIp.of(http));
     }
 
+    @Operation(summary = "Finish a social sign-up with the signup token")
     @PostMapping("/social/complete")
     public SocialSignInResponse complete(@Valid @RequestBody SocialCompleteRequest request, HttpServletRequest http) {
         return socialAuth.complete(request, ClientIp.of(http));
     }
 
     /** Called by Apple, not by our apps. 200 for every valid payload. */
+    @Operation(summary = "Apple server-to-server notification (Apple only)")
     @PostMapping("/apple/notifications")
     public void appleNotification(@Valid @RequestBody AppleNotificationRequest request, HttpServletRequest http) {
         notifications.handle(request.payload(), ClientIp.of(http));

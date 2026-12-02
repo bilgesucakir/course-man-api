@@ -12,3 +12,10 @@ courseman:
     encryption-key: ${ENCRYPTION_KEY:ZGV2LW9ubHktZW5jLWtleS0zMi1ieXRlcy1sb25nISE=}
   mail:
     from: ${MAIL_FROM:no-reply@courseman.invalid}
+
+# API docs: http://localhost:8080/swagger-ui/index.html (OpenAPI JSON at /v3/api-docs). Local only, never prod.
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

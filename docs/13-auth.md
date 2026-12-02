@@ -189,3 +189,11 @@ All optional. Tests ignore these settings (they are blanked in `PostgisTestBase`
 - No check of passwords against leaked-password lists.
 - Mail sending is synchronous and untested against a real SMTP server (tests never do).
 - Terms / privacy versions are stored as given (up to 20 characters); there is no list of valid versions yet.
+
+## API docs (Swagger)
+
+OpenAPI document and Swagger UI come from springdoc 3.2.0 (checked on OSV 2026-12-02).
+- **Local only:** `application-local.yml` sets `springdoc.api-docs.enabled` and `springdoc.swagger-ui.enabled` to `true`. UI: http://localhost:8080/swagger-ui/index.html, JSON: http://localhost:8080/v3/api-docs. Log in through `POST /api/v1/auth/login`, then press "Authorize" and paste the access token (`bearerAuth`).
+- **Off everywhere else:** `application.yml` sets both to `false`; `application-prod.yml` must never enable them. When off, the security chain for these paths does not exist (default deny, 401) and springdoc itself answers 404.
+- When on, `/v3/api-docs/**`, `/swagger-ui/**` and `/swagger-ui.html` (GET) need no login; they use a separate security chain (`ApiDocsSecurityConfig`), so the email-verified filter does not apply, with a relaxed Content-Security-Policy for the UI only.
+- The shared error body `ApiError {code, message}` is a schema; 401, 403 (protected endpoints) and 429 are added to every operation by `OpenApiConfig`. Public auth endpoints have an empty security requirement.

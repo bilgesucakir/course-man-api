@@ -1,5 +1,7 @@
 package com.courseman.api.account.controller;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.courseman.api.account.dto.IdentityResponse;
 import com.courseman.api.account.dto.LinkAppleRequest;
 import com.courseman.api.account.dto.LinkGoogleRequest;
@@ -22,6 +24,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** The sign-in methods of an account (self only, verified email required). */
+@Tag(name = "Identities", description = "Linked sign-in methods of an account (Google, Apple)")
 @RestController
 @RequestMapping(path = "/api/v1/accounts/{accountId}/identities", produces = MediaType.APPLICATION_JSON_VALUE)
 public class IdentityController {
@@ -32,12 +35,14 @@ public class IdentityController {
         this.identityService = identityService;
     }
 
+    @Operation(summary = "List linked sign-in methods")
     @GetMapping
     @PreAuthorize("@access.isSelf(#accountId)")
     public List<IdentityResponse> list(@PathVariable UUID accountId) {
         return identityService.list(accountId);
     }
 
+    @Operation(summary = "Link a Google account")
     @PostMapping(path = "/google", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("@access.isSelf(#accountId)")
     @ResponseStatus(HttpStatus.CREATED)
@@ -45,6 +50,7 @@ public class IdentityController {
         return identityService.linkGoogle(accountId, request, ClientIp.of(http));
     }
 
+    @Operation(summary = "Link an Apple account")
     @PostMapping(path = "/apple", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("@access.isSelf(#accountId)")
     @ResponseStatus(HttpStatus.CREATED)
@@ -52,6 +58,7 @@ public class IdentityController {
         return identityService.linkApple(accountId, request, ClientIp.of(http));
     }
 
+    @Operation(summary = "Unlink a sign-in method")
     @DeleteMapping("/{identityId}")
     @PreAuthorize("@access.isSelf(#accountId)")
     @ResponseStatus(HttpStatus.NO_CONTENT)

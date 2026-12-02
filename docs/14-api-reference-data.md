@@ -1,0 +1,42 @@
+# 14. API: reference data (read-only)
+
+Package `com.courseman.api.reference` (`controller`, `service`, `dto`). Code: `ReferenceDataController`, `ReferenceDataService`.
+
+All endpoints are `GET`, return JSON, and need a logged-in, **email-verified** account like everything else (no token: 401 `UNAUTHENTICATED`-style error body; unverified: 403 `EMAIL_NOT_VERIFIED`, see doc 13). They return DTO records, never entities. Inactive branches, sub-branches and categories are left out.
+
+| Endpoint | Response item | Order |
+|---|---|---|
+| `/api/v1/reference/cities` | `{id, slug, name, plateCode}` | plate code |
+| `/api/v1/reference/cities/{cityId}/districts` | `{id, slug, name, centroid: {lat, lon} \| null}` | Turkish name order |
+| `/api/v1/reference/districts/{districtId}/neighborhoods` | `{id, slug, name}` | Turkish name order |
+| `/api/v1/reference/course-types` | `{type, nameTr, nameEn}` (SPORTS, ART, MUSIC, CRAFTS_HOBBIES, EDUCATION) | enum order |
+| `/api/v1/reference/branch-categories?type=` | `{id, slug, type, nameTr, nameEn, sortOrder}` | type (enum order), then `sort_order` |
+| `/api/v1/reference/branches?type=&categoryId=&featured=` | `{id, slug, categoryId, type, nameTr, nameEn, featured, subBranches: [{id, slug, nameTr, nameEn}]}` | Turkish `nameTr` order; sub-branches too |
+| `/api/v1/reference/branches/{branchId}` | the branch shape plus `aliases: [string]` | n/a |
+| `/api/v1/reference/disability-types` | `{type, nameTr, nameEn}` (the `DisabilityType` enum) | enum order |
+| `/api/v1/reference/lesson-formats` | `{format, nameTr, nameEn}` (ONE_TO_ONE = Birebir, GROUP = Grup) | enum order |
+
+All filters are optional and combine with AND. `type` is a `CourseType` name.
+
+## Errors (body `{code, message}`)
+
+| Status | Code | When |
+|---|---|---|
+| 404 | `CITY_NOT_FOUND` | unknown `cityId` |
+| 404 | `DISTRICT_NOT_FOUND` | unknown `districtId` |
+| 404 | `BRANCH_NOT_FOUND` | unknown `branchId` |
+| 400 | `INVALID_COURSE_TYPE` | `type` is not a course type |
+| 400 | `INVALID_REQUEST` | other unreadable input, e.g. `categoryId=abc` |
+
+## Caching
+
+Reference data only changes through migrations, so it is cached in memory:
+
+- `ReferenceDataService` builds each list on first use and keeps it in a `ConcurrentHashMap` until the app restarts (a deploy with a new migration restarts it). No cache library, no `@EnableCaching`, no expiry logic. Branches (with sub-branches and aliases) are one snapshot built from three queries and grouped in memory (no N+1); filters are applied to that snapshot. Unknown ids throw before anything is stored.
+- Lists are sorted with a `java.text.Collator` for `tr-TR`, so Ç, Ğ, İ, Ö, Ş, Ü sort the Turkish way.
+- Every response carries `Cache-Control: max-age=3600, private`. `private` because the responses need a login, so shared caches (proxies, CDNs) must not store them. Clients can reuse a list for an hour.
+- If reference data is ever edited at runtime (an admin tool), the cache needs an eviction step; today there is none by design.
+
+## Tests
+
+`ReferenceDataApiTest` (Testcontainers, MockMvc): 401 / 403, the counts (81 cities, 39 Istanbul districts, 22 categories, 4 music categories), centroid, Turkish order of Ç, filters, sub-branches, aliases, 404 and 400 codes, and the cache header.

@@ -29,3 +29,7 @@ Copy `.env.example` to `.env` for local use. The `.env` file is git-ignored.
 ## Documentation
 
 Product and design docs live in [docs/](docs/). The data model is in [docs/12-data-model.md](docs/12-data-model.md).
+
+## API docs (Swagger)
+
+With the `local` profile the app serves Swagger UI at http://localhost:8080/swagger-ui/index.html (OpenAPI JSON at `/v3/api-docs`). It is switched off in every other profile, prod included. Details: [docs/13-auth.md](docs/13-auth.md#api-docs-swagger).

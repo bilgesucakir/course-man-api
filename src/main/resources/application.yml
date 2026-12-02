@@ -76,3 +76,11 @@ courseman:
     apple-key-id: ${APPLE_KEY_ID:}
     apple-private-key: ${APPLE_PRIVATE_KEY:}
     apple-private-key-path: ${APPLE_PRIVATE_KEY_PATH:}
+
+# OpenAPI document and Swagger UI: OFF everywhere. Only application-local.yml (a developer machine) turns them on.
+# Never enable them in application-prod.yml (docs/13-auth.md, "API docs (Swagger)").
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
