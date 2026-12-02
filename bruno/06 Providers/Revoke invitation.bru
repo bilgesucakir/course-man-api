@@ -1,0 +1,25 @@
+meta {
+  name: Revoke invitation
+  type: http
+  seq: 17
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/invitations/{{invitationId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("invitationId", "");
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Revokes an open invitation (its token stops working). Owner or admin only. Errors: 404 INVITATION_NOT_FOUND; 403 OWNER_ONLY.
+}

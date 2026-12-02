@@ -1,0 +1,21 @@
+meta {
+  name: Request deletion code
+  type: http
+  seq: 22
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/deletion-code
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 202", function () {
+    expect(res.status).to.equal(202);
+  });
+}
+
+docs {
+  Sends the DELETE_PROVIDER code to the email, only for owners WITHOUT a password. 202 {"message": "..."}. Errors: 409 PASSWORD_REAUTH_REQUIRED (accounts with a password use the password), 403 OWNER_ONLY, 429 CODE_COOLDOWN.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Get service areas
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/service-areas
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Districts the provider serves: [{districtId, districtName, cityId, cityName}]. Errors: 403 FORBIDDEN.
+}

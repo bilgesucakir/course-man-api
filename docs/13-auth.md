@@ -20,7 +20,7 @@ Argon2id (Spring `Argon2PasswordEncoder`, Bouncy Castle 1.87): 19 MiB memory, 2 
 
 ## One-time codes
 
-6 digits (SecureRandom), stored as `HMAC-SHA256(pepper)` bound to account + purpose, valid 15 minutes, single use, **5 wrong tries kill the code**, 60 seconds between two codes of the same purpose (429 `CODE_COOLDOWN`; for password reset the cooldown is silent). A new code kills older unused codes of the same purpose (they get `used_at`). Purposes: `VERIFY_EMAIL`, `RESET_PASSWORD`, `DELETE_ACCOUNT`. Every failure (wrong, expired, used, none) gives the same `INVALID_OR_EXPIRED_CODE`.
+6 digits (SecureRandom), stored as `HMAC-SHA256(pepper)` bound to account + purpose, valid 15 minutes, single use, **5 wrong tries kill the code**, 60 seconds between two codes of the same purpose (429 `CODE_COOLDOWN`; for password reset the cooldown is silent). A new code kills older unused codes of the same purpose (they get `used_at`). Purposes: `VERIFY_EMAIL`, `RESET_PASSWORD`, `DELETE_ACCOUNT`, `DELETE_PROVIDER` (see doc 15). Every failure (wrong, expired, used, none) gives the same `INVALID_OR_EXPIRED_CODE`.
 
 ## Encryption of fields
 

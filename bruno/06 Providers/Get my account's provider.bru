@@ -1,0 +1,26 @@
+meta {
+  name: Get my account's provider
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/provider
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("providerId", res.body.id);
+  bru.setEnvVar("providerVersion", res.body.version);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The provider the account belongs to (self or admin). Stores "providerId" and "providerVersion", so use it after login to pick up an existing provider. Errors: 404 NO_PROVIDER (manages none), 403 FORBIDDEN.
+}

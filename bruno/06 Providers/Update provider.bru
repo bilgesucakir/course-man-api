@@ -1,0 +1,60 @@
+meta {
+  name: Update provider
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "version": {{providerVersion}},
+    "providerType": "CLUB",
+    "name": "Kadıköy Gençlik Spor Kulübü (güncel)",
+    "description": "Kadıköy'de çocuklar ve gençler için voleybol, yüzme ve jimnastik kursları.",
+    "phone": "+90 532 123 45 67",
+    "email": "info@example.com",
+    "website": "https://www.example.com/kadikoy-genclik",
+    "socialLinks": {
+      "instagram": "https://www.instagram.com/example",
+      "other": "https://www.example.com/blog"
+    },
+    "workingHoursText": "Hafta içi 09:00-21:00, Cumartesi 10:00-17:00",
+    "ageMin": 6,
+    "ageMax": 18,
+    "activitiesText": "Voleybol, yüzme, jimnastik",
+    "activeAthleteCount": 120,
+    "worksWithDisabilities": true,
+    "disabilityApproach": "INCLUSIVE",
+    "disabilityTypes": ["PHYSICAL", "VISUAL"],
+    "staffExperienceText": "Antrenörlerimiz engelli sporcularla çalışma eğitimi almıştır.",
+    "keyPeople": [
+      {
+        "name": "Ayşe Yılmaz",
+        "title": "Kulüp Başkanı",
+        "phone": "+90 532 765 43 21",
+        "email": "ayse.yilmaz@example.com"
+      }
+    ]
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("providerId", res.body.id);
+  bru.setEnvVar("providerVersion", res.body.version);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  FULL replace (a field left out is cleared) and needs the current "version" (taken from "providerVersion"; run "Get provider" first if unsure). Owner or admin only. Stores the new version.
+  Errors: 400 VERSION_REQUIRED plus the create errors; 403 OWNER_ONLY (STAFF), FORBIDDEN; 409 STALE_VERSION (someone changed it meanwhile: run Get provider).
+}

@@ -23,4 +23,9 @@ public interface ActivityLogRepository extends JpaRepository<ActivityLogEntity, 
                or (target_type = 'APPLICATION' and target_id in (select id from application where account_id = :accountId))
             """, nativeQuery = true)
     int deleteAllForAccount(@Param("accountId") UUID accountId);
+
+    /** Provider deletion (doc 15): removes the provider's own log. Entries with no provider scope stay. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "delete from activity_log where provider_id = :providerId", nativeQuery = true)
+    int deleteAllForProvider(@Param("providerId") UUID providerId);
 }

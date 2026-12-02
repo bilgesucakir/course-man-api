@@ -1,0 +1,28 @@
+meta {
+  name: Put service areas
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/service-areas
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "districtIds": [{{districtId}}]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Replaces the whole list (at most 50, duplicates ignored, empty list clears). Owner or admin only. Returns the new list.
+  Errors: 400 UNKNOWN_DISTRICT (nothing changes), VALIDATION_FAILED; 403 OWNER_ONLY.
+}

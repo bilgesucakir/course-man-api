@@ -1,0 +1,27 @@
+meta {
+  name: List invitations
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/invitations
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.body && res.body.length) {
+    bru.setEnvVar("invitationId", res.body[0].id);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Open invitations (not accepted, revoked or expired). Stores the first id in "invitationId". Owner or admin only. Errors: 403 OWNER_ONLY.
+}

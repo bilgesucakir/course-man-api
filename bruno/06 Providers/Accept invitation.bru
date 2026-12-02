@@ -1,0 +1,33 @@
+meta {
+  name: Accept invitation
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/v1/provider-invitations/accept
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "token": "{{invitationToken}}"
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("providerId", res.body.id);
+  bru.setEnvVar("providerVersion", res.body.version);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Run this as the INVITED account, not the owner: register and verify a PROVIDER_MANAGER account with the "inviteEmail" address (set "email" to it), log in, set "invitationToken" (printed in the API console), then run this. 200 with the provider; the account becomes a member with the invited role. Stores "providerId" and "providerVersion".
+  Errors: 400 INVALID_INVITATION (unknown, expired, revoked or used token); 403 INVITATION_EMAIL_MISMATCH, FORBIDDEN (not a PROVIDER_MANAGER), EMAIL_NOT_VERIFIED; 409 ALREADY_PROVIDER_MEMBER; 429 TOO_MANY_REQUESTS.
+}

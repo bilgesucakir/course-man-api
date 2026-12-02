@@ -1,0 +1,29 @@
+meta {
+  name: Link Google
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/identities/google
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "idToken": "{{googleIdToken}}"
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Links a Google login to the signed-in account (set "googleIdToken" first). 201 with the new identity {id, method, providerEmail, createdAt, lastUsedAt}. The Google email does not have to match the account email.
+
+  Errors: 401 INVALID_SOCIAL_TOKEN; 409 IDENTITY_IN_USE (subject belongs to another account), METHOD_ALREADY_LINKED (one Google per account); 403 EMAIL_NOT_VERIFIED; 503 PROVIDER_NOT_CONFIGURED.
+}

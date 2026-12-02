@@ -1,0 +1,23 @@
+meta {
+  name: Request deletion code
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/deletion-code
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 202", function () {
+    expect(res.status).to.equal(202);
+  });
+}
+
+docs {
+  Sends a deletion code (purpose DELETE_ACCOUNT) to the email. 202 {"message": "..."}. Only for accounts WITHOUT a password (social-only); the code goes in the "code" field of "Delete account". Allowed with an unverified email.
+
+  Errors: 409 PASSWORD_REAUTH_REQUIRED (the account has a password: use the password instead); 429 CODE_COOLDOWN, TOO_MANY_REQUESTS; 403 FORBIDDEN.
+}

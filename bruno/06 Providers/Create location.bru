@@ -1,0 +1,49 @@
+meta {
+  name: Create location
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "label": "Moda şubesi",
+    "addressLine": "Moda Caddesi No: 1, Kadıköy",
+    "districtId": {{districtId}},
+    "latitude": 40.9903,
+    "longitude": 29.0290,
+    "primary": true,
+    "accessibility": {
+      "STEP_FREE_ACCESS": true,
+      "LIFT_OR_SINGLE_FLOOR": true,
+      "ACCESSIBLE_TOILET": true,
+      "ACCESSIBLE_CHANGING_ROOM": false,
+      "ACCESSIBLE_PARKING": false
+    },
+    "otherAccessibilityText": "Girişte rampa var."
+  }
+}
+
+script:post-response {
+  bru.setEnvVar("locationId", res.body.id);
+  bru.setEnvVar("locationVersion", res.body.version);
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+  test("is primary", function () {
+    expect(res.body.primary).to.equal(true);
+  });
+}
+
+docs {
+  Adds a location (needs "districtId": run Districts of a city in 05 Reference data first; Kadıköy). Coordinates must lie in Turkey. All 5 accessibility answers are required (true/false). "primary": true clears the flag on the provider's other locations. Owner or admin only. Stores "locationId" and "locationVersion".
+  Errors: 400 UNKNOWN_DISTRICT, UNKNOWN_NEIGHBORHOOD, LOCATION_OUTSIDE_TURKEY, ACCESSIBILITY_INCOMPLETE, VALIDATION_FAILED; 403 OWNER_ONLY, FORBIDDEN; 409 LOCATION_LIMIT_REACHED (30).
+}

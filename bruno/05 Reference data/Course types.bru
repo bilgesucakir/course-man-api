@@ -1,0 +1,23 @@
+meta {
+  name: Course types
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/reference/course-types
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  [{type, nameTr, nameEn}] in enum order: SPORTS, ART, MUSIC, CRAFTS_HOBBIES, EDUCATION.
+
+  Needs a logged-in account with a verified email. Responses carry Cache-Control: max-age=3600, private. Errors: 401 UNAUTHENTICATED, 403 EMAIL_NOT_VERIFIED.
+}

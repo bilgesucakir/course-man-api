@@ -1,0 +1,28 @@
+meta {
+  name: Change member role
+  type: http
+  seq: 20
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/members/{{memberAccountId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "role": "OWNER"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Changes a member's role (OWNER or STAFF); edit the body. Owner or admin only. Returns the member.
+  Errors: 404 MEMBER_NOT_FOUND; 403 OWNER_ONLY; 409 LAST_OWNER (demoting the last owner).
+}

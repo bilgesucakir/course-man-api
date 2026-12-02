@@ -1,0 +1,26 @@
+meta {
+  name: Get location
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("locationId", res.body.id);
+  bru.setEnvVar("locationVersion", res.body.version);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One location, refreshes "locationVersion". Errors: 404 LOCATION_NOT_FOUND (also for another provider's location), 403 FORBIDDEN.
+}

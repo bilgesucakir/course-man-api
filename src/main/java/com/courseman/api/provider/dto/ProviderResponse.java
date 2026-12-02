@@ -1,0 +1,48 @@
+package com.courseman.api.provider.dto;
+
+import com.courseman.api.entity.common.enums.DisabilityType;
+import com.courseman.api.entity.provider.enums.ProviderDisabilityApproach;
+import com.courseman.api.entity.provider.enums.ProviderMemberRole;
+import com.courseman.api.entity.provider.enums.ProviderType;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * A provider as its managers (and admins) see it. {@code myRole} is the caller's own role (null for an admin who is
+ * not a member). {@code completeness} says whether the provider may publish courses (step 3).
+ */
+public record ProviderResponse(
+        UUID id,
+        int version,
+        ProviderType providerType,
+        String name,
+        String description,
+        String phone,
+        String email,
+        String website,
+        Map<String, String> socialLinks,
+        String workingHoursText,
+        Integer ageMin,
+        Integer ageMax,
+        String activitiesText,
+        Integer activeAthleteCount,
+        Boolean worksWithDisabilities,
+        ProviderDisabilityApproach disabilityApproach,
+        List<DisabilityType> disabilityTypes,
+        String disabilityOtherText,
+        String staffExperienceText,
+        String disabilityNotes,
+        List<KeyPersonResponse> keyPeople,
+        String planCode,
+        UUID logoImageId,
+        ProviderMemberRole myRole,
+        Completeness completeness,
+        Instant createdAt,
+        Instant updatedAt) {
+
+    /** {@code missing} holds machine-readable codes, for example PRIMARY_LOCATION. Empty when complete. */
+    public record Completeness(boolean complete, List<String> missing) {
+    }
+}

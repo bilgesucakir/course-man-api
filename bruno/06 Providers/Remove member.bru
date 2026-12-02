@@ -1,0 +1,26 @@
+meta {
+  name: Remove member
+  type: http
+  seq: 21
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/members/{{memberAccountId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("memberAccountId", "");
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes a manager (membership only; the account stays). An owner removes anyone; any member may remove themselves (leave) by using their own account id. 204 with no body.
+  Errors: 404 MEMBER_NOT_FOUND; 403 OWNER_ONLY; 409 LAST_OWNER.
+}

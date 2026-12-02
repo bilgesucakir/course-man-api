@@ -58,6 +58,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED", "Authentication is required.");
     }
 
+
+    @ExceptionHandler(org.springframework.orm.ObjectOptimisticLockingFailureException.class)
+    ResponseEntity<ApiError> handleStale(org.springframework.orm.ObjectOptimisticLockingFailureException ex) {
+        // Two writers raced on the same row (the version check in the service catches the usual case first).
+        return build(HttpStatus.CONFLICT, "STALE_VERSION", "Someone else changed this. Reload it and try again.");
+    }
     @ExceptionHandler(NoResourceFoundException.class)
     ResponseEntity<ApiError> handleNotFound(NoResourceFoundException ex) {
         return build(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found.");

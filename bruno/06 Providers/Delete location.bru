@@ -1,0 +1,26 @@
+meta {
+  name: Delete location
+  type: http
+  seq: 9
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("locationId", "");
+  bru.setEnvVar("stopId", "");
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Deletes the location with its accessibility answers and transit stops. Owner or admin only. Clears "locationId". Errors: 404 LOCATION_NOT_FOUND; 403 OWNER_ONLY. (Once courses exist, a location in use cannot be deleted.)
+}

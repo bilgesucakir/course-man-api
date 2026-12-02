@@ -1,0 +1,26 @@
+meta {
+  name: Get provider
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  bru.setEnvVar("providerId", res.body.id);
+  bru.setEnvVar("providerVersion", res.body.version);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Returns the provider (members and admins only), with myRole, planCode and completeness. Refreshes "providerVersion". Errors: 403 FORBIDDEN (not a member), 404 PROVIDER_NOT_FOUND (admin only).
+}
