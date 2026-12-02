@@ -75,7 +75,7 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 - Schema changes are Flyway migrations, applied the same way in every environment.
 - Secrets (DB password, JWT signing key, Google/Apple sign-in, email, push) are Render environment variables, never in git. Each environment has its own values.
 - Deploys: push to `main` → test deploys automatically. Prod deploys on a release tag (e.g. `v1.0.0`) or by hand.
-- Addresses (Cloudflare DNS): `api-test.<domain>` and later `api.<domain>`.
+- Domain: **`courseman.app`** (bought 2026-12-02; `.app` is HTTPS-only). Addresses (Cloudflare DNS): API `api-test.courseman.app` / `api.courseman.app`, web `test.courseman.app` / `courseman.app`. Emails from `no-reply@courseman.app`.
 - Third parties are separate per environment: OAuth client IDs / redirect URLs, Firebase project, email sandbox in test.
 - Never copy prod data into test (KVKK, minors' data).
 

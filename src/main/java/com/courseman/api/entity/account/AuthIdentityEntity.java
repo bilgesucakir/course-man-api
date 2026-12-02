@@ -13,6 +13,7 @@ import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import com.courseman.api.entity.account.enums.AuthMethod;
+import java.time.Instant;
 
 /**
  * How an account signs in (doc 12, section 2).
@@ -35,6 +36,17 @@ public class AuthIdentityEntity extends CreatedEntity {
 
     @Column(name = "password_hash", length = 255)
     private String passwordHash;
+
+    /** Email reported by Google / Apple. Null for EMAIL_PASSWORD. */
+    @Column(name = "provider_email", columnDefinition = "citext")
+    private String providerEmail;
+
+    /** Apple refresh token, encrypted with FieldEncryptor. Never stored in plain text. */
+    @Column(name = "provider_refresh_token_enc", length = 1024)
+    private String providerRefreshTokenEnc;
+
+    @Column(name = "last_used_at")
+    private Instant lastUsedAt;
 
     public AccountEntity getAccount() {
         return account;
@@ -66,5 +78,29 @@ public class AuthIdentityEntity extends CreatedEntity {
 
     public void setPasswordHash(String passwordHash) {
         this.passwordHash = passwordHash;
+    }
+
+    public String getProviderEmail() {
+        return providerEmail;
+    }
+
+    public void setProviderEmail(String providerEmail) {
+        this.providerEmail = providerEmail;
+    }
+
+    public String getProviderRefreshTokenEnc() {
+        return providerRefreshTokenEnc;
+    }
+
+    public void setProviderRefreshTokenEnc(String providerRefreshTokenEnc) {
+        this.providerRefreshTokenEnc = providerRefreshTokenEnc;
+    }
+
+    public Instant getLastUsedAt() {
+        return lastUsedAt;
+    }
+
+    public void setLastUsedAt(Instant lastUsedAt) {
+        this.lastUsedAt = lastUsedAt;
     }
 }

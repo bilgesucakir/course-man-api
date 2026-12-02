@@ -36,6 +36,13 @@ public class RefreshTokenEntity extends CreatedEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /** Set when the token was exchanged for a new one (rotation). Presenting a used token again means theft. */
+    @Column(name = "used_at")
+    private Instant usedAt;
+
+    @Column(name = "device_label", length = 100)
+    private String deviceLabel;
+
     public AccountEntity getAccount() {
         return account;
     }
@@ -66,6 +73,22 @@ public class RefreshTokenEntity extends CreatedEntity {
 
     public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
+    }
+
+    public Instant getUsedAt() {
+        return usedAt;
+    }
+
+    public void setUsedAt(Instant usedAt) {
+        this.usedAt = usedAt;
+    }
+
+    public String getDeviceLabel() {
+        return deviceLabel;
+    }
+
+    public void setDeviceLabel(String deviceLabel) {
+        this.deviceLabel = deviceLabel;
     }
 
     public Instant getRevokedAt() {

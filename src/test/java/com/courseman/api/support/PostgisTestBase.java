@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
@@ -15,6 +16,11 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
 @ActiveProfiles("test")
+// Tests never use the Apple key or client ids a developer may have in the local .env file.
+@TestPropertySource(properties = {
+        "courseman.social.apple-team-id=", "courseman.social.apple-key-id=",
+        "courseman.social.apple-private-key=", "courseman.social.apple-private-key-path=",
+        "courseman.social.google-client-ids=", "courseman.social.apple-client-ids="})
 public abstract class PostgisTestBase {
 
     private static final PostgreSQLContainer POSTGIS = new PostgreSQLContainer(

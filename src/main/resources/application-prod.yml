@@ -1,2 +1,4 @@
 # Profile "prod": the live environment on Render (doc 08, "Environments").
 # All secrets come from environment variables. Nothing secret is stored in this file.
+# JWT_SECRET, TOKEN_PEPPER, ENCRYPTION_KEY, MAIL_HOST and MAIL_FROM are REQUIRED: the app refuses to start without them
+# (or with a known development value). See docs/13-auth.md.

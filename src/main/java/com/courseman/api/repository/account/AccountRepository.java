@@ -1,9 +1,10 @@
 package com.courseman.api.repository.account;
 
-import java.util.Optional;
 import com.courseman.api.entity.account.AccountEntity;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,4 +18,9 @@ public interface AccountRepository extends JpaRepository<AccountEntity, UUID> {
 
     @Query(value = "select exists(select 1 from account where email = cast(:email as citext))", nativeQuery = true)
     boolean existsByEmail(@Param("email") String email);
+
+    /** Invalidates every access token of the account (their {@code tv} claim no longer matches). Atomic in the database. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update AccountEntity a set a.tokenVersion = a.tokenVersion + 1 where a.id = :id")
+    int bumpTokenVersion(@Param("id") UUID id);
 }
