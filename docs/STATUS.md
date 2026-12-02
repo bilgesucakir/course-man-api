@@ -22,7 +22,7 @@ _Last updated: 2026-12-02_
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
 | 4f+. Features | ⏳ | After auth: providers & courses, search, applications, course space, chat, stats… |
 
-Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Work happens in small steps, each one a card on the board.
+Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and running costs: `docs/COSTS.md`. Work happens in small steps, each one a card on the board.
 
 ## 2. Done so far
 
