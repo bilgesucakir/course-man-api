@@ -35,12 +35,10 @@ Free plan: **300 emails/day**. Enough for sign-up codes while we are small.
 
 ## 3. Generate the three secrets (PowerShell)
 
-Run this **three times**, once per secret. The three values must all differ.
+Run this **three times**, once per secret (works in Windows PowerShell 5.1 and PowerShell 7). The three values must all differ, and must never be `AAAA…=` (all zero bytes).
 
 ```powershell
-$b = New-Object byte[] 32
-[System.Security.Cryptography.RandomNumberGenerator]::Fill($b)
-[Convert]::ToBase64String($b)
+$b = New-Object byte[] 32; $r = [System.Security.Cryptography.RandomNumberGenerator]::Create(); $r.GetBytes($b); [Convert]::ToBase64String($b)
 ```
 
 Use one for `JWT_SECRET`, one for `TOKEN_PEPPER`, one for `ENCRYPTION_KEY` (this one must be exactly 32 bytes; the snippet gives that). Store them in your password manager. **Losing `ENCRYPTION_KEY` makes encrypted data unreadable, and changing `JWT_SECRET` logs everyone out.**

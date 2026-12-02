@@ -20,8 +20,8 @@ _Last updated: 2026-12-03_
 | 4c. Reference data | ✅ Done: geography (81 il, 973 ilçe, 32,354 mahalle in V2) · branches (V3–V5 sports; V7 adds 4 more course types: now 22 categories, 152 branches, 116 sub-branches, 83 search aliases) · district centre points (V6, GeoNames, all 973) | `V2__geography_neighborhood_and_seed.sql` (generator in `tools/geo-seed/`), `V3__branch_categories_aliases_and_seed.sql`, `V4__more_branches.sql`, `V5__remove_beyzbol5.sql`, `V6__district_centroids.sql`, `V7__course_types_and_new_branches.sql` (generator in `tools/district-centres/`), `docs/research/branch-list.md`, `docs/research/course-types.md` |
 | 4d. Repositories + DB tests | ✅ Done: repositories (46, minimal; methods added per feature) · DB tests (10, Testcontainers + PostGIS, all pass; skip without Docker) | `src/main/java/com/kursbul/api/repository/` |
 | 4e. Auth | ✅ Done (PR #7, merged 2026-12-02): email + password, Google + Apple sign-in, our JWTs, refresh rotation, roles from DB, email codes, password reset, account deletion (Apple token revoked), linking, Apple notifications, rate limits; 76 tests | `docs/13-auth.md`, branch `feature/auth` |
-| 4e-web. Web skeleton | ✅ `kursbul-vue-ui` (c451e8e): login, sign-up, email code, forgot password, Google + Apple buttons; email login tested end to end | separate repo |
-| 5. First deploy | 🔄 Prepared, owner deploys | Dockerfile, `render.yaml`, `application-prod.yml`, Brevo email set up, guide `docs/setup/render.md`. One environment for now (API `api.kursbul.app`, web `kursbul.app`). Not deployed yet |
+| 4e-web. Web skeleton | ✅ `kursbul-vue-ui` (live at https://kursbul.app since 2026-12-03): login, sign-up, email code, forgot password, Google + Apple buttons; email login tested end to end | separate repo |
+| 5. First deploy | ✅ Live 2026-12-03 (sign-in not tested on prod yet) | API on Render (Frankfurt, Starter, Docker, Blueprint `render.yaml`) at https://api.kursbul.app: health UP, 401 without login, Swagger off, TLS issued. Web on Cloudflare Workers at https://kursbul.app. Guide `docs/setup/render.md` |
 | 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
 | API step 1. Reference data endpoints | ✅ Done (#9, branch `feature/reference-data`) | provinces → districts → neighbourhoods, types → categories → branches, disability types, lesson formats; + OpenAPI docs (springdoc 3.2.0, approved) |
 | API step 2. Providers | ✅ Done (#10, branch `feature/providers`) | provider page, managers (owner / staff), locations, service areas |
@@ -53,7 +53,9 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 | 2026-12-02 | API step 1: reference data endpoints (`docs/14-api-reference-data.md`), OpenAPI / Swagger docs (springdoc 3.2.0, local only); API and UI steps on the board | `a473b32` (PR #18) |
 | 2026-12-03 | API step 2: providers, managers (owner / staff, email invitations), locations (accessibility, transit stops), service areas, completeness check, activity log; V9 (default plan, invitations); Bruno collection with curl examples (`bruno/`) | `5a2cbac` (PR #19) |
 | 2026-12-03 | API step 3: courses (type rules, Eğitim grades, schedule, price, equipment, fees, publish / unpublish / archive / duplicate, accepting applications); V10; location-in-use check; open questions: organizations, product name | `abff275` (PR #20) |
-| 2026-12-03 | Rename of the product, package, schema and repos to **Kursbul** (package `com.kursbul.api`, schema `kursbul`, config prefix `kursbul.*`, JWT issuer `kursbul-api`, repo `kursbul-api`, domain `kursbul.app`, Apple IDs `com.kursbul.app` / `com.kursbul.web`); Flyway V1–V10 edited in place (schema name only) and the Neon test DB reset by the owner | (this change) |
+| 2026-12-03 | Deploy files: Dockerfile (Temurin 21, non-root), `render.yaml`, prod profile (`X-Forwarded-For` via Tomcat remoteip), SecretsValidator (prod refuses to start with missing / equal secrets, missing mail settings or CORS `*`) | `711b8e2` (PR #21) |
+| 2026-12-03 | Rename of the product, package, schema and repos to **Kursbul** (package `com.kursbul.api`, schema `kursbul`, config prefix `kursbul.*`, JWT issuer `kursbul-api`, repo `kursbul-api`, domain `kursbul.app`, Apple IDs `com.kursbul.app` / `com.kursbul.web`); Flyway V1–V10 edited in place (schema name only) and the Neon test DB reset by the owner | `1b60f4d` (PR #22) |
+| 2026-12-03 | **Deployed.** Render service `kursbul-api` (secrets set in Render, never in the repo); DNS at Cloudflare: CNAME `api` → `kursbul-api.onrender.com`, DNS only (grey cloud); Render default `onrender.com` subdomain disabled; custom domain verified. Web Worker `kursbul-vue-ui` on `kursbul.app`. `render.md`: secret command replaced with one that works on Windows PowerShell 5.1 (the old `Fill` one printed all zeros) | (this change) |
 
 ## 3. In progress
 
@@ -86,7 +88,9 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 
 ## 4. Next steps (in order)
 
-1. **Owner: deploy** (guide `docs/setup/render.md`): reset the Neon DB if needed (it was rebuilt from V1–V10 on 2026-12-03), create the Render service from `render.yaml` and set its secrets, point `api.kursbul.app` at it, put the web app (`kursbul-vue-ui`) on Cloudflare at `kursbul.app`. Then switch the Apple server-to-server notification URL to `api.kursbul.app`.
+1. **Owner, next session (2026-12-04): live tests on https://kursbul.app**: email sign-up / login (Brevo delivers the code; check spam), Google, Apple; F12 → Console for CSP errors. Check Render logs meanwhile.
+   Leftovers: Google client must have origin `https://kursbul.app` (rename "Kursbul Web" / consent app "Kursbul" optional); Apple: revoke the old key and remove `com.courseman.*` identifiers if still there; `docs/COSTS.md`: fill in the kursbul.app and Render Starter prices, remove the deleted courseman.app renewal row (refunded?); board: cards for the rename and deploy, close UI 11 after the tests.
+   Idea (not done): SecretsValidator could also refuse an all-zero secret.
 2. **API step 4 (card #12):** users and applicants (profile, people a user acts for, branch interests). Then steps 5–9: search, applications, course space, chat / reviews / reports, stats / activity log / admin.
 3. Then the web and mobile UIs. Owner: test Google sign-in on the web (localhost) when convenient.
 4. Open product questions for the non-sport types (Q45–Q49) in `docs/09-open-questions.md` before the steps that touch them (search, applications, course space).
