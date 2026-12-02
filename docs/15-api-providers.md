@@ -106,7 +106,7 @@ Creating is never blocked by this: a provider is created first, then its locatio
 
 At most 30 locations per provider (409 `LOCATION_LIMIT_REACHED`). The response carries `accessibility` (a map), `transitStops` and `primary`. "Answer the new question" for features added later is a future concern: today all five are required.
 
-**Deleting a location** removes its accessibility answers and transit stops (database cascade). **Step 3 adds the rule that a location used by a course cannot be deleted** (`course.location_id` has no cascade, so the database already refuses it until then).
+**Deleting a location** removes its accessibility answers and transit stops (database cascade). **A location used by a course that is not archived cannot be deleted: 409 `LOCATION_IN_USE`** (step 3). Archived courses do not block it: they are detached and become `TO_BE_AGREED`.
 
 ### Transit stops (manual only)
 `POST` body `{stopName (required, 150), mode (METRO, BUS, TRAM, FERRY, TRAIN, OTHER), lineRefs (at most 10, each 20), distanceM (0 to 100000), wheelchair (YES, NO, UNKNOWN, default UNKNOWN)}`. The server sets `source = MANUAL` and `confirmedByProvider = true`; a client cannot send them. At most 30 per location (409 `TRANSIT_STOP_LIMIT_REACHED`). **Suggestions from OpenStreetMap and city transit feeds (`OSM`, `GTFS`) are a later step**; they will arrive as unconfirmed rows the provider confirms or edits ([research/public-transport-data.md](research/public-transport-data.md)).
@@ -152,7 +152,7 @@ Written in the **same transaction** as the change, by `ActivityLogService.record
 ## Deferred
 - **Images and logo** (needs Cloudflare R2): `logo_image_id` stays null, no upload endpoints.
 - **Transit suggestions** from OSM and GTFS (`source` `OSM` / `GTFS`, `confirmed_by_provider = false`).
-- **The "location in use by a course" check** on delete, and publishing rules: step 3 (courses).
+- (done in step 3, doc 16) the "location in use" check and the publishing rule.
 - **Public provider pages** and their search: step 5.
 - **Plan limits** (`MAX_MANAGERS` and friends): with the first limited plan.
 - A link in the invitation mail (needs the web domain), and notifications for invitations.

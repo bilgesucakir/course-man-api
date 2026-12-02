@@ -250,7 +250,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | provider_id | FK, cascade | |
 | type | varchar(30) NOT NULL | `SPORTS` | `ART` | `MUSIC` | `CRAFTS_HOBBIES` | `EDUCATION` (CHECK; index). Repeated here so a course with a custom branch name (no `branch_id`) can still be filtered by type. **The service must keep it equal to the type of the branch's category** |
 | lesson_format | varchar(30) NOT NULL | `ONE_TO_ONE` ("özel ders", Birebir) | `GROUP` (Grup) (CHECK). Applies to every type |
-| status | varchar | `DRAFT` \| `PUBLISHED` (✅ Q-DM2: providers can save a draft, not visible in search, then publish it themselves) |
+| status | varchar | `DRAFT` | `PUBLISHED` | `ARCHIVED` (✅ Q-DM2: providers save a draft, not visible in search, then publish it themselves; `ARCHIVED` added in V10: ended, kept, not editable) |
 | name | varchar(150) NOT NULL | |
 | description | varchar(5000) | |
 | branch_id | FK nullable | ┐ exactly one of these (CHECK) |
@@ -260,8 +260,10 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | location_id | FK nullable | Required when `location_mode = VENUE` (CHECK) |
 | **Audience** | | |
 | gender | varchar NOT NULL | `ALL` \| `MALE` \| `FEMALE` |
-| age_min | smallint NOT NULL | |
-| age_max | smallint | null = open ("18+"). CHECK age_max ≥ age_min |
+| age_min | smallint | **Required for every type except EDUCATION, where it must be null** (V10 `ck_course_age_by_type`) |
+| age_max | smallint | null = open ("18+"). CHECK age_max ≥ age_min. Null for EDUCATION |
+| grade_min, grade_max | smallint | **EDUCATION only (V10):** 1–12 = school grades, 13 = university; both set, `grade_max ≥ grade_min`. Both null when `all_grade_levels` (`ck_course_grades`) |
+| all_grade_levels | boolean NOT NULL default false | **EDUCATION only (V10):** "all levels". A boolean (not a fake range 1–13) so it stays distinguishable and searchable |
 | level | varchar | `BEGINNER` \| `INTERMEDIATE` \| `ADVANCED` (optional) |
 | tryout_required | boolean NOT NULL | |
 | free_trial | boolean NOT NULL default false | |
@@ -277,9 +279,9 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | start_date, end_date | date | Required for SEASONAL / FIXED_DURATION (CHECK) |
 | **Price** | | |
 | is_free | boolean NOT NULL | |
-| price_amount | numeric(10,2) | Required if not free (CHECK) |
+| price_amount | numeric(10,2) | Free: null. Not free: above 0 (V10 `ck_course_price_free`, `ck_course_price_paid`) |
 | currency | char(3) default 'TRY' | |
-| billing_period | varchar | `ONE_TIME` \| `MONTHLY` \| `PER_TERM` \| `YEARLY` \| `PER_SESSION` |
+| billing_period | varchar | `ONE_TIME` \| `MONTHLY` \| `PER_TERM` \| `YEARLY` \| `PER_SESSION`. Null when free, required when not free (V10) |
 | price_notes | varchar(300) | |
 | **Equipment** (all required) | | |
 | equipment_needed | boolean NOT NULL | |
@@ -288,7 +290,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | equipment_cost_note | varchar(200) | Optional |
 | has_other_fees | boolean NOT NULL | Names in `course_other_fee` |
 | **Capacity** | | |
-| capacity | int | Total only (doc 02) |
+| capacity | int | Total only (doc 02). At least 1 when given (V10) |
 | accepting_applications | boolean NOT NULL default true | Manual switch |
 | instructor_count | smallint | |
 | instructor_names | varchar(300) | |
@@ -299,6 +301,8 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 - `course_disability_type` (course_id cascade, disability_type), PK both. **Required ≥ 1 when approach ≠ STANDARD** (service rule)
 - `course_schedule_slot` (id, course_id cascade, day_of_week 1–7, start_time time, end_time time, CHECK end > start). Weekly hours are derived from these
 - `course_other_fee` (id, course_id cascade, name varchar(80), sort_order). Names only
+
+**V10 (API step 3, doc 16)** changed the course tables like this: `ARCHIVED` status; `age_min` nullable with `ck_course_age_by_type`; new `grade_min`, `grade_max`, `all_grade_levels` with `ck_course_grades`; `ck_course_sports_only` (outside SPORTS: no tryout, no para flag, no health report, gender `ALL`); price and capacity CHECKs above; a non-empty `course_other_fee.name`; index `ix_course_provider_updated (provider_id, updated_at desc)`. The type rules are also enforced in the service, with fixed error codes (doc 16).
 
 ### Search (doc 04)
 - Filters are combined: different filters with **AND**, values inside one filter with **OR**.

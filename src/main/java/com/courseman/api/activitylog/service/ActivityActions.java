@@ -21,9 +21,17 @@ public final class ActivityActions {
     public static final String MEMBER_ROLE_CHANGED = "MEMBER_ROLE_CHANGED";
     public static final String MEMBER_REMOVED = "MEMBER_REMOVED";
     public static final String MEMBER_LEFT = "MEMBER_LEFT";
+    public static final String COURSE_CREATED = "COURSE_CREATED";
+    public static final String COURSE_UPDATED = "COURSE_UPDATED";
+    public static final String COURSE_PUBLISHED = "COURSE_PUBLISHED";
+    public static final String COURSE_UNPUBLISHED = "COURSE_UNPUBLISHED";
+    public static final String COURSE_ARCHIVED = "COURSE_ARCHIVED";
+    public static final String COURSE_DELETED = "COURSE_DELETED";
+    public static final String COURSE_DUPLICATED = "COURSE_DUPLICATED";
 
     public static final String TARGET_PROVIDER = "PROVIDER";
     public static final String TARGET_LOCATION = "LOCATION";
+    public static final String TARGET_COURSE = "COURSE";
     public static final String TARGET_INVITATION = "PROVIDER_INVITATION";
     public static final String TARGET_MEMBER = "PROVIDER_MEMBER";
 }
