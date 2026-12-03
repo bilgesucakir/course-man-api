@@ -1,0 +1,21 @@
+meta {
+  name: Withdraw
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/applications/{{applicationId}}/withdraw
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Withdraws the application before a decision: only from SUBMITTED, IN_REVIEW or TRYOUT_PENDING (else 409 INVALID_STATUS_TRANSITION). After that the same applicant can apply to the course again.
+}

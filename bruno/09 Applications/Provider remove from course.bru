@@ -1,0 +1,34 @@
+meta {
+  name: Provider remove from course
+  type: http
+  seq: 16
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/applications/{{applicationId}}/remove
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "version": {{applicationVersion}},
+    "note": "The place was ended by the provider."
+  }
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("applicationVersion", res.body.version);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Removes an accepted student from the course (ACCEPTED to REMOVED). note is optional (up to 500 characters) and shown to the applicant, who is notified.
+}

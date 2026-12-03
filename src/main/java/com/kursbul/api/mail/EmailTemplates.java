@@ -61,4 +61,49 @@ public final class EmailTemplates {
                 + "If you did not expect this invitation, you can ignore this email.";
         return tr + "\n\n---\n\n" + en + "\n\nKursbul";
     }
+
+    // ---------------------------------------------------------------- applications (doc 19)
+
+    private static final java.time.format.DateTimeFormatter TRYOUT_FORMAT = java.time.format.DateTimeFormatter
+            .ofPattern("dd.MM.yyyy HH:mm").withZone(java.time.ZoneId.of("Europe/Istanbul"));
+
+    public static String applicationSubject(ApplicationNoticeEmail e) {
+        return switch (e.kind()) {
+            case SUBMITTED -> "Kursbul: başvurunuz alındı / Application received";
+            case IN_REVIEW -> "Kursbul: başvurunuz inceleniyor / Application in review";
+            case TRYOUT_INVITE -> "Kursbul: seçmelere davet / Tryout invitation";
+            case ACCEPTED -> "Kursbul: başvurunuz kabul edildi / Application accepted";
+            case REJECTED -> "Kursbul: başvurunuz sonuçlandı / Application update";
+            case REMOVED -> "Kursbul: kurs kaydınız sona erdi / Removed from the course";
+            case NEW_APPLICATION -> "Kursbul: yeni başvuru / New application";
+        };
+    }
+
+    /** Short on purpose: the course name and what happened. No applicant name, no health data, no free text of the provider. */
+    public static String applicationBody(ApplicationNoticeEmail e) {
+        String course = "\"" + e.courseName() + "\"";
+        String tryout = e.tryoutAt() == null ? "" : TRYOUT_FORMAT.format(e.tryoutAt());
+        String place = e.tryoutPlace() == null ? "" : e.tryoutPlace();
+        String tr = switch (e.kind()) {
+            case SUBMITTED -> course + " kursuna başvurunuz alındı. Durumunu uygulamada \"Başvurularım\" bölümünden takip edebilirsiniz.";
+            case IN_REVIEW -> course + " kursuna başvurunuz incelenmeye alındı.";
+            case TRYOUT_INVITE -> course + " kursu için seçmelere davet edildiniz.\nTarih: " + tryout + "\nYer: " + place
+                    + "\nAyrıntılar uygulamada \"Başvurularım\" bölümünde.";
+            case ACCEPTED -> course + " kursuna başvurunuz kabul edildi.";
+            case REJECTED -> course + " kursuna başvurunuz sonuçlandı. Ayrıntılar uygulamada \"Başvurularım\" bölümünde.";
+            case REMOVED -> course + " kursundaki kaydınız sağlayıcı tarafından sonlandırıldı. Ayrıntılar uygulamada \"Başvurularım\" bölümünde.";
+            case NEW_APPLICATION -> course + " kursunuza yeni bir başvuru geldi. Başvuruyu uygulamada inceleyebilirsiniz.";
+        };
+        String en = switch (e.kind()) {
+            case SUBMITTED -> "Your application to " + course + " was received. Follow it under \"My applications\" in the app.";
+            case IN_REVIEW -> "Your application to " + course + " is being reviewed.";
+            case TRYOUT_INVITE -> "You are invited to the tryout for " + course + ".\nDate: " + tryout + "\nPlace: " + place
+                    + "\nDetails are under \"My applications\" in the app.";
+            case ACCEPTED -> "Your application to " + course + " was accepted.";
+            case REJECTED -> "Your application to " + course + " has a result. Details are under \"My applications\" in the app.";
+            case REMOVED -> "Your place in " + course + " was ended by the provider. Details are under \"My applications\" in the app.";
+            case NEW_APPLICATION -> "A new application arrived for " + course + ". You can review it in the app.";
+        };
+        return tr + "\n\n---\n\n" + en + "\n\nKursbul";
+    }
 }

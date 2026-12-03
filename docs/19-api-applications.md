@@ -1,0 +1,180 @@
+# 19. API: applications
+
+Status: built (branch `feature/applications`, API step 6). Requirements: [05-applications.md](05-applications.md) (flow, statuses, rules), [03-users-and-applicants.md](03-users-and-applicants.md) (the form), [07-privacy-kvkk.md](07-privacy-kvkk.md) (health data, guardian, retention). Schema: [12-data-model.md](12-data-model.md) section 7 (`application`, `application_health`, `consent_record`, `notification`); migration `V13__applications.sql` (`applicant_grade`, the Turkish-folded unique index, two indexes). Code: `com.kursbul.api.application` (`AccountApplicationController`, `ProviderApplicationController`, `ApplicationService`, `ProviderApplicationService`, `ApplicationMapper`, `ApplicationNotifier`, `dto`), `mail.ApplicationNoticeEmail`. Tests: `application/ApplicationFlowTest` and the routes in `security/IdorMatrixTest`.
+
+Every endpoint needs a logged-in account with a **verified email** (doc 13). JSON only, unknown fields are 400 `INVALID_REQUEST`. No `/me`: the account id or the provider id is in the path and checked on the server (`@access`).
+
+## Endpoints
+
+### Applicant side (self only: an admin gets 403 as well)
+
+| Endpoint | Answer |
+|---|---|
+| `POST /api/v1/accounts/{accountId}/applications` | 201 the application (full form, see "Response") |
+| `GET /api/v1/accounts/{accountId}/applications?status=&page=&size=` | 200 page of summaries, newest first. **Başvurularım** (every status, also ended ones) |
+| `GET /api/v1/accounts/{accountId}/applications/{applicationId}` | 200 the application. Tryout details only while `TRYOUT_PENDING` |
+| `POST .../applications/{applicationId}/withdraw` | 200. Only from `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` |
+| `POST .../applications/{applicationId}/leave` | 200. Only from `ACCEPTED` (to `LEFT`) |
+| `GET /api/v1/accounts/{accountId}/courses?page=&size=` | 200 page of `MyCourseResponse` (**Kurslarım**: the `ACCEPTED` applications, with course id, type, names, applicant name). The combined "upcoming events" list comes with the course space (step 8) |
+
+### Provider side (OWNER and STAFF of the provider; an admin gets 403)
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/v1/providers/{providerId}/applications?courseId=&status=&page=&size=` | 200 page of summaries, newest first |
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/applications?status=&page=&size=` | the same, for one course |
+| `GET /api/v1/providers/{providerId}/applications/{applicationId}` | 200 the full form data, **health data decrypted here** |
+| `POST .../applications/{applicationId}/review` `{version}` | `SUBMITTED` to `IN_REVIEW` |
+| `POST .../applications/{applicationId}/tryout-invitation` `{version, tryoutAt, tryoutPlace, tryoutNotes?}` | to `TRYOUT_PENDING` (only courses with `tryoutRequired`) |
+| `POST .../applications/{applicationId}/accept` `{version}` | to `ACCEPTED` |
+| `POST .../applications/{applicationId}/reject` `{version, reason?, note?}` | to `REJECTED`. `reason` is `DID_NOT_ATTEND_TRYOUT`, `AGE_NOT_SUITABLE`, `TRYOUT_RESULT`, `COURSE_FULL` or `OTHER` |
+| `POST .../applications/{applicationId}/remove` `{version, note?}` | `ACCEPTED` to `REMOVED` |
+
+All provider actions answer 200 with the updated application (detail view). Page size: 1 to 100 (default 20), page from 0.
+
+**Who may do what on the provider side (decided, doc 09 Q4b says staff handle applications):** OWNER and STAFF are equal here (`@access.isProviderMember`). Admins are **not** let in (applications hold children's and health data; an admin tool for this, if ever needed, is an admin step of its own).
+
+## Submitting (`ApplicationRequest`)
+
+```json
+{
+  "courseId": "…",
+  "applicant": { "firstName": "Elif", "lastName": "Demir", "birthDate": "2016-04-02", "gender": "FEMALE",
+                 "phone": "0532 123 45 67", "grade": null },
+  "relationship": "CHILD",
+  "guardian": { "firstName": "Ayşe", "lastName": "Demir", "phone": "0532 123 45 67", "relationship": "MOTHER" },
+  "notes": "Has played for two years.",
+  "health": { "heightCm": 140, "weightKg": 35.5, "hasSupportNeeds": true, "supportNeedsText": "Uses a hearing aid" },
+  "healthWarningsAcknowledged": true,
+  "consents": { "privacyNoticeVersion": "2026-12", "guardianConsent": true, "healthDataConsent": true }
+}
+```
+
+Names are trimmed and their spaces collapsed, then follow the sign-up rule (`Text.PERSON_NAME`, 1 to 100 characters). The phone is optional and normalised to `+90…` (`ProviderRules.normalizePhone`, any Turkish number, 400 `INVALID_PHONE` otherwise). `notes` up to 2000 characters. `status`, `accountId`, `providerId`, `version`, tryout and decision fields are not in the body: sending them is 400 `INVALID_REQUEST`.
+
+### The checks, in this order
+
+| # | Rule | Failure |
+|---|---|---|
+| 1 | The course is **publicly visible**: `PUBLISHED` and the provider active (the same `PublicVisibility` fragment as search, doc 18). A draft, archived or hidden course answers **exactly like a course that does not exist** | 404 `COURSE_NOT_FOUND` |
+| 2 | The course is **accepting applications** | 409 `COURSE_NOT_ACCEPTING_APPLICATIONS` |
+| 3 | **Daily limit: 20 applications per account in the last 24 hours** (every status counts, also withdrawn ones). Setting `kursbul.rate-limit.applications-per-account-per-day`. It is a count of rows in the database (so it survives restarts and works across instances), not the in-memory limiter | 429 `APPLICATION_LIMIT_REACHED` with `Retry-After` |
+| 4 | Body validation (names, birth date, gender, sizes, version string) | 400 `VALIDATION_FAILED`; birth date before 1900 or in the future: 400 `INVALID_BIRTH_DATE` |
+| 5 | **`relationship: SELF`** means the applicant is the account holder: first name, last name (case and Turkish letters ignored) and birth date must equal the account's. `CHILD` and `OTHER` have no check | 400 `SELF_APPLICANT_MISMATCH` |
+| 6 | **Not Eğitim:** `grade` must be absent (400 `GRADE_EDUCATION_ONLY`); the **age** (computed on the day of applying, Europe/Istanbul) must be within `ageMin`–`ageMax` (an empty `ageMax` is open) | 400 `AGE_OUT_OF_RANGE` |
+| 6 | **SPORTS only:** a `MALE` or `FEMALE` course needs an applicant of that gender; `ALL` takes both. The other four types never look at the gender | 400 `GENDER_MISMATCH` |
+| 6 | **Eğitim:** `grade` (1 to 12, 13 = university; 400 `VALIDATION_FAILED` outside 1 to 13) is **required** and must be within `gradeMin`–`gradeMax`; "all grade levels" takes any. The age is not looked at | 400 `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE` |
+| 7 | **Guardian**: required (all four fields) when the applicant is **under 18 on the day of applying**; **refused** otherwise (an adult sending a guardian block is an error, nothing is silently ignored). The client pre-fills it from the account | 400 `GUARDIAN_REQUIRED`, `GUARDIAN_NOT_ALLOWED` |
+| 8 | **Health block** (`heightCm` 50 to 250, `weightKg` 10 to 300 with one decimal, `hasSupportNeeds`, `supportNeedsText` up to 1000): **required for SPORTS, refused for the other four types**. The text is only allowed when `hasSupportNeeds` is true and is never required | 400 `HEALTH_REQUIRED`, `HEALTH_SPORTS_ONLY`, `SUPPORT_NEEDS_TEXT_WITHOUT_NEEDS` |
+| 9 | **Consents** (below) | 400 `GUARDIAN_CONSENT_REQUIRED`, `HEALTH_CONSENT_REQUIRED` |
+| 10 | **Health warnings**: when the course has `healthWarnings`, `healthWarningsAcknowledged` must be true (the time is stored). Any course type | 400 `HEALTH_WARNINGS_NOT_ACKNOWLEDGED` |
+| 11 | **One active application per applicant and course.** Same applicant = same account + same first name, last name and birth date with **case and Turkish letters ignored** (`IŞIL` = `ışıl`, folded like search, `Text.fold` / `fold_tr`). Active = `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING`, `ACCEPTED`. A parent can apply for two children, and again after `WITHDRAWN`, `REJECTED`, `LEFT` or `REMOVED`. Two requests racing past the check are stopped by the unique index (V13) | 409 `DUPLICATE_APPLICATION` |
+
+Courses with `healthReportRequired` need nothing here: health reports are never uploaded or stored (doc 07); the course page says it.
+
+### Consents (`consent_record`, doc 07)
+
+`privacyNoticeVersion` (required, up to 20 characters of letters, digits, `.`, `_`, `-`) is the version of the privacy notice (*aydınlatma metni*) the client showed. One row per consent, all with that version and the time of the application:
+
+| Row | When |
+|---|---|
+| `PRIVACY_NOTICE` | always |
+| `GUARDIAN_FOR_MINOR` | when the applicant is under 18; `consents.guardianConsent` must be `true` (else 400) |
+| `HEALTH_DATA` | when a health block is sent; `consents.healthDataConsent` must be `true` (else 400). Separate from the privacy notice (doc 07: separate explicit consent) |
+
+A checkbox that does not apply (`guardianConsent` for an adult, `healthDataConsent` without health data, `healthWarningsAcknowledged` on a course without warnings) is **ignored and nothing is stored**. Data that does not apply (guardian block for an adult, health block for a non-sports course, grade outside Eğitim) is **refused**.
+
+The rows are tied to the application: they are deleted with it (cascade).
+
+## Response (`ApplicationResponse`, applicant detail and provider detail)
+
+`id, version, status, courseId, courseType, courseName, providerName, applicant {firstName, lastName, birthDate, age, gender, phone, grade}, relationship, guardian {…} | null, notes, healthWarningsAcknowledged, health {heightCm, weightKg, hasSupportNeeds, supportNeedsText} | null, tryout {at, place, notes} | null, rejectionReason, rejectionNote, removalNote, submittedAt, updatedAt, firstResponseAt, finalStatusAt`.
+
+- `courseName` and `providerName` are the **snapshots** taken when applying. `courseId` / `courseType` are `null` if the course were gone.
+- `firstResponseAt` is filled in the **provider view only**.
+- It never holds the account's **email or account id**.
+- `ApplicationSummaryResponse` (lists): `id, version, status, courseId, courseType, courseName, providerName, applicantFirstName, applicantLastName, applicantAge, applicantGrade, relationship, submittedAt, updatedAt`. **No health data, no tryout details, no phone numbers** in a list.
+
+## Status machine
+
+All changes go through one method (`ProviderApplicationService.transition`) or `ApplicationService.endByApplicant`. An illegal move is **409 `INVALID_STATUS_TRANSITION`**.
+
+| From | To | By | Rule |
+|---|---|---|---|
+| `SUBMITTED` | `IN_REVIEW` | provider | |
+| `SUBMITTED`, `IN_REVIEW` | `TRYOUT_PENDING` | provider | only courses with `tryoutRequired` (else 409 `TRYOUT_NOT_REQUIRED`); `tryoutAt` (future, else 400 `TRYOUT_DATE_IN_PAST`) and `tryoutPlace` required. Allowed straight from `SUBMITTED` (doc 12 only shows `IN_REVIEW`; the lenient reading was taken) |
+| `SUBMITTED`, `IN_REVIEW` | `ACCEPTED` | provider | **only for courses without tryouts** |
+| `TRYOUT_PENDING` | `ACCEPTED` | provider | for courses with tryouts this is the **only** way to `ACCEPTED` |
+| `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` | `REJECTED` | provider | reason and note optional |
+| `ACCEPTED` | `REMOVED` | provider | note optional |
+| `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` | `WITHDRAWN` | applicant | |
+| `ACCEPTED` | `LEFT` | applicant | |
+
+`COURSE_DELETED` (doc 12) is never set: a course with any application cannot be deleted (409 `COURSE_HAS_APPLICATIONS`, unchanged), and provider deletion deletes the applications.
+
+- **`first_response_at`** is set on the first provider action (any status change). **`final_status_at`** is set when the application reaches `REJECTED`, `WITHDRAWN`, `LEFT` or `REMOVED` (the retention clock of doc 07; `ACCEPTED` is not final). The 2-year deletion job is not built yet.
+- **Tryout details** are stored on the application. The applicant sees them **only while `TRYOUT_PENDING`**, in the detail view only (never in the list, never on the public page, never after acceptance or rejection). The provider always sees what it entered.
+- The rejection and removal **reason and note are shown to the applicant** (they are addressed to them: doc 05 notifies the user of every status change). The provider UI should say so next to the field. There are no hidden "internal" provider notes in the schema.
+
+### Optimistic locking
+
+Provider actions need the `version` they read: missing is 400 `VERSION_REQUIRED`, an old one **409 `STALE_VERSION`**, and nothing changes. The check runs **before** the transition check. A race caught by the database (`@Version`) gives the same 409. Withdraw and leave need no version: they work on the current status, and a provider action that read an older version loses (409) after the applicant withdrew.
+
+## Notifications (doc 05)
+
+Push does not exist yet. Each event writes an **in-app `notification` row** (`APPLICATION_STATUS`, `NEW_APPLICATION`, `TRYOUT_INVITE`; payload `{applicationId, courseId, providerId, status}`, ids only) in the same transaction, and sends a short **email after the commit** (a mail that cannot be sent is logged without any address and never fails the request). Notification preferences (`notification_preference`) are not read yet (missing row = default = on).
+
+| Event | Goes to | In-app | Email |
+|---|---|---|---|
+| New application | the applicant (confirmation) | yes | yes |
+| New application | every active member of the provider (OWNER and STAFF) | yes | yes |
+| In review, accepted, rejected, removed | the applicant | yes | yes |
+| Tryout invitation | the applicant | yes | yes, **with date and place** |
+| Withdrawn, left | the provider's members | yes | no (doc 05: push / in-app) |
+| Provider deleted | each applicant with a running application | yes (`status: COURSE_UNAVAILABLE`) | no |
+
+Emails (`EmailTemplates.applicationBody`, Turkish and English, like the other mails) hold **only the course name and what happened** (and date and place for a tryout): never health data, never the applicant's name, never the provider's free text (notes, reasons). The tryout reminder (doc 05, "suggestion") is not built (it needs a job).
+
+## Privacy and data (docs 07, 11, 12)
+
+- `application_health.support_needs_text` is **encrypted at rest** with `FieldEncryptor` (AES-256-GCM, `v1:…`). It is decrypted in exactly two views: the **provider's detail view** and the **applicant's own detail view** (also the answer to the submit). Lists never load `application_health`.
+- A provider reads **only applications to its own courses**: every query is scoped by the provider id of the path (`course.provider.id`). The provider sees the applicant's and guardian's names, phones, birth date, gender, grade, notes and health block; **never the account's email or id**.
+- The applicant sees only their own account's applications (scoped by the account id of the path).
+- **Activity log** (doc 11): `APPLICATION_SUBMITTED` (`{courseType, minor, healthData}`) and `APPLICATION_STATUS_CHANGED` (`{from, to, reason?}`; actor role `USER`, `OWNER` or `STAFF`), target `APPLICATION`, provider scope = the course's provider, subject = the applicant's account (so the entries go with the account). Never a name, phone, note, height, weight or support text.
+- Deleting the **account** deletes its applications, health rows, consent rows and log entries (database cascade + the existing explicit log delete). Deleting the **provider** deletes the applications to its courses explicitly **before** the courses (the foreign key is `ON DELETE SET NULL`) and writes an in-app note for each affected applicant.
+- Not built: the nightly deletion of rejected / withdrawn applications after 2 years (doc 07; needs the job step), the exports (doc 10), "give me my data".
+
+## Error codes (new in this step)
+
+| Status | Codes |
+|---|---|
+| 400 | `VALIDATION_FAILED`, `INVALID_REQUEST`, `INVALID_PHONE`, `VERSION_REQUIRED`, `INVALID_BIRTH_DATE`, `SELF_APPLICANT_MISMATCH`, `AGE_OUT_OF_RANGE`, `GENDER_MISMATCH`, `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE`, `GRADE_EDUCATION_ONLY`, `GUARDIAN_REQUIRED`, `GUARDIAN_NOT_ALLOWED`, `GUARDIAN_CONSENT_REQUIRED`, `HEALTH_REQUIRED`, `HEALTH_SPORTS_ONLY`, `HEALTH_CONSENT_REQUIRED`, `SUPPORT_NEEDS_TEXT_WITHOUT_NEEDS`, `HEALTH_WARNINGS_NOT_ACKNOWLEDGED`, `TRYOUT_DATE_IN_PAST` |
+| 403 | `FORBIDDEN` (someone else's account or provider, an admin), `EMAIL_NOT_VERIFIED` |
+| 404 | `COURSE_NOT_FOUND` (not public, or another provider's course), `APPLICATION_NOT_FOUND` (not yours, or not this provider's) |
+| 409 | `COURSE_NOT_ACCEPTING_APPLICATIONS`, `DUPLICATE_APPLICATION`, `INVALID_STATUS_TRANSITION`, `TRYOUT_NOT_REQUIRED`, `STALE_VERSION`, `COURSE_HAS_APPLICATIONS` (course delete, unchanged) |
+| 429 | `APPLICATION_LIMIT_REACHED` |
+
+## IDOR protection (doc 17 rules, applied)
+
+1. Account routes: `@PreAuthorize("@access.isSelf(#accountId)")`. Provider routes: `@PreAuthorize("@access.isProviderMember(#providerId)")`. A foreign or random id is **403 `FORBIDDEN`** (no probing).
+2. Children are scoped by their parent: `findByIdAndAccount_Id(applicationId, accountId)` on the applicant side, `findByIdAndCourse_Provider_Id(applicationId, providerId)` and `findByIdAndProvider_Id(courseId, providerId)` on the provider side. Another parent's application or course is a **404**, the same as a missing one. The `courseId` filter of the provider list is checked the same way (a foreign course id is 404, not an empty page).
+3. The body names no owner: `accountId` and `providerId` are unknown fields (400). The `courseId` in the submit body is a public course, not an owned one.
+4. `IdorMatrixTest` covers every new route (two users and two providers, each with an application): user A on B's account id (all 6 account routes) 403; B's application id under A's own account id 404 (get, withdraw, leave, also a random id); owner1 / staff / user on P2's provider id 403 on all 8 application routes; P1's id with P2's application or course id 404 (7 routes); an admin and a plain user 403; STAFF may read and act; no token 401; every answer is searched for the other side's names, support text and notes, and the other side's rows are compared before and after.
+
+## Decisions where the docs were silent
+
+- **Guardian block for an adult:** refused (400 `GUARDIAN_NOT_ALLOWED`), not ignored. **Checkboxes** that do not apply are ignored.
+- **`SELF`:** the applicant must have the account holder's name (folded) and birth date. `CHILD` / `OTHER` are not checked.
+- **Support-needs question** (doc 03 asks it for every type): stored only with the sports health block, because `application_health` needs height and weight. For the other types it goes in `notes`. Open: relax the table if the product wants the question everywhere (doc 09).
+- **Daily limit** counts rows of the last 24 hours (not a calendar day), all statuses.
+- **Admins** cannot read applications (children's and health data).
+- **Reason and note** of a rejection or removal are visible to the applicant.
+- `final_status_at` is not set on `ACCEPTED`.
+
+## Not built
+
+- Push notifications and the tryout reminder (no push infrastructure, no job runner), notification preferences.
+- Retention job for rejected / withdrawn applications (2 years), exports, "give me my data".
+- The `COURSE_DELETED` status path (courses with applications cannot be deleted).
+- Upcoming events in Kurslarım (course space, step 8).
+- Re-inviting to a tryout (changing date or place) from `TRYOUT_PENDING`: not a transition in the docs.

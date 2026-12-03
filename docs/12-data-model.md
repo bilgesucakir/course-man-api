@@ -328,6 +328,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | **Applicant** (a snapshot, filled in fresh each time) | | |
 | applicant_first_name, applicant_last_name | varchar(100) NOT NULL | |
 | applicant_birth_date | date NOT NULL | |
+| applicant_grade | smallint | **V13.** School grade 1 to 12, 13 = university (`ck_application_applicant_grade`). Set only for EDUCATION courses (checked in the service, doc 09 Q46) |
 | applicant_gender | varchar NOT NULL | `MALE` \| `FEMALE` only (✅ Q-DM7) |
 | applicant_phone | varchar(20) | |
 | relationship | varchar NOT NULL | `SELF` \| `CHILD` \| `OTHER` |
@@ -348,7 +349,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | final_status_at | timestamptz | When it reached REJECTED / WITHDRAWN / COURSE_DELETED (2-year retention clock) |
 | submitted_at, updated_at, version | | |
 
-**No duplicate active applications** (doc 05): a partial unique index on `(course_id, account_id, lower(applicant_first_name), lower(applicant_last_name), applicant_birth_date) WHERE status IN ('SUBMITTED','IN_REVIEW','TRYOUT_PENDING','ACCEPTED')`.
+**No duplicate active applications** (doc 05): a partial unique index on `(course_id, account_id, fold_tr(applicant_first_name), fold_tr(applicant_last_name), applicant_birth_date) WHERE status IN ('SUBMITTED','IN_REVIEW','TRYOUT_PENDING','ACCEPTED')`.
 
 **Status transitions** are enforced in **one place** (a state machine in the service), not by scattered `if`s:
 

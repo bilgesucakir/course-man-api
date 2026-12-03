@@ -41,7 +41,7 @@ public class ApplicationHealthEntity extends AbstractEntity<UUID> {
     @Column(name = "has_support_needs", nullable = false)
     private Boolean hasSupportNeeds;
 
-    // TODO(phase 3): field-level encryption of this value is decided in phase 3. Stored as plain text until then.
+    /** Encrypted by the service with FieldEncryptor ("v1:..."); never stored in plain text. */
     @Column(name = "support_needs_text", columnDefinition = "text")
     private String supportNeedsText;
 

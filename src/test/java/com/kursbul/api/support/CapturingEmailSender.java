@@ -1,6 +1,7 @@
 package com.kursbul.api.support;
 
 import com.kursbul.api.entity.account.enums.OneTimeCodePurpose;
+import com.kursbul.api.mail.ApplicationNoticeEmail;
 import com.kursbul.api.mail.CodeEmail;
 import com.kursbul.api.mail.EmailSender;
 import com.kursbul.api.mail.ProviderInvitationEmail;
@@ -51,5 +52,21 @@ public class CapturingEmailSender implements EmailSender {
 
     public long count(String email, OneTimeCodePurpose purpose) {
         return sent.stream().filter(e -> e.toEmail().equalsIgnoreCase(email) && e.purpose() == purpose).count();
+    }
+
+    private final List<ApplicationNoticeEmail> notices = new CopyOnWriteArrayList<>();
+
+    @Override
+    public void sendApplicationNotice(ApplicationNoticeEmail email) {
+        notices.add(email);
+    }
+
+    /** Every application notice sent to this address, oldest first. */
+    public List<ApplicationNoticeEmail> notices(String email) {
+        return notices.stream().filter(e -> e.toEmail().equalsIgnoreCase(email)).toList();
+    }
+
+    public long noticeCount(String email, ApplicationNoticeEmail.Kind kind) {
+        return notices.stream().filter(e -> e.toEmail().equalsIgnoreCase(email) && e.kind() == kind).count();
     }
 }

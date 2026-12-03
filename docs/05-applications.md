@@ -1,6 +1,6 @@
 # 05: Applications
 
-> **Status: to be built (API step 6).** The course side is ready: `acceptingApplications`, `tryoutRequired` and `healthWarnings` exist ([doc 16](16-api-courses.md)); a course with any application can't be deleted (409 `COURSE_HAS_APPLICATIONS`). Rules that differ by type (decided 2026-12-02, [research/course-types.md](research/course-types.md)): **height / weight, tryouts (`TRYOUT_PENDING`) and the health report are SPORTS only.** For ART, MUSIC, CRAFTS_HOBBIES and EDUCATION the flow is the simple one (no tryout step) and the form has no height / weight.
+> **Status: built (API step 6), see [doc 19](19-api-applications.md)** for the endpoints, checks, status machine, notifications and privacy rules. The course side is ready: `acceptingApplications`, `tryoutRequired` and `healthWarnings` exist ([doc 16](16-api-courses.md)); a course with any application can't be deleted (409 `COURSE_HAS_APPLICATIONS`). Rules that differ by type (decided 2026-12-02, [research/course-types.md](research/course-types.md)): **height / weight, tryouts (`TRYOUT_PENDING`) and the health report are SPORTS only.** For ART, MUSIC, CRAFTS_HOBBIES and EDUCATION the flow is the simple one (no tryout step) and the form has no height / weight.
 
 ## Flow
 
@@ -71,7 +71,10 @@ The user's profile has separate tabs:
 
 ## Rules
 
-- One active application per applicant per course (no duplicates).
+- One active application per applicant per course (no duplicates). **Same applicant** = same account + same applicant first name, last name and birth date (case and Turkish letters ignored), so a parent can apply for two children to the same course but not twice for one child (decided 2026-12-03). Active = `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` or `ACCEPTED`.
+- **Applying again** is allowed once the earlier application has ended (`WITHDRAWN`, `REJECTED`, `LEFT`, `REMOVED`) (decided 2026-12-03).
+- **Spam limit:** at most **20 new applications per account per day** (decided 2026-12-03).
+- **Eğitim:** the form asks the applicant's **Sınıf** (required, Eğitim only) and checks it against the course's grade range (doc 09 Q46).
 - **Height and weight** are asked only on applications to SPORTS courses (doc 03, doc 07).
 - The provider sees the full form data **only for applications to its own courses**.
 - When the provider has switched "accepting applications" off, the Apply button is disabled.

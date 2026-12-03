@@ -11,12 +11,12 @@ package com.kursbul.api.search.service;
  * </ul>
  * Table aliases: {@code c} = course, {@code p} = provider.
  */
-final class PublicVisibility {
+public final class PublicVisibility {
 
-    static final String PROVIDER_ACTIVE = "p.active and exists (select 1 from provider_member pm join account pa on pa.id = pm.account_id "
+    public static final String PROVIDER_ACTIVE = "p.active and exists (select 1 from provider_member pm join account pa on pa.id = pm.account_id "
             + "where pm.provider_id = p.id and pa.status = 'ACTIVE')";
 
-    static final String COURSE_PUBLIC = "c.status = 'PUBLISHED' and " + PROVIDER_ACTIVE;
+    public static final String COURSE_PUBLIC = "c.status = 'PUBLISHED' and " + PROVIDER_ACTIVE;
 
     private PublicVisibility() {
     }

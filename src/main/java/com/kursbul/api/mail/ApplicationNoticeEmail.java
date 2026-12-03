@@ -1,0 +1,28 @@
+package com.kursbul.api.mail;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * A short notice about an application. Never carries health data, the applicant's name or any free text of the
+ * provider. {@code toEmail} is used only to deliver; it is never logged. The tryout fields are set only for
+ * {@link Kind#TRYOUT_INVITE}.
+ */
+public record ApplicationNoticeEmail(UUID accountId, String toEmail, Kind kind, String courseName, Instant tryoutAt, String tryoutPlace) {
+
+    /** What happened. The first five go to the applying account, NEW_APPLICATION to the provider's managers. */
+    public enum Kind {
+        SUBMITTED,
+        IN_REVIEW,
+        TRYOUT_INVITE,
+        ACCEPTED,
+        REJECTED,
+        REMOVED,
+        NEW_APPLICATION
+    }
+
+    @Override
+    public String toString() {
+        return "ApplicationNoticeEmail[accountId=" + accountId + ", kind=" + kind + "]";
+    }
+}

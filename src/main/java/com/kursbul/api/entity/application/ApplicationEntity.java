@@ -27,7 +27,7 @@ import com.kursbul.api.entity.application.enums.RejectionReason;
 /**
  * An applicant's request to join a course (doc 12, section 7).
  * <p>Partial unique index for the migration (no duplicate active applications):
- * {@code (course_id, account_id, lower(applicant_first_name), lower(applicant_last_name), applicant_birth_date)
+ * {@code (course_id, account_id, fold_tr(applicant_first_name), fold_tr(applicant_last_name), applicant_birth_date)
  * WHERE status IN ('SUBMITTED','IN_REVIEW','TRYOUT_PENDING','ACCEPTED')}.
  * <p>{@code course_id} is ON DELETE SET NULL: when a course is deleted the application stays for the user with status COURSE_DELETED.
  * The provider-deletion service deletes applications explicitly before the courses (Q-DM8).
@@ -73,6 +73,10 @@ public class ApplicationEntity extends UuidEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "applicant_gender", nullable = false, length = 30)
     private Gender applicantGender;
+
+    /** School grade, 1 to 13 (13 = university). Only for EDUCATION courses (V13). */
+    @Column(name = "applicant_grade")
+    private Short applicantGrade;
 
     @Column(name = "applicant_phone", length = 20)
     private String applicantPhone;
@@ -211,6 +215,14 @@ public class ApplicationEntity extends UuidEntity {
 
     public void setApplicantGender(Gender applicantGender) {
         this.applicantGender = applicantGender;
+    }
+
+    public Short getApplicantGrade() {
+        return applicantGrade;
+    }
+
+    public void setApplicantGrade(Short applicantGrade) {
+        this.applicantGrade = applicantGrade;
     }
 
     public String getApplicantPhone() {

@@ -36,6 +36,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *     /{locationId}/transit-stops   GET . POST . DELETE /{stopId}
  *   /courses             GET . POST . GET,PUT,DELETE /{courseId} . POST /{courseId}/publish,unpublish,archive,duplicate .
  *                        PUT /{courseId}/accepting-applications
+ *   /applications        GET . GET /{applicationId} . POST /{applicationId}/review,tryout-invitation,accept,reject,remove
+ *   /courses/{courseId}/applications   GET
+ * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave
+ * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
  * checked for "401 without a token".
  * </pre>
@@ -59,7 +63,7 @@ class IdorMatrixTest extends ProviderTestBase {
 
     /** One provider with its owner and children. */
     private record Prov(Login owner, String id, String locationId, String location2Id, String stopId, String invitationId,
-                        String courseId, Set<String> markers) {
+                        String courseId, Set<String> markers, String applicationId) {
     }
 
     private Login userA;
@@ -103,6 +107,9 @@ class IdorMatrixTest extends ProviderTestBase {
         p1 = provider(owner1, "P1", true);
         p2 = provider(owner2, "P2", false);
         addMember(p1.id(), staff1.accountId(), "STAFF");
+        // User A applied to P1's course, user B to P2's (an application is the data of the account that made it and of the course's provider).
+        p1 = withApplication(p1, userA, "Ay");
+        p2 = withApplication(p2, userB, "Bee");
     }
 
     private String identityOf(Login who) throws Exception {
@@ -131,7 +138,34 @@ class IdorMatrixTest extends ProviderTestBase {
         String course = read(created(owner, base + "/courses", courseBody(courseName, null)), "$.id");
         MvcResult areas = mvc.perform(authed(putJson(base + "/service-areas", "{\"districtIds\":[" + districtId + "]}"), owner.token())).andReturn();
         assertThat(areas.getResponse().getStatus()).isEqualTo(200);
-        return new Prov(owner, providerId, loc, loc2, stop, inv, course, Set.of(name, label, address, stopName, inviteEmail, courseName, owner.email()));
+        return new Prov(owner, providerId, loc, loc2, stop, inv, course, Set.of(name, label, address, stopName, inviteEmail, courseName, owner.email()), null);
+    }
+
+    /** Publishes the provider's course, lets the user apply to it (a child, with guardian and health data) and adds what that application holds to the markers. */
+    private Prov withApplication(Prov p, Login applicant, String tag) throws Exception {
+        MvcResult pub = postAs(p.owner(), "/api/v1/providers/" + p.id() + "/courses/" + p.courseId() + "/publish", "");
+        assertThat(pub.getResponse().getStatus()).as(pub.getResponse().getContentAsString()).isEqualTo(200);
+        String first = tag + "firstsecret";
+        String last = tag + "lastsecret";
+        String guardian = tag + "guardiansecret";
+        String support = tag + "SupportSecretText";
+        String note = tag + "NoteSecretText";
+        String body = applicationJson(p.courseId(), first, last, guardian, support, note);
+        MvcResult r = postAs(applicant, "/api/v1/accounts/" + applicant.accountId() + "/applications", body);
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+        Set<String> markers = new java.util.HashSet<>(p.markers());
+        markers.addAll(Set.of(first, last, guardian, support, note));
+        return new Prov(p.owner(), p.id(), p.locationId(), p.location2Id(), p.stopId(), p.invitationId(), p.courseId(), markers,
+                read(r.getResponse().getContentAsString(), "$.id"));
+    }
+
+    /** A valid application to a SPORTS course (the fixture's courses are sports): 10-year-old child, guardian, health block, consents. */
+    private static String applicationJson(String courseId, String first, String last, String guardianLast, String support, String note) {
+        return "{\"courseId\":\"" + courseId + "\",\"applicant\":{\"firstName\":\"" + first + "\",\"lastName\":\"" + last
+                + "\",\"birthDate\":\"" + java.time.LocalDate.now().minusYears(10).minusDays(40) + "\",\"gender\":\"FEMALE\"},\"relationship\":\"CHILD\","
+                + "\"guardian\":{\"firstName\":\"Gfirst\",\"lastName\":\"" + guardianLast + "\",\"phone\":\"0532 123 45 67\",\"relationship\":\"MOTHER\"},"
+                + "\"notes\":\"" + note + "\",\"health\":{\"heightCm\":140,\"weightKg\":35.5,\"hasSupportNeeds\":true,\"supportNeedsText\":\"" + support + "\"},"
+                + "\"consents\":{\"privacyNoticeVersion\":\"2026-12\",\"guardianConsent\":true,\"healthDataConsent\":true}}";
     }
 
     private String created(Login who, String url, String body) throws Exception {
@@ -178,7 +212,13 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("DELETE account", "DELETE", a, "{\"password\":\"" + PASSWORD + "\"}"),
                 new Route("POST sessions/revoke-all", "POST", a + "/sessions/revoke-all", null),
                 new Route("PUT password", "PUT", a + "/password", "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Hijacked99xyz\"}"),
-                new Route("GET account/provider", "GET", a + "/provider", null));
+                new Route("GET account/provider", "GET", a + "/provider", null),
+                new Route("POST application", "POST", a + "/applications", applicationJson(p2.courseId(), "Intruderfirst", "Intruderlast", "Intruderguardian", "x", "y")),
+                new Route("GET applications", "GET", a + "/applications", null),
+                new Route("GET application", "GET", a + "/applications/{app}", null),
+                new Route("POST application/withdraw", "POST", a + "/applications/{app}/withdraw", null),
+                new Route("POST application/leave", "POST", a + "/applications/{app}/leave", null),
+                new Route("GET my courses", "GET", a + "/courses", null));
     }
 
     /** Routes an admin may call on someone else's account (read only). */
@@ -217,7 +257,16 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("POST course/archive", "POST", p + "/courses/{course}/archive", null, true),
                 new Route("POST course/duplicate", "POST", p + "/courses/{course}/duplicate", null, true),
                 new Route("PUT course/accepting-applications", "PUT", p + "/courses/{course}/accepting-applications",
-                        "{\"accepting\":true,\"version\":0}", true));
+                        "{\"accepting\":true,\"version\":0}", true),
+                new Route("GET applications", "GET", p + "/applications", null),
+                new Route("GET course applications", "GET", p + "/courses/{course}/applications", null, true),
+                new Route("GET application", "GET", p + "/applications/{app}", null, true),
+                new Route("POST application/review", "POST", p + "/applications/{app}/review", "{\"version\":0}", true),
+                new Route("POST application/tryout-invitation", "POST", p + "/applications/{app}/tryout-invitation",
+                        "{\"version\":0,\"tryoutAt\":\"2099-01-01T10:00:00Z\",\"tryoutPlace\":\"Intruder hall\"}", true),
+                new Route("POST application/accept", "POST", p + "/applications/{app}/accept", "{\"version\":0}", true),
+                new Route("POST application/reject", "POST", p + "/applications/{app}/reject", "{\"version\":0}", true),
+                new Route("POST application/remove", "POST", p + "/applications/{app}/remove", "{\"version\":0}", true));
     }
 
     private static String fill(String path, String providerId, Prov children, String memberAccountId) {
@@ -226,6 +275,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 .replace("{stop}", children.stopId())
                 .replace("{inv}", children.invitationId())
                 .replace("{course}", children.courseId())
+                .replace("{app}", String.valueOf(children.applicationId()))
                 .replace("{m}", memberAccountId);
     }
 
@@ -265,7 +315,10 @@ class IdorMatrixTest extends ProviderTestBase {
                 + agg("select string_agg(to_jsonb(i)::text, '|' order by i.id) from auth_identity i where account_id = ?::uuid", id)
                 + agg("select string_agg(branch_id::text, ',' order by branch_id) from account_branch_interest where account_id = ?::uuid", id)
                 + agg("select count(*)::text from refresh_token where account_id = ?::uuid and revoked_at is null", id)
-                + agg("select count(*)::text from one_time_code where account_id = ?::uuid", id);
+                + agg("select count(*)::text from one_time_code where account_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(a)::text, '|' order by a.id) from application a where account_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(h)::text, '|' order by h.application_id) from application_health h join application a on a.id = h.application_id where a.account_id = ?::uuid", id)
+                + agg("select string_agg(c.consent_type, ',' order by c.id) from consent_record c where c.account_id = ?::uuid", id);
     }
 
     private String providerSnapshot(Prov p) {
@@ -276,7 +329,9 @@ class IdorMatrixTest extends ProviderTestBase {
                 + agg("select string_agg(to_jsonb(c)::text, '|' order by c.id) from course c where provider_id = ?::uuid", id)
                 + agg("select string_agg(to_jsonb(i)::text, '|' order by i.id) from provider_invitation i where provider_id = ?::uuid", id)
                 + agg("select string_agg(to_jsonb(m)::text, '|' order by m.account_id) from provider_member m where provider_id = ?::uuid", id)
-                + agg("select string_agg(district_id::text, ',' order by district_id) from provider_service_area where provider_id = ?::uuid", id);
+                + agg("select string_agg(district_id::text, ',' order by district_id) from provider_service_area where provider_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(a)::text, '|' order by a.id) from application a join course c on c.id = a.course_id where c.provider_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(h)::text, '|' order by h.application_id) from application_health h join application a on a.id = h.application_id join course c on c.id = a.course_id where c.provider_id = ?::uuid", id);
     }
 
     private String agg(String sql, String id) {
@@ -289,9 +344,10 @@ class IdorMatrixTest extends ProviderTestBase {
     void userAOnUserBsAccountIdIsRefusedOnEveryAccountRoute() throws Exception {
         String before = accountSnapshot(userB);
         List<String> problems = new ArrayList<>();
-        Set<String> secrets = Set.of(userB.email(), B_LAST_NAME, B_PHONE);
+        Set<String> secrets = new java.util.HashSet<>(Set.of(userB.email(), B_LAST_NAME, B_PHONE));
+        secrets.addAll(p2.markers());
         for (Route r : accountRoutes()) {
-            String url = r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId);
+            String url = r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId).replace("{app}", p2.applicationId());
             expect(problems, "userA", r, url, userA.token(), 403, "FORBIDDEN", secrets);
         }
         assertThat(problems).isEmpty();
@@ -306,7 +362,7 @@ class IdorMatrixTest extends ProviderTestBase {
         String before = accountSnapshot(userB);
         List<String> problems = new ArrayList<>();
         for (Route r : accountRoutes()) {
-            String url = r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId);
+            String url = r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId).replace("{app}", p2.applicationId());
             if (ADMIN_READS.contains(r.name())) {
                 MvcResult res = send(admin.token(), r.method(), url, r.body());
                 // GET account/provider answers 404 NO_PROVIDER for an account without a provider: allowed, not a refusal.
@@ -357,7 +413,7 @@ class IdorMatrixTest extends ProviderTestBase {
     void aRandomProviderIdAnswersLikeAForeignOne() throws Exception {
         List<String> problems = new ArrayList<>();
         Prov ghost = new Prov(p1.owner(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), null,
-                UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), Set.of());
+                UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), Set.of(), UUID.randomUUID().toString());
         for (Route r : providerRoutes()) {
             expect(problems, "owner1 (random id)", r, fill(r.path(), ghost.id(), ghost, UUID.randomUUID().toString()), p1.owner().token(), 403, "FORBIDDEN", Set.of());
         }
@@ -380,7 +436,7 @@ class IdorMatrixTest extends ProviderTestBase {
             expect(problems, "owner1", r, fill(r.path(), p1.id(), p2, p2.owner().accountId()), p1.owner().token(), 404, null, p2.markers());
             checked++;
         }
-        assertThat(checked).isEqualTo(17);
+        assertThat(checked).isEqualTo(24);
         assertThat(problems).isEmpty();
         assertThat(providerSnapshot(p2)).isEqualTo(before2);
         assertThat(providerSnapshot(p1)).isEqualTo(before1);
@@ -409,7 +465,7 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(create.getResponse().getContentAsString()).contains("UNKNOWN_LOCATION").doesNotContain(p2.locationId());
         assertThat(jdbc.queryForObject("select count(*) from course where provider_id = ?::uuid", Integer.class, p1.id())).isEqualTo(coursesBefore);
 
-        MvcResult update = send(p1.owner().token(), "PUT", base + "/" + p1.courseId(), withVersion(courseBody("Steals a location", p2.locationId())));
+        MvcResult update = send(p1.owner().token(), "PUT", base + "/" + p1.courseId(), courseBody("Steals a location", p2.locationId()).replaceFirst("\\{", "{\"version\":" + jdbc.queryForObject("select version from course where id = ?::uuid", Integer.class, p1.courseId()) + ","));
         assertThat(update.getResponse().getStatus()).isEqualTo(400);
         assertThat(update.getResponse().getContentAsString()).contains("UNKNOWN_LOCATION");
         assertThat(jdbc.queryForObject("select count(*) from course where location_id = ?::uuid", Integer.class, p2.locationId())).isZero();
@@ -438,7 +494,8 @@ class IdorMatrixTest extends ProviderTestBase {
         Set<String> ownerOnly = Set.of("PUT provider", "POST provider/deletion-code", "DELETE provider", "GET members", "PUT member", "DELETE member",
                 "POST invitation", "GET invitations", "DELETE invitation", "PUT service-areas", "POST location", "PUT location", "DELETE location",
                 "POST transit-stop", "DELETE transit-stop");
-        Set<String> staffReads = Set.of("GET provider", "GET service-areas", "GET locations", "GET location", "GET transit-stops", "GET courses", "GET course");
+        Set<String> staffReads = Set.of("GET provider", "GET service-areas", "GET locations", "GET location", "GET transit-stops", "GET courses", "GET course",
+                "GET applications", "GET course applications", "GET application");
         int refused = 0;
         int read = 0;
         for (Route r : providerRoutes()) {
@@ -475,11 +532,100 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         for (Route r : accountRoutes()) {
             if (r.method().equals("GET") && !r.name().equals("GET account/provider")) {
-                MvcResult res = send(userB.token(), "GET", r.path().replace("{a}", userB.accountId()), null);
+                MvcResult res = send(userB.token(), "GET", r.path().replace("{a}", userB.accountId()).replace("{app}", p2.applicationId()), null);
                 if (res.getResponse().getStatus() != 200) {
                     problems.add("userB -> " + r.name() + ": expected 200 but got " + res.getResponse().getStatus());
                 }
             }
+        }
+        assertThat(problems).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- 5b. applications
+
+    @Test
+    void anotherAccountsApplicationIdUnderMyOwnAccountIdIs404() throws Exception {
+        String before = accountSnapshot(userB);
+        List<String> problems = new ArrayList<>();
+        Set<String> secrets = new java.util.HashSet<>(p2.markers());
+        secrets.add(userB.email());
+        int checked = 0;
+        for (Route r : accountRoutes()) {
+            if (!r.path().contains("{app}")) {
+                continue;
+            }
+            // A's own account id, B's application id.
+            expect(problems, "userA", r, r.path().replace("{a}", userA.accountId()).replace("{app}", p2.applicationId()), userA.token(), 404, "APPLICATION_NOT_FOUND", secrets);
+            // A random id answers the same way.
+            expect(problems, "userA (random id)", r, r.path().replace("{a}", userA.accountId()).replace("{app}", UUID.randomUUID().toString()), userA.token(), 404,
+                    "APPLICATION_NOT_FOUND", secrets);
+            checked++;
+        }
+        assertThat(checked).isEqualTo(3);
+        assertThat(problems).isEmpty();
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+        // Control: the same route with A's own application id works.
+        assertThat(send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + "/applications/" + p1.applicationId(), null).getResponse().getStatus()).isEqualTo(200);
+        // A's list holds only A's application.
+        String list = send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + "/applications", null).getResponse().getContentAsString();
+        assertThat(list).contains(p1.applicationId()).doesNotContain(p2.applicationId());
+        for (String secret : secrets) {
+            assertThat(list).doesNotContain(secret);
+        }
+    }
+
+    @Test
+    void myProviderIdWithAForeignCourseFilterIs404AndTheListHoldsOnlyMyApplications() throws Exception {
+        String before2 = providerSnapshot(p2);
+        MvcResult filtered = send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/applications?courseId=" + p2.courseId(), null);
+        assertThat(filtered.getResponse().getStatus()).isEqualTo(404);
+        for (String secret : p2.markers()) {
+            assertThat(filtered.getResponse().getContentAsString()).doesNotContain(secret);
+        }
+        String list = send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/applications", null).getResponse().getContentAsString();
+        assertThat(list).contains(p1.applicationId()).doesNotContain(p2.applicationId());
+        for (String secret : p2.markers()) {
+            assertThat(list).doesNotContain(secret);
+        }
+        // The detail of my own application works and shows the full form (health data decrypted), but not the account behind it.
+        String detail = send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/applications/" + p1.applicationId(), null).getResponse().getContentAsString();
+        assertThat(detail).contains("AySupportSecretText").contains("Aylastsecret").doesNotContain(userA.email()).doesNotContain(userA.accountId());
+        assertThat(providerSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void anAccountOrProviderIdInAnApplicationBodyIsAnUnknownField() throws Exception {
+        String before = accountSnapshot(userB);
+        String body = applicationJson(p1.courseId(), "Massfirst", "Masslast", "Massguardian", "x", "y");
+        for (String field : List.of("accountId", "providerId", "status")) {
+            MvcResult r = send(userA.token(), "POST", "/api/v1/accounts/" + userA.accountId() + "/applications",
+                    body.replaceFirst("\\{", "{\"" + field + "\":\"" + userB.accountId() + "\","));
+            assertThat(r.getResponse().getStatus()).as(field).isEqualTo(400);
+        }
+        assertThat(jdbc.queryForObject("select count(*) from application where applicant_first_name = 'Massfirst'", Integer.class)).isZero();
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+    }
+
+    @Test
+    void staffAndOwnersHandleApplicationsButAdminsAndOutsidersDoNot() throws Exception {
+        // A fresh application, so the shared fixture application stays untouched.
+        MvcResult made = send(userA.token(), "POST", "/api/v1/accounts/" + userA.accountId() + "/applications",
+                applicationJson(p1.courseId(), "Staffchild", "Staffchildlast", "Staffguardian", "x", "y"));
+        assertThat(made.getResponse().getStatus()).as(made.getResponse().getContentAsString()).isEqualTo(201);
+        String id = read(made.getResponse().getContentAsString(), "$.id");
+        String url = "/api/v1/providers/" + p1.id() + "/applications/" + id;
+        // STAFF is a full manager of applications (doc 09 Q4b): review, accept.
+        assertThat(send(staff1.token(), "POST", url + "/review", "{\"version\":0}").getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "POST", url + "/accept", "{\"version\":1}").getResponse().getStatus()).isEqualTo(200);
+        // An admin and a plain user are refused on every application route of the provider.
+        List<String> problems = new ArrayList<>();
+        for (Route r : providerRoutes()) {
+            if (!r.path().contains("/applications")) {
+                continue;
+            }
+            String path = fill(r.path(), p1.id(), p1, p1.owner().accountId());
+            expect(problems, "admin", r, path, admin.token(), 403, "FORBIDDEN", p1.markers());
+            expect(problems, "userB", r, path, userB.token(), 403, "FORBIDDEN", p1.markers());
         }
         assertThat(problems).isEmpty();
     }
@@ -490,7 +636,7 @@ class IdorMatrixTest extends ProviderTestBase {
     void noTokenIs401OnEveryNonPublicRoute() throws Exception {
         List<String> problems = new ArrayList<>();
         for (Route r : accountRoutes()) {
-            expect(problems, "anonymous", r, r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId), null, 401, "UNAUTHENTICATED", Set.of(userB.email()));
+            expect(problems, "anonymous", r, r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId).replace("{app}", p2.applicationId()), null, 401, "UNAUTHENTICATED", Set.of(userB.email()));
         }
         for (Route r : providerRoutes()) {
             expect(problems, "anonymous", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), null, 401, "UNAUTHENTICATED", p2.markers());

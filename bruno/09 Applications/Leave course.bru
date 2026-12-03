@@ -1,0 +1,21 @@
+meta {
+  name: Leave course
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/applications/{{applicationId}}/leave
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The student leaves the course: only from ACCEPTED (to LEFT), else 409 INVALID_STATUS_TRANSITION.
+}

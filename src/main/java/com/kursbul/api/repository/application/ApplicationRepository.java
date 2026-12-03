@@ -1,12 +1,53 @@
 package com.kursbul.api.repository.application;
 
 import com.kursbul.api.entity.application.ApplicationEntity;
+import com.kursbul.api.entity.application.enums.ApplicationStatus;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-/** Spring Data repository for {@link ApplicationEntity}. */
-public interface ApplicationRepository extends JpaRepository<ApplicationEntity, UUID> {
+/** Spring Data repository for {@link ApplicationEntity}. Every lookup of one application is scoped by its parent (account or provider). */
+public interface ApplicationRepository extends JpaRepository<ApplicationEntity, UUID>, JpaSpecificationExecutor<ApplicationEntity> {
 
     /** Applications to a course (any status). A course that has some cannot be deleted. */
     long countByCourse_Id(UUID courseId);
+
+    /** The applicant side: an application is always looked up together with the account of the path (another account's is a 404). */
+    Optional<ApplicationEntity> findByIdAndAccount_Id(UUID id, UUID accountId);
+
+    /** The provider side: an application is always looked up together with the provider of the path (another provider's is a 404). */
+    Optional<ApplicationEntity> findByIdAndCourse_Provider_Id(UUID id, UUID providerId);
+
+    /** Applications an account made since a moment (the daily limit; every status counts). */
+    long countByAccount_IdAndSubmittedAtAfter(UUID accountId, Instant since);
+
+    /** Candidates for the "same applicant" check (names are compared folded in the service, the unique index is the last guard). */
+    List<ApplicationEntity> findByCourse_IdAndAccount_IdAndApplicantBirthDateAndStatusIn(UUID courseId, UUID accountId,
+                                                                                        LocalDate birthDate, Collection<ApplicationStatus> statuses);
+
+    /** Lists load the course with the page (no N+1). */
+    @Override
+    @EntityGraph(attributePaths = {"course"})
+    Page<ApplicationEntity> findAll(Specification<ApplicationEntity> spec, Pageable pageable);
+
+    /** The accounts with a not-yet-ended application to a course of the provider (to tell them when the provider is deleted). */
+    @Query("select distinct a.account.id from ApplicationEntity a where a.course.provider.id = :providerId and a.status in :statuses")
+    List<UUID> findAccountIdsWithApplicationsAt(@Param("providerId") UUID providerId, @Param("statuses") Collection<ApplicationStatus> statuses);
+
+    /** Deletes every application to the provider's courses; health and consent rows go with them (database cascade). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("delete from ApplicationEntity a where a.course.id in (select c.id from CourseEntity c where c.provider.id = :providerId)")
+    int deleteAllOfProvider(@Param("providerId") UUID providerId);
 }
