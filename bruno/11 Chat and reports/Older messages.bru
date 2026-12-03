@@ -1,0 +1,21 @@
+meta {
+  name: Older messages
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/messages?before={{messageId}}&size=30
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Scrolling back: up to 30 messages older than messageId. before and after together is 400 INVALID_REQUEST.
+}

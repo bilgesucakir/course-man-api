@@ -1,0 +1,29 @@
+meta {
+  name: Report a provider
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/reports
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "targetType": "PROVIDER",
+    "targetId": "{{providerId}}",
+    "reason": "This provider is not who it says it is."
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  The provider must be public (else 404 PROVIDER_NOT_FOUND). Provider managers use this same route as themselves.
+}

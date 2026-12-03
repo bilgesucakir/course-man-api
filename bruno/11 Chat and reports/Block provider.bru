@@ -1,0 +1,21 @@
+meta {
+  name: Block provider
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/block
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Nobody can send in this thread while either side has blocked. Reading stays possible.
+}

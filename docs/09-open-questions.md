@@ -16,6 +16,10 @@ Decisions so far are under "Decided in this round" (Q50–Q53, Q55). Still open:
 - ✅ **Q58. Owner change / payer leaves (working rule 2026-12-03, revisit later):** the membership is **gone** when the paying person leaves or hands over ownership; the new owner buys their own. To be thought through again before launch.
 - ✅ **Q59. Apple's organisation exception (decided 2026-12-03):** **not used.** Plans are not sold as "for organisations"; they are named by features: a **package with stats** and a **package without stats** (working names), both bought in the App Store / Google Play only (Q55). Any provider type can buy either.
 
+### Reviews (noted 2026-12-03)
+
+- **Q63. Reviews, when they come back:** postponed for the first version (owner, 2026-12-03). Draft rule: only users accepted for at least **30 or 60 days** (to decide) can review, including those who left afterwards. `application.accepted_at` is stored from step 8 on so the time can be measured. Q47 (same rules for every type and format) still applies.
+
 ### Open since the five course types (noted 2026-12-03)
 
 Written for sports first; these were **not decided** for the other types, so the docs keep the sports rule and this list asks.

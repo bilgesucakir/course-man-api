@@ -151,7 +151,7 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 - **STAFF = OWNER** in the space (both post, edit, delete, list members).
 - **Archived course:** read only for staff too (409 `COURSE_ARCHIVED`), readable for members. **Unpublished (draft) course with members:** works as normal.
 - **Updates** of an announcement or event are full replaces without a notification; **no version column**, last write wins.
-- **`acceptedAt` of a member** is the application's `updated_at`: nothing changes an `ACCEPTED` application afterwards (the next change ends it), so it is the acceptance time. A dedicated column can come with a migration if that stops being true.
+- **`acceptedAt` of a member** is the application's `accepted_at` column (**V15**, API step 8; before that it was `updated_at`).
 - **"Upcoming"** = not over yet (end, else start, not before now). Combined list: `from` parameter added (default now).
 - **Notifications are not backfilled** and carry ids only.
 - **Rate limit** 60 posts per account per hour, configurable.

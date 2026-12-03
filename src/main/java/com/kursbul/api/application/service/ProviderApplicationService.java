@@ -161,6 +161,9 @@ public class ProviderApplicationService {
         if (a.getFirstResponseAt() == null) {
             a.setFirstResponseAt(now);
         }
+        if (to == ApplicationStatus.ACCEPTED) {
+            a.setAcceptedAt(now.truncatedTo(java.time.temporal.ChronoUnit.MICROS)); // the database keeps microseconds
+        }
         if (to == ApplicationStatus.REJECTED || to == ApplicationStatus.REMOVED) {
             a.setFinalStatusAt(now);
         }

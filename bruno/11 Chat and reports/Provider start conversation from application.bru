@@ -1,0 +1,31 @@
+meta {
+  name: Provider start conversation from application
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/applications/{{applicationId}}/conversation
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "body": "Hello, we received your application."
+  }
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) { bru.setVar("providerConversationId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Environment local-provider (OWNER or STAFF). Only for an application of this provider that is SUBMITTED, IN_REVIEW, TRYOUT_PENDING or ACCEPTED (else 409 APPLICATION_NOT_ACTIVE) unless the thread already exists (then 200 and the message is added). Never send an account id.
+}

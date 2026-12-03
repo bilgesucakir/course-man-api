@@ -347,6 +347,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | removal_reason_note | varchar(500) | For `REMOVED` (optional) |
 | first_response_at | timestamptz | First status change by the provider, used for the "response time" stat |
 | final_status_at | timestamptz | When it reached REJECTED / WITHDRAWN / COURSE_DELETED (2-year retention clock) |
+| accepted_at | timestamptz | **V15.** When the application became `ACCEPTED` (set by the accept action; kept when the student leaves or is removed; null for applications never accepted). For the future review rule "accepted at least 30 / 60 days" (doc 09 Q63) and the member list. Backfilled in V15 from `updated_at` for `ACCEPTED` / `LEFT` / `REMOVED` rows (for the last two it is the time they ended, so an upper bound) |
 | submitted_at, updated_at, version | | |
 
 **No duplicate active applications** (doc 05): a partial unique index on `(course_id, account_id, fold_tr(applicant_first_name), fold_tr(applicant_last_name), applicant_birth_date) WHERE status IN ('SUBMITTED','IN_REVIEW','TRYOUT_PENDING','ACCEPTED')`.
@@ -405,7 +406,7 @@ The "Upcoming events" list in Kurslarım is a query: events of all courses where
 - The provider page average is a query (or a cached `rating_avg`, `rating_count` on course / provider if needed).
 
 ### `report`
-Reports of reviews, chat messages, or wrong info.
+Reports of reviews, chat messages, or wrong info. **API step 8 ([doc 21](21-api-chat-and-reports.md)):** `REVIEW` is refused until reviews exist; **V15** adds the partial unique index `uq_report_open_per_reporter_target (reporter_account_id, target_type, target_id) WHERE status = 'OPEN'` (one open report per reporter and target).
 | id, reporter_account_id (set null), target_type (`REVIEW` \| `MESSAGE` \| `COURSE` \| `PROVIDER`), target_id uuid, reason varchar(500), status (`OPEN` \| `RESOLVED` \| `DISMISSED`), resolved_by, resolved_at, created_at |
 
 ---
@@ -416,6 +417,7 @@ Reports of reviews, chat messages, or wrong info.
 | id, provider_id (cascade), user_account_id (cascade), started_by (`USER` \| `PROVIDER`), course_id (nullable, set null; the course the chat started from), last_message_at, user_blocked_at, provider_blocked_at, created_at. **UNIQUE (provider_id, user_account_id)** |
 
 - ✅ **Q-DM4: one thread per user–provider pair** (decided 2026-11-28). Each message can optionally be tagged with a course.
+- **V15** adds `ix_conversation_provider_activity (provider_id, last_message_at desc)` (the provider's thread list) and `ix_notification_unread_message` (partial index for coalescing `NEW_MESSAGE` notices). Message bodies are **not encrypted** at rest (doc 07 asks for access rules and no logging, not field encryption; see doc 21). `conversation_read_state` is **per account**: each manager of a provider has their own read mark.
 - A provider may create a conversation only if the user has an application to one of its courses (doc 06).
 
 ### `message`

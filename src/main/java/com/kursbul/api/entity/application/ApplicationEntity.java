@@ -129,6 +129,10 @@ public class ApplicationEntity extends UuidEntity {
     @Column(name = "final_status_at")
     private Instant finalStatusAt;
 
+    /** When the application became ACCEPTED (V15). Kept after the student leaves or is removed. */
+    @Column(name = "accepted_at")
+    private Instant acceptedAt;
+
     @CreationTimestamp
     @Column(name = "submitted_at", nullable = false, updatable = false)
     private Instant submittedAt;
@@ -343,6 +347,14 @@ public class ApplicationEntity extends UuidEntity {
 
     public void setFirstResponseAt(Instant firstResponseAt) {
         this.firstResponseAt = firstResponseAt;
+    }
+
+    public Instant getAcceptedAt() {
+        return acceptedAt;
+    }
+
+    public void setAcceptedAt(Instant acceptedAt) {
+        this.acceptedAt = acceptedAt;
     }
 
     public Instant getFinalStatusAt() {

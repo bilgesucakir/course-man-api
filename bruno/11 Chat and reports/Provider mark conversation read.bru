@@ -1,0 +1,21 @@
+meta {
+  name: Provider mark conversation read
+  type: http
+  seq: 25
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/conversations/{{providerConversationId}}/read
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Moves your own read mark; other managers keep their own unread counts.
+}

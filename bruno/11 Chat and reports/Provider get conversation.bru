@@ -1,0 +1,21 @@
+meta {
+  name: Provider get conversation
+  type: http
+  seq: 22
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/conversations/{{providerConversationId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Another provider's thread is 404 CONVERSATION_NOT_FOUND.
+}

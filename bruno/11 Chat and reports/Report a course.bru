@@ -1,0 +1,29 @@
+meta {
+  name: Report a course
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/reports
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "targetType": "COURSE",
+    "targetId": "{{courseId}}",
+    "reason": "The information on this page is wrong."
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  The course must be public (else 404 COURSE_NOT_FOUND).
+}

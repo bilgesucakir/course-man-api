@@ -61,7 +61,7 @@ public class ApplicationMapper {
                         ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGender(), a.getApplicantPhone(), a.getApplicantGrade()),
                 a.getRelationship(), guardian, a.getNotes(), a.getHealthWarningsAcknowledgedAt() != null, health, tryout,
                 a.getRejectionReason(), a.getRejectionNote(), a.getRemovalReasonNote(), a.getSubmittedAt(), a.getUpdatedAt(),
-                providerView ? a.getFirstResponseAt() : null, a.getFinalStatusAt());
+                providerView ? a.getFirstResponseAt() : null, a.getAcceptedAt(), a.getFinalStatusAt());
     }
 
     private ApplicationResponse.Health health(ApplicationHealthEntity h) {

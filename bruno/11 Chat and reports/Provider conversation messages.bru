@@ -1,0 +1,25 @@
+meta {
+  name: Provider conversation messages
+  type: http
+  seq: 23
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/conversations/{{providerConversationId}}/messages?size=30
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("providerMessageId", res.body.items[res.body.items.length - 1].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Same paging as the user side: no cursor = newest, before = older, after = polling.
+}

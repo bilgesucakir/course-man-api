@@ -1,0 +1,29 @@
+meta {
+  name: Report a message
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/reports
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "targetType": "MESSAGE",
+    "targetId": "{{messageId}}",
+    "reason": "This message is abusive."
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Only a message of a thread you are part of (user, or manager of the provider), else 404 MESSAGE_NOT_FOUND. One open report per target (409 ALREADY_REPORTED). 20 a day. REVIEW is refused (400).
+}

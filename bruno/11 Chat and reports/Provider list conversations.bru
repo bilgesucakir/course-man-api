@@ -1,0 +1,25 @@
+meta {
+  name: Provider list conversations
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/conversations?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("providerConversationId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  All threads of the provider, newest activity first. The user is shown by first and last name only. unreadCount is yours (every manager has their own).
+}
