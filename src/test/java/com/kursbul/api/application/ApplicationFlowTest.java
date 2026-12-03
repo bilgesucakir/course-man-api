@@ -326,10 +326,51 @@ class ApplicationFlowTest extends ApplicationTestBase {
     }
 
     @Test
-    void healthDataIsForSportsOnlyAndNeedsItsConsent() throws Exception {
+    void supportNeedsCanBeGivenForEveryTypeButHeightAndWeightAreSportsOnly() throws Exception {
         Login parent = plainUser();
-        Map<String, Object> healthInArt = sportsChildBody(art, "Ece", "Sag", false, null);
-        assertThat(refused(parent, healthInArt, 400)).isEqualTo("HEALTH_SPORTS_ONLY");
+        String support = "Has ADHD, works best near the front";
+        Map<String, Object> body = sportsChildBody(art, "Deniz", "Kaya", true, support);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> health = (Map<String, Object>) body.get("health");
+
+        // Height or weight on a non-sports application is refused.
+        assertThat(refused(parent, body, 400)).isEqualTo("BODY_MEASURES_SPORTS_ONLY");
+        health.remove("heightCm");
+        assertThat(refused(parent, body, 400)).isEqualTo("BODY_MEASURES_SPORTS_ONLY");
+        health.remove("weightKg");
+
+        // Support needs alone still need the health-data consent.
+        consents(body).remove("healthDataConsent");
+        assertThat(refused(parent, body, 400)).isEqualTo("HEALTH_CONSENT_REQUIRED");
+        consents(body).put("healthDataConsent", true);
+
+        String json = submit(parent, body);
+        String id = applicationId(json);
+        assertThat(read(json, "$.health.supportNeedsText")).isEqualTo(support);
+        assertThat(json).doesNotContain("\"heightCm\":1").doesNotContain("\"weightKg\":3");
+        assertThat(jdbc.queryForList("select consent_type from consent_record where application_id = ?::uuid order by consent_type", String.class, id))
+                .containsExactly("GUARDIAN_FOR_MINOR", "HEALTH_DATA", "PRIVACY_NOTICE");
+        String stored = jdbc.queryForObject("select support_needs_text from application_health where application_id = ?::uuid", String.class, id);
+        assertThat(stored).startsWith("v1:").doesNotContain("ADHD");
+        assertThat(jdbc.queryForObject("select height_cm is null and weight_kg is null from application_health where application_id = ?::uuid",
+                Boolean.class, id)).isTrue();
+
+        // The provider sees it in the detail view.
+        String detail = getAs(org.owner(), providerBase(org) + id);
+        assertThat(read(detail, "$.health.supportNeedsText")).isEqualTo(support);
+
+        // The block stays optional for non-sports courses.
+        submit(parent, childBody(art, "Ozan", "Kaya"));
+    }
+
+    @Test
+    void healthDataRulesForSportsAndItsConsent() throws Exception {
+        Login parent = plainUser();
+        Map<String, Object> noMeasures = sportsChildBody(sportsTryout, "Ece", "Sag", false, null);
+        @SuppressWarnings("unchecked")
+        Map<String, Object> h = (Map<String, Object>) noMeasures.get("health");
+        h.remove("weightKg");
+        assertThat(refused(parent, noMeasures, 400)).isEqualTo("HEALTH_REQUIRED");
 
         Map<String, Object> noHealth = childBody(sportsTryout, "Ece", "Sag");
         assertThat(refused(parent, noHealth, 400)).isEqualTo("HEALTH_REQUIRED");

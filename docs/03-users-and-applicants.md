@@ -44,7 +44,7 @@ Filled in fresh each time the user applies. **No saved applicant profiles** (dec
 | Weight | ✅ **SPORTS courses only** | ⚠️ same |
 | Relationship to account holder | ✅ | Self / child / other (guardian) |
 | **Guardian info** | ✅ **if the applicant is under 18** | First name, last name, phone, relationship (mother / father / legal guardian). Pre-filled from the account. |
-| **Has support needs?** | ✅ (yes/no) | Decided 2026-11-28. If **yes**, a **text box** appears for the support needs, e.g. "uses a wheelchair", "hearing aid", "needs a companion". ⚠️ Health data under KVKK: separate consent, shown only to that course's provider. See doc 07. |
+| **Has support needs?** | ✅ (yes/no); **every course type**, optional outside SPORTS (2026-12-03) | Decided 2026-11-28. If **yes**, a **text box** appears for the support needs, e.g. "uses a wheelchair", "hearing aid", "needs a companion". ⚠️ Health data under KVKK: separate consent, shown only to that course's provider. See doc 07. |
 | **Notes** | optional | A separate free-text field for anything else: experience, questions… |
 | Health warnings acknowledged | ✅ if the course has health warnings (any type) | Checkbox "I have read the course's health warnings", shown right below them |
 | Extra fields per course | ❌ | **No custom questions** (decided 2026-11-28). Anything extra goes in the **notes** field. |
