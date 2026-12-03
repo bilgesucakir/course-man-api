@@ -6,7 +6,7 @@ The person who **owns the account** is not always the person who **takes the cou
 
 Example: a father creates an account and applies for his 10-year-old daughter (a volleyball course, a piano course or maths lessons). The account is the father's. The application form carries the daughter's name and birth date (and, for a sports course only, her height and weight).
 
-> **Status:** the account side is **built** (sign-up, login, email code, Google / Apple, deletion: [doc 13](13-auth.md)). The user profile endpoints (API step 4) and the application form (API step 6) are **to be built**. The rules below apply to all five course types unless marked **sports only** (decided 2026-12-02, [research/course-types.md](research/course-types.md)).
+> **Status:** the account side is **built** (sign-up, login, email code, Google / Apple, deletion: [doc 13](13-auth.md)). The user profile endpoints (phone, home location, branch interests: [doc 17](17-api-users.md), API step 4) are **built**; the application form (API step 6) is **to be built**. The phone is **optional** on the account for now (doc 03 says "probably" required). The rules below apply to all five course types unless marked **sports only** (decided 2026-12-02, [research/course-types.md](research/course-types.md)).
 
 ## Accounts are 18+ only (decided 2026-11-28)
 

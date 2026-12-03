@@ -80,6 +80,8 @@ Every request body is checked (`@Valid`); a broken rule gives **400 `VALIDATION_
 
 The web client (`kursbul-vue-ui/src/validation.ts`) runs the same rules before sending, so people see the message under the field.
 
+**IDOR protection** (every id guarded with `@access`, children looked up by their parent id, body ids checked, matrix test): [doc 17](17-api-users.md#idor-protection).
+
 ## Error body and codes
 
 Always `{ "code": "...", "message": "..." }`; messages are fixed texts and never echo input, passwords, tokens or codes.

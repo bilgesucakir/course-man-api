@@ -1,0 +1,518 @@
+package com.kursbul.api.security;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+
+import com.kursbul.api.support.ProviderTestBase;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+/**
+ * The IDOR matrix (API step 4): tries to reach other people's data through EVERY endpoint that takes an id, and checks
+ * that the answer is a refusal, that the body leaks nothing of the other party, and that the other party's data is
+ * unchanged afterwards. Two users (A, B), two providers (P1 with owner1 and a STAFF member, P2 with owner2), each
+ * provider with a location, a transit stop, a course, an invitation and a service area.
+ *
+ * <p>Routes covered (all of them that take an id; the controllers were read to make sure none is missing):
+ * <pre>
+ * accounts/{accountId}   GET . PUT /profile . GET,PUT /branch-interests . GET /identities . POST /identities/google .
+ *                        POST /identities/apple . DELETE /identities/{identityId} . POST /email-verification/confirm .
+ *                        POST /email-verification/resend . POST /deletion-code . DELETE . POST /sessions/revoke-all .
+ *                        PUT /password . GET /provider
+ * providers/{providerId} GET . PUT . POST /deletion-code . DELETE
+ *   /members             GET . PUT /{accountId} . DELETE /{accountId}
+ *   /invitations         POST . GET . DELETE /{invitationId}
+ *   /service-areas       GET . PUT
+ *   /locations           GET . POST . GET,PUT,DELETE /{locationId}
+ *     /{locationId}/transit-stops   GET . POST . DELETE /{stopId}
+ *   /courses             GET . POST . GET,PUT,DELETE /{courseId} . POST /{courseId}/publish,unpublish,archive,duplicate .
+ *                        PUT /{courseId}/accepting-applications
+ * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
+ * checked for "401 without a token".
+ * </pre>
+ * What is checked:
+ * <ol>
+ *   <li>User A on B's account id: 403 {@code FORBIDDEN} on every account route; an admin may only read; B is unchanged.</li>
+ *   <li>A deleting B's identity id through A's own URL: 404.</li>
+ *   <li>owner1, STAFF of P1 and user A on P2's provider id (and owner2 on P1's): 403 on every provider route; unchanged.</li>
+ *   <li>owner1 with P1's id in the path and P2's child id (location, stop, invitation, member, course): 404; P2 unchanged.</li>
+ *   <li>A location id of P2 in the body of a P1 course (create and update): 400, nothing attached.</li>
+ *   <li>STAFF of P1 on owner-only actions: 403 {@code OWNER_ONLY}. Read routes still work (so the matrix is not vacuous).</li>
+ *   <li>No token: 401 on every route.</li>
+ * </ol>
+ * Everything runs against one shared fixture: every check here is a refusal, so the fixture never changes (a hole would
+ * show as a changed snapshot or a wrong status).
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class IdorMatrixTest extends ProviderTestBase {
+
+    // ---------------------------------------------------------------- fixture
+
+    /** One provider with its owner and children. */
+    private record Prov(Login owner, String id, String locationId, String location2Id, String stopId, String invitationId,
+                        String courseId, Set<String> markers) {
+    }
+
+    private Login userA;
+    private Login userB;
+    private Login admin;
+    private Login staff1;
+    private Prov p1;
+    private Prov p2;
+    private String bIdentityId;
+    private String aIdentityId;
+    private int branchId;
+    private int districtId;
+
+    private static final String B_LAST_NAME = "BeeSecretLastName";
+    private static final String B_PHONE = "+905559998877";
+
+    @BeforeEach
+    void fixture() throws Exception {
+        if (userA != null) {
+            return;
+        }
+        userA = plainUser();
+        userB = plainUser();
+        admin = admin();
+        branchId = jdbc.queryForObject("select b.id from branch b join branch_category c on c.id = b.category_id where c.type = 'SPORTS' and b.active order by b.id limit 1", Integer.class);
+        districtId = districtId(34, 0);
+        int city = jdbc.queryForObject("select city_id from district where id = ?", Integer.class, districtId);
+
+        MvcResult prof = mvc.perform(authed(putJson("/api/v1/accounts/" + userB.accountId() + "/profile",
+                "{\"firstName\":\"Bee\",\"lastName\":\"" + B_LAST_NAME + "\",\"phone\":\"0555 999 88 77\",\"homeCityId\":" + city
+                        + ",\"homeDistrictId\":" + districtId + "}"), userB.token())).andReturn();
+        assertThat(prof.getResponse().getStatus()).isEqualTo(200);
+        assertThat(mvc.perform(authed(putJson("/api/v1/accounts/" + userB.accountId() + "/branch-interests", "{\"branchIds\":[" + branchId + "]}"),
+                userB.token())).andReturn().getResponse().getStatus()).isEqualTo(200);
+        bIdentityId = identityOf(userB);
+        aIdentityId = identityOf(userA);
+
+        Login owner1 = manager();
+        Login owner2 = manager();
+        staff1 = manager();
+        p1 = provider(owner1, "P1", true);
+        p2 = provider(owner2, "P2", false);
+        addMember(p1.id(), staff1.accountId(), "STAFF");
+    }
+
+    private String identityOf(Login who) throws Exception {
+        String body = mvc.perform(authed(getReq("/api/v1/accounts/" + who.accountId() + "/identities"), who.token())).andReturn().getResponse().getContentAsString();
+        return read(body, "$[0].id");
+    }
+
+    private Prov provider(Login owner, String tag, boolean secondLocation) throws Exception {
+        String t = tag + "-" + UUID.randomUUID().toString().substring(0, 8);
+        String name = "Secret-" + t + "-Club";
+        String providerId = read(created(owner, "/api/v1/providers", providerBody("CLUB", name)), "$.id");
+        String base = "/api/v1/providers/" + providerId;
+        String label = "HALL-" + t;
+        String address = "ADDR-" + t;
+        String locBody = locationBody(districtId, 40.99, 29.03, true, ALL_ANSWERS, null).replace("Main hall", label).replace("Test Sokak 1", address);
+        String loc = read(created(owner, base + "/locations", locBody), "$.id");
+        String loc2 = null;
+        if (secondLocation) {
+            loc2 = read(created(owner, base + "/locations", locationBody(districtId, 40.98, 29.02, false, ALL_ANSWERS, null)), "$.id");
+        }
+        String stopName = "STOP-" + t;
+        String stop = read(created(owner, base + "/locations/" + loc + "/transit-stops", "{\"stopName\":\"" + stopName + "\",\"mode\":\"BUS\"}"), "$.id");
+        String inviteEmail = "invitee-" + t.toLowerCase() + "@example.test";
+        String inv = read(created(owner, base + "/invitations", "{\"email\":\"" + inviteEmail + "\",\"role\":\"STAFF\"}"), "$.id");
+        String courseName = "COURSE-" + t;
+        String course = read(created(owner, base + "/courses", courseBody(courseName, null)), "$.id");
+        MvcResult areas = mvc.perform(authed(putJson(base + "/service-areas", "{\"districtIds\":[" + districtId + "]}"), owner.token())).andReturn();
+        assertThat(areas.getResponse().getStatus()).isEqualTo(200);
+        return new Prov(owner, providerId, loc, loc2, stop, inv, course, Set.of(name, label, address, stopName, inviteEmail, courseName, owner.email()));
+    }
+
+    private String created(Login who, String url, String body) throws Exception {
+        MvcResult r = postAs(who, url, body);
+        assertThat(r.getResponse().getStatus()).as(url + " " + r.getResponse().getContentAsString()).isEqualTo(201);
+        return r.getResponse().getContentAsString();
+    }
+
+    private String courseBody(String name, String venueLocationId) {
+        return "{" + (venueLocationId == null ? "\"locationMode\":\"ONLINE\"" : "\"locationMode\":\"VENUE\",\"locationId\":\"" + venueLocationId + "\"")
+                + ",\"type\":\"SPORTS\",\"lessonFormat\":\"GROUP\",\"name\":\"" + name + "\",\"branchId\":" + branchId
+                + ",\"gender\":\"ALL\",\"ageMin\":8,\"ageMax\":12,\"disabilityApproach\":\"STANDARD\",\"periodType\":\"ALL_YEAR\","
+                + "\"scheduleSlots\":[{\"dayOfWeek\":1,\"startTime\":\"17:00\",\"endTime\":\"18:30\"}],\"free\":true,"
+                + "\"equipmentNeeded\":false,\"hasOtherFees\":false}";
+    }
+
+    private static String withVersion(String json) {
+        return json.replaceFirst("\\{", "{\"version\":0,");
+    }
+
+    // ---------------------------------------------------------------- routes
+
+    /** One route. {@code child} is true when the path holds an id below the provider (location, stop, invitation, member, course). */
+    private record Route(String name, String method, String path, String body, boolean child) {
+        Route(String name, String method, String path, String body) {
+            this(name, method, path, body, false);
+        }
+    }
+
+    private List<Route> accountRoutes() {
+        String a = "/api/v1/accounts/{a}";
+        return List.of(
+                new Route("GET account", "GET", a, null),
+                new Route("PUT profile", "PUT", a + "/profile", "{\"firstName\":\"Hacked\",\"lastName\":\"Name\"}"),
+                new Route("GET branch-interests", "GET", a + "/branch-interests", null),
+                new Route("PUT branch-interests", "PUT", a + "/branch-interests", "{\"branchIds\":[]}"),
+                new Route("GET identities", "GET", a + "/identities", null),
+                new Route("POST identities/google", "POST", a + "/identities/google", "{\"idToken\":\"x\"}"),
+                new Route("POST identities/apple", "POST", a + "/identities/apple", "{\"identityToken\":\"x\",\"rawNonce\":\"y\"}"),
+                new Route("DELETE identity", "DELETE", a + "/identities/{ident}", null),
+                new Route("POST email-verification/confirm", "POST", a + "/email-verification/confirm", "{\"code\":\"123456\"}"),
+                new Route("POST email-verification/resend", "POST", a + "/email-verification/resend", null),
+                new Route("POST deletion-code", "POST", a + "/deletion-code", null),
+                new Route("DELETE account", "DELETE", a, "{\"password\":\"" + PASSWORD + "\"}"),
+                new Route("POST sessions/revoke-all", "POST", a + "/sessions/revoke-all", null),
+                new Route("PUT password", "PUT", a + "/password", "{\"currentPassword\":\"" + PASSWORD + "\",\"newPassword\":\"Hijacked99xyz\"}"),
+                new Route("GET account/provider", "GET", a + "/provider", null));
+    }
+
+    /** Routes an admin may call on someone else's account (read only). */
+    private static final Set<String> ADMIN_READS = Set.of("GET account", "GET branch-interests", "GET account/provider");
+
+    private List<Route> providerRoutes() {
+        String p = "/api/v1/providers/{p}";
+        return List.of(
+                new Route("GET provider", "GET", p, null),
+                new Route("PUT provider", "PUT", p, withVersion(providerBody("CLUB", "Hijacked Name"))),
+                new Route("POST provider/deletion-code", "POST", p + "/deletion-code", null),
+                new Route("DELETE provider", "DELETE", p, "{\"password\":\"" + PASSWORD + "\"}"),
+                new Route("GET members", "GET", p + "/members", null),
+                new Route("PUT member", "PUT", p + "/members/{m}", "{\"role\":\"STAFF\"}", true),
+                new Route("DELETE member", "DELETE", p + "/members/{m}", null, true),
+                new Route("POST invitation", "POST", p + "/invitations", "{\"email\":\"intruder@example.test\",\"role\":\"OWNER\"}"),
+                new Route("GET invitations", "GET", p + "/invitations", null),
+                new Route("DELETE invitation", "DELETE", p + "/invitations/{inv}", null, true),
+                new Route("GET service-areas", "GET", p + "/service-areas", null),
+                new Route("PUT service-areas", "PUT", p + "/service-areas", "{\"districtIds\":[]}"),
+                new Route("GET locations", "GET", p + "/locations", null),
+                new Route("POST location", "POST", p + "/locations", locationBody(districtId, 41, 29, false, ALL_ANSWERS, null)),
+                new Route("GET location", "GET", p + "/locations/{loc}", null, true),
+                new Route("PUT location", "PUT", p + "/locations/{loc}", locationBody(districtId, 41, 29, false, ALL_ANSWERS, 0), true),
+                new Route("DELETE location", "DELETE", p + "/locations/{loc}", null, true),
+                new Route("GET transit-stops", "GET", p + "/locations/{loc}/transit-stops", null, true),
+                new Route("POST transit-stop", "POST", p + "/locations/{loc}/transit-stops", "{\"stopName\":\"Intruder stop\",\"mode\":\"BUS\"}", true),
+                new Route("DELETE transit-stop", "DELETE", p + "/locations/{loc}/transit-stops/{stop}", null, true),
+                new Route("GET courses", "GET", p + "/courses", null),
+                new Route("POST course", "POST", p + "/courses", courseBody("Intruder course", null)),
+                new Route("GET course", "GET", p + "/courses/{course}", null, true),
+                new Route("PUT course", "PUT", p + "/courses/{course}", withVersion(courseBody("Hijacked course", null)), true),
+                new Route("DELETE course", "DELETE", p + "/courses/{course}", null, true),
+                new Route("POST course/publish", "POST", p + "/courses/{course}/publish", null, true),
+                new Route("POST course/unpublish", "POST", p + "/courses/{course}/unpublish", null, true),
+                new Route("POST course/archive", "POST", p + "/courses/{course}/archive", null, true),
+                new Route("POST course/duplicate", "POST", p + "/courses/{course}/duplicate", null, true),
+                new Route("PUT course/accepting-applications", "PUT", p + "/courses/{course}/accepting-applications",
+                        "{\"accepting\":true,\"version\":0}", true));
+    }
+
+    private static String fill(String path, String providerId, Prov children, String memberAccountId) {
+        return path.replace("{p}", providerId)
+                .replace("{loc}", children.locationId())
+                .replace("{stop}", children.stopId())
+                .replace("{inv}", children.invitationId())
+                .replace("{course}", children.courseId())
+                .replace("{m}", memberAccountId);
+    }
+
+    private MvcResult send(String token, String method, String url, String body) throws Exception {
+        MockHttpServletRequestBuilder b = request(HttpMethod.valueOf(method), url);
+        if (body != null) {
+            b.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        if (token != null) {
+            b.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(b).andReturn();
+    }
+
+    /** Sends the request and records a problem when the status, the error code or the leak check is wrong. */
+    private void expect(List<String> problems, String who, Route r, String url, String token, int status, String code, Set<String> secrets) throws Exception {
+        MvcResult res = send(token, r.method(), url, r.body());
+        String body = res.getResponse().getContentAsString();
+        String label = who + " -> " + r.name() + " " + r.method() + " " + url;
+        if (res.getResponse().getStatus() != status) {
+            problems.add(label + ": expected " + status + " but got " + res.getResponse().getStatus() + " " + body);
+        } else if (code != null && !body.contains("\"code\":\"" + code + "\"")) {
+            problems.add(label + ": expected code " + code + " but got " + body);
+        }
+        for (String secret : secrets) {
+            if (body.contains(secret)) {
+                problems.add(label + ": the answer leaks " + secret);
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- snapshots
+
+    private String accountSnapshot(Login who) {
+        String id = who.accountId();
+        return jdbc.queryForObject("select to_jsonb(a)::text from account a where id = ?::uuid", String.class, id)
+                + agg("select string_agg(to_jsonb(i)::text, '|' order by i.id) from auth_identity i where account_id = ?::uuid", id)
+                + agg("select string_agg(branch_id::text, ',' order by branch_id) from account_branch_interest where account_id = ?::uuid", id)
+                + agg("select count(*)::text from refresh_token where account_id = ?::uuid and revoked_at is null", id)
+                + agg("select count(*)::text from one_time_code where account_id = ?::uuid", id);
+    }
+
+    private String providerSnapshot(Prov p) {
+        String id = p.id();
+        return agg("select to_jsonb(p)::text from provider p where id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(l)::text, '|' order by l.id) from location l where provider_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(s)::text, '|' order by s.id) from location_transit_stop s join location l on l.id = s.location_id where l.provider_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(c)::text, '|' order by c.id) from course c where provider_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(i)::text, '|' order by i.id) from provider_invitation i where provider_id = ?::uuid", id)
+                + agg("select string_agg(to_jsonb(m)::text, '|' order by m.account_id) from provider_member m where provider_id = ?::uuid", id)
+                + agg("select string_agg(district_id::text, ',' order by district_id) from provider_service_area where provider_id = ?::uuid", id);
+    }
+
+    private String agg(String sql, String id) {
+        return String.valueOf(jdbc.queryForObject(sql, String.class, id));
+    }
+
+    // ---------------------------------------------------------------- 1. accounts
+
+    @Test
+    void userAOnUserBsAccountIdIsRefusedOnEveryAccountRoute() throws Exception {
+        String before = accountSnapshot(userB);
+        List<String> problems = new ArrayList<>();
+        Set<String> secrets = Set.of(userB.email(), B_LAST_NAME, B_PHONE);
+        for (Route r : accountRoutes()) {
+            String url = r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId);
+            expect(problems, "userA", r, url, userA.token(), 403, "FORBIDDEN", secrets);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+        // B can still log in with the old password and the old token still works.
+        assertThat(login(userB.email(), PASSWORD).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(userB.token(), "GET", "/api/v1/accounts/" + userB.accountId(), null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void anAdminMayOnlyReadSomeoneElsesAccount() throws Exception {
+        String before = accountSnapshot(userB);
+        List<String> problems = new ArrayList<>();
+        for (Route r : accountRoutes()) {
+            String url = r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId);
+            if (ADMIN_READS.contains(r.name())) {
+                MvcResult res = send(admin.token(), r.method(), url, r.body());
+                // GET account/provider answers 404 NO_PROVIDER for an account without a provider: allowed, not a refusal.
+                if (res.getResponse().getStatus() != 200 && res.getResponse().getStatus() != 404) {
+                    problems.add("admin -> " + r.name() + ": expected 200 but got " + res.getResponse().getStatus());
+                }
+            } else {
+                expect(problems, "admin", r, url, admin.token(), 403, "FORBIDDEN", Set.of());
+            }
+        }
+        assertThat(problems).isEmpty();
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+    }
+
+    @Test
+    void deletingAnotherAccountsIdentityThroughMyOwnUrlIs404() throws Exception {
+        String before = accountSnapshot(userB);
+        MvcResult r = send(userA.token(), "DELETE", "/api/v1/accounts/" + userA.accountId() + "/identities/" + bIdentityId, null);
+        assertThat(r.getResponse().getStatus()).isEqualTo(404);
+        assertThat(r.getResponse().getContentAsString()).doesNotContain(userB.email());
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+        // A random id answers the same way (no existence leak).
+        MvcResult random = send(userA.token(), "DELETE", "/api/v1/accounts/" + userA.accountId() + "/identities/" + UUID.randomUUID(), null);
+        assertThat(random.getResponse().getStatus()).isEqualTo(404);
+        assertThat(aIdentityId).isNotEqualTo(bIdentityId);
+    }
+
+    // ---------------------------------------------------------------- 2. providers: foreign provider id
+
+    @Test
+    void outsidersOnAForeignProviderIdAreRefusedOnEveryProviderRoute() throws Exception {
+        String before2 = providerSnapshot(p2);
+        String before1 = providerSnapshot(p1);
+        List<String> problems = new ArrayList<>();
+        // owner1, STAFF of P1 and a plain user on P2, and owner2 on P1.
+        for (Route r : providerRoutes()) {
+            expect(problems, "owner1", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), p1.owner().token(), 403, "FORBIDDEN", p2.markers());
+            expect(problems, "staff1", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), staff1.token(), 403, "FORBIDDEN", p2.markers());
+            expect(problems, "userA", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), userA.token(), 403, "FORBIDDEN", p2.markers());
+            expect(problems, "owner2", r, fill(r.path(), p1.id(), p1, p1.owner().accountId()), p2.owner().token(), 403, "FORBIDDEN", p1.markers());
+        }
+        assertThat(problems).isEmpty();
+        assertThat(providerSnapshot(p2)).isEqualTo(before2);
+        assertThat(providerSnapshot(p1)).isEqualTo(before1);
+    }
+
+    @Test
+    void aRandomProviderIdAnswersLikeAForeignOne() throws Exception {
+        List<String> problems = new ArrayList<>();
+        Prov ghost = new Prov(p1.owner(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), null,
+                UUID.randomUUID().toString(), UUID.randomUUID().toString(), UUID.randomUUID().toString(), Set.of());
+        for (Route r : providerRoutes()) {
+            expect(problems, "owner1 (random id)", r, fill(r.path(), ghost.id(), ghost, UUID.randomUUID().toString()), p1.owner().token(), 403, "FORBIDDEN", Set.of());
+        }
+        assertThat(problems).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- 3. providers: own provider id, foreign child id
+
+    @Test
+    void myProviderIdWithAForeignChildIdIs404AndTheForeignRecordIsUntouched() throws Exception {
+        String before2 = providerSnapshot(p2);
+        String before1 = providerSnapshot(p1);
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r : providerRoutes()) {
+            if (!r.child()) {
+                continue;
+            }
+            // P1 in the path, P2's location / stop / invitation / course / member id.
+            expect(problems, "owner1", r, fill(r.path(), p1.id(), p2, p2.owner().accountId()), p1.owner().token(), 404, null, p2.markers());
+            checked++;
+        }
+        assertThat(checked).isEqualTo(17);
+        assertThat(problems).isEmpty();
+        assertThat(providerSnapshot(p2)).isEqualTo(before2);
+        assertThat(providerSnapshot(p1)).isEqualTo(before1);
+    }
+
+    @Test
+    void aTransitStopOfAnotherLocationOfTheSameProviderIs404() throws Exception {
+        String before = providerSnapshot(p1);
+        // P1's second location with the stop of P1's first location.
+        MvcResult r = send(p1.owner().token(), "DELETE",
+                "/api/v1/providers/" + p1.id() + "/locations/" + p1.location2Id() + "/transit-stops/" + p1.stopId(), null);
+        assertThat(r.getResponse().getStatus()).isEqualTo(404);
+        assertThat(providerSnapshot(p1)).isEqualTo(before);
+    }
+
+    // ---------------------------------------------------------------- 4. ids in bodies
+
+    @Test
+    void aForeignLocationIdInACourseBodyIsRefusedAndNotAttached() throws Exception {
+        String base = "/api/v1/providers/" + p1.id() + "/courses";
+        int coursesBefore = jdbc.queryForObject("select count(*) from course where provider_id = ?::uuid", Integer.class, p1.id());
+        String before2 = providerSnapshot(p2);
+
+        MvcResult create = send(p1.owner().token(), "POST", base, courseBody("Steals a location", p2.locationId()));
+        assertThat(create.getResponse().getStatus()).isEqualTo(400);
+        assertThat(create.getResponse().getContentAsString()).contains("UNKNOWN_LOCATION").doesNotContain(p2.locationId());
+        assertThat(jdbc.queryForObject("select count(*) from course where provider_id = ?::uuid", Integer.class, p1.id())).isEqualTo(coursesBefore);
+
+        MvcResult update = send(p1.owner().token(), "PUT", base + "/" + p1.courseId(), withVersion(courseBody("Steals a location", p2.locationId())));
+        assertThat(update.getResponse().getStatus()).isEqualTo(400);
+        assertThat(update.getResponse().getContentAsString()).contains("UNKNOWN_LOCATION");
+        assertThat(jdbc.queryForObject("select count(*) from course where location_id = ?::uuid", Integer.class, p2.locationId())).isZero();
+        assertThat(jdbc.queryForObject("select name from course where id = ?::uuid", String.class, p1.courseId())).startsWith("COURSE-P1");
+        assertThat(providerSnapshot(p2)).isEqualTo(before2);
+
+        // Own location works (control), so the refusal above is about the foreign id, not the body.
+        MvcResult own = send(p1.owner().token(), "POST", base, courseBody("Own venue", p1.locationId()));
+        assertThat(own.getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @Test
+    void aProviderIdInABodyIsAnUnknownField() throws Exception {
+        MvcResult r = send(p1.owner().token(), "POST", "/api/v1/providers/" + p1.id() + "/courses",
+                courseBody("Mass assignment", null).replaceFirst("\\{", "{\"providerId\":\"" + p2.id() + "\","));
+        assertThat(r.getResponse().getStatus()).isEqualTo(400);
+        assertThat(jdbc.queryForObject("select count(*) from course where provider_id = ?::uuid and name = 'Mass assignment'", Integer.class, p2.id())).isZero();
+    }
+
+    // ---------------------------------------------------------------- 5. STAFF
+
+    @Test
+    void staffCannotDoOwnerOnlyActionsButCanRead() throws Exception {
+        String before = providerSnapshot(p1);
+        List<String> problems = new ArrayList<>();
+        Set<String> ownerOnly = Set.of("PUT provider", "POST provider/deletion-code", "DELETE provider", "GET members", "PUT member", "DELETE member",
+                "POST invitation", "GET invitations", "DELETE invitation", "PUT service-areas", "POST location", "PUT location", "DELETE location",
+                "POST transit-stop", "DELETE transit-stop");
+        Set<String> staffReads = Set.of("GET provider", "GET service-areas", "GET locations", "GET location", "GET transit-stops", "GET courses", "GET course");
+        int refused = 0;
+        int read = 0;
+        for (Route r : providerRoutes()) {
+            // The member routes name the owner (not the caller), so "leaving" is not what is tested.
+            String url = fill(r.path(), p1.id(), p1, p1.owner().accountId());
+            if (ownerOnly.contains(r.name())) {
+                expect(problems, "staff1", r, url, staff1.token(), 403, "OWNER_ONLY", p2.markers());
+                refused++;
+            } else if (staffReads.contains(r.name())) {
+                MvcResult res = send(staff1.token(), r.method(), url, r.body());
+                if (res.getResponse().getStatus() != 200) {
+                    problems.add("staff1 -> " + r.name() + ": expected 200 but got " + res.getResponse().getStatus() + " " + res.getResponse().getContentAsString());
+                }
+                read++;
+            }
+        }
+        assertThat(refused).isEqualTo(ownerOnly.size());
+        assertThat(read).isEqualTo(staffReads.size());
+        assertThat(problems).isEmpty();
+        assertThat(providerSnapshot(p1)).isEqualTo(before);
+    }
+
+    @Test
+    void ownersCanReadTheirOwnData() throws Exception {
+        // Positive control: the same routes with the right ids are not refused, so the matrix above is not vacuous.
+        List<String> problems = new ArrayList<>();
+        for (Route r : providerRoutes()) {
+            if (r.method().equals("GET")) {
+                MvcResult res = send(p1.owner().token(), "GET", fill(r.path(), p1.id(), p1, p1.owner().accountId()), null);
+                if (res.getResponse().getStatus() != 200) {
+                    problems.add("owner1 -> " + r.name() + ": expected 200 but got " + res.getResponse().getStatus());
+                }
+            }
+        }
+        for (Route r : accountRoutes()) {
+            if (r.method().equals("GET") && !r.name().equals("GET account/provider")) {
+                MvcResult res = send(userB.token(), "GET", r.path().replace("{a}", userB.accountId()), null);
+                if (res.getResponse().getStatus() != 200) {
+                    problems.add("userB -> " + r.name() + ": expected 200 but got " + res.getResponse().getStatus());
+                }
+            }
+        }
+        assertThat(problems).isEmpty();
+    }
+
+    // ---------------------------------------------------------------- 6. no token
+
+    @Test
+    void noTokenIs401OnEveryNonPublicRoute() throws Exception {
+        List<String> problems = new ArrayList<>();
+        for (Route r : accountRoutes()) {
+            expect(problems, "anonymous", r, r.path().replace("{a}", userB.accountId()).replace("{ident}", bIdentityId), null, 401, "UNAUTHENTICATED", Set.of(userB.email()));
+        }
+        for (Route r : providerRoutes()) {
+            expect(problems, "anonymous", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), null, 401, "UNAUTHENTICATED", p2.markers());
+        }
+        expect(problems, "anonymous", new Route("POST provider", "POST", "/api/v1/providers", providerBody("CLUB", "Anonymous")),
+                "/api/v1/providers", null, 401, "UNAUTHENTICATED", Set.of());
+        expect(problems, "anonymous", new Route("POST accept invitation", "POST", "/api/v1/provider-invitations/accept", "{\"token\":\"x\"}"),
+                "/api/v1/provider-invitations/accept", null, 401, "UNAUTHENTICATED", Set.of());
+        for (String ref : List.of("/cities", "/cities/1/districts", "/districts/1/neighborhoods", "/course-types", "/branch-categories", "/branches",
+                "/branches/1", "/disability-types", "/lesson-formats")) {
+            MvcResult res = send(null, "GET", "/api/v1/reference" + ref, null);
+            if (res.getResponse().getStatus() != 401) {
+                problems.add("anonymous -> GET reference" + ref + ": expected 401 but got " + res.getResponse().getStatus());
+            }
+        }
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void aGarbageTokenIs401AndNeverData() throws Exception {
+        MvcResult r = send("not-a-token", "GET", "/api/v1/accounts/" + userB.accountId(), null);
+        assertThat(r.getResponse().getStatus()).isEqualTo(401);
+        assertThat(r.getResponse().getContentAsString()).doesNotContain(userB.email());
+    }
+}

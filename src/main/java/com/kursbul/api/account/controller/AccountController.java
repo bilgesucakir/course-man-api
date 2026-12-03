@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import com.kursbul.api.account.dto.AccountResponse;
 import com.kursbul.api.account.dto.ChangePasswordRequest;
 import com.kursbul.api.account.dto.DeleteAccountRequest;
+import com.kursbul.api.account.dto.UpdateProfileRequest;
 import com.kursbul.api.account.dto.VerifyCodeRequest;
 import com.kursbul.api.account.service.AccountDeletionService;
 import com.kursbul.api.account.service.AccountService;
@@ -52,6 +53,13 @@ public class AccountController {
     @PreAuthorize("@access.isSelfOrAdmin(#accountId)")
     public AccountResponse get(@PathVariable UUID accountId) {
         return accountService.get(accountId);
+    }
+
+    @Operation(summary = "Update the profile: names, phone, home location (self only, full replace)")
+    @PutMapping(path = "/profile", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("@access.isSelf(#accountId)")
+    public AccountResponse updateProfile(@PathVariable UUID accountId, @Valid @RequestBody UpdateProfileRequest request) {
+        return accountService.updateProfile(accountId, request);
     }
 
     @Operation(summary = "Confirm the email with the 6-digit code")

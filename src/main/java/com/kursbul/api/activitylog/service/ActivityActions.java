@@ -29,6 +29,10 @@ public final class ActivityActions {
     public static final String COURSE_DELETED = "COURSE_DELETED";
     public static final String COURSE_DUPLICATED = "COURSE_DUPLICATED";
 
+    public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
+    public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
+
+    public static final String TARGET_ACCOUNT = "ACCOUNT";
     public static final String TARGET_PROVIDER = "PROVIDER";
     public static final String TARGET_LOCATION = "LOCATION";
     public static final String TARGET_COURSE = "COURSE";

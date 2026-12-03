@@ -157,6 +157,7 @@ Use these Claude Code skills where they fit:
 | [docs/14-api-reference-data.md](docs/14-api-reference-data.md) | Read-only reference-data endpoints (cities, districts, branches, enums), shapes, errors, caching |
 | [docs/15-api-providers.md](docs/15-api-providers.md) | Provider, manager, invitation, location and service-area endpoints: rules, permissions matrix, error codes, what is deferred |
 | [docs/16-api-courses.md](docs/16-api-courses.md) | Course endpoints (provider side): fields, type-rule matrix, lifecycle, permissions, error codes, what is deferred |
+| [docs/17-api-users.md](docs/17-api-users.md) | User endpoints (profile: names, phone, home location; branch interests), and the **IDOR protection rule** with the matrix test |
 | [API docs (Swagger)](docs/13-auth.md#api-docs-swagger) | Local URL `http://localhost:8080/swagger-ui/index.html`; off in prod |
 | [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `kursbul` schema, extensions, roles |
 | [docs/setup/render.md](docs/setup/render.md) | Deploying to Render (Docker, env vars, domain `api.kursbul.app`) and Brevo email setup |
