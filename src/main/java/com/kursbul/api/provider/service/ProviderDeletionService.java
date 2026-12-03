@@ -2,6 +2,7 @@ package com.kursbul.api.provider.service;
 
 import com.kursbul.api.activitylog.service.ActivityActions;
 import com.kursbul.api.activitylog.service.ActivityLogService;
+import com.kursbul.api.application.service.ApplicationNotifier;
 import com.kursbul.api.auth.service.OneTimeCodeService;
 import com.kursbul.api.auth.service.PasswordService;
 import com.kursbul.api.common.error.ApiException;
@@ -12,15 +13,19 @@ import com.kursbul.api.entity.account.OneTimeCodeEntity;
 import com.kursbul.api.entity.account.enums.AuthMethod;
 import com.kursbul.api.entity.account.enums.OneTimeCodePurpose;
 import com.kursbul.api.entity.activitylog.enums.ActorRole;
+import com.kursbul.api.entity.application.enums.ApplicationStatus;
 import com.kursbul.api.mail.CodeEmail;
 import com.kursbul.api.mail.EmailSender;
 import com.kursbul.api.provider.dto.DeleteProviderRequest;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.account.AuthIdentityRepository;
+import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.activitylog.ActivityLogRepository;
 import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.security.ratelimit.RateLimiter;
+import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,11 +54,14 @@ public class ProviderDeletionService {
     private final RateLimiter rateLimiter;
     private final RateLimitProperties limits;
     private final ProviderAccess access;
+    private final ApplicationRepository applications;
+    private final ApplicationNotifier applicationNotifier;
 
     public ProviderDeletionService(ProviderRepository providers, AccountRepository accounts, AuthIdentityRepository identities,
                                    ActivityLogRepository activityLog, ActivityLogService activity, OneTimeCodeService codes,
                                    PasswordService passwords, EmailSender emailSender, RateLimiter rateLimiter,
-                                   RateLimitProperties limits, ProviderAccess access) {
+                                   RateLimitProperties limits, ProviderAccess access, ApplicationRepository applications,
+                                   ApplicationNotifier applicationNotifier) {
         this.providers = providers;
         this.accounts = accounts;
         this.identities = identities;
@@ -65,6 +73,8 @@ public class ProviderDeletionService {
         this.rateLimiter = rateLimiter;
         this.limits = limits;
         this.access = access;
+        this.applications = applications;
+        this.applicationNotifier = applicationNotifier;
     }
 
     /** Sends a DELETE_PROVIDER code. Only for owners without a password (the others confirm with the password). */
@@ -94,6 +104,12 @@ public class ProviderDeletionService {
         access.load(providerId);
         reauthenticate(accountId, request);
 
+        // Doc 07: the applications to its courses go with the provider, and the affected users are told. They are deleted
+        // explicitly, before the courses (course_id is ON DELETE SET NULL, so the cascade would leave them behind).
+        List<UUID> affected = applications.findAccountIdsWithApplicationsAt(providerId,
+                EnumSet.of(ApplicationStatus.SUBMITTED, ApplicationStatus.IN_REVIEW, ApplicationStatus.TRYOUT_PENDING, ApplicationStatus.ACCEPTED));
+        applications.deleteAllOfProvider(providerId);
+        affected.forEach(applicationNotifier::providerDeleted);
         activityLog.deleteAllForProvider(providerId);
         providers.deleteProvider(providerId);
         activity.record(accountId, ActorRole.OWNER, null, null, ActivityActions.PROVIDER_DELETED,

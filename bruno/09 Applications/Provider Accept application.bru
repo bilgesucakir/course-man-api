@@ -1,0 +1,31 @@
+meta {
+  name: Provider Accept application
+  type: http
+  seq: 14
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/applications/{{applicationId}}/accept
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"version": {{applicationVersion}}}
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("applicationVersion", res.body.version);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  To ACCEPTED: from SUBMITTED or IN_REVIEW on a course without tryouts; on a course with tryouts only from TRYOUT_PENDING. Needs the version you read (applicationVersion): 400 VERSION_REQUIRED if missing, 409 STALE_VERSION if it is old (run "Provider get application" again), 409 INVALID_STATUS_TRANSITION for an illegal move. The applicant is notified (in-app and email).
+}

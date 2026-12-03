@@ -1,0 +1,26 @@
+meta {
+  name: My courses
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 0
+  size: 20
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Kurslarım: the ACCEPTED applications with the course they are for. One account with two accepted children gets two rows.
+}

@@ -159,6 +159,7 @@ Use these Claude Code skills where they fit:
 | [docs/16-api-courses.md](docs/16-api-courses.md) | Course endpoints (provider side): fields, type-rule matrix, lifecycle, permissions, error codes, what is deferred |
 | [docs/17-api-users.md](docs/17-api-users.md) | User endpoints (profile: names, phone, home location; branch interests), and the **IDOR protection rule** with the matrix test |
 | [docs/18-api-search.md](docs/18-api-search.md) | Public search and discovery (course search, course page, provider search and page): parameters, price normalisation, visibility and privacy rules, rate limits |
+| [docs/19-api-applications.md](docs/19-api-applications.md) | Applications (apply, Başvurularım, withdraw, leave, Kurslarım; the provider inbox and status changes): the form checks, status machine, optimistic locking, notifications, privacy rules, IDOR section |
 | [API docs (Swagger)](docs/13-auth.md#api-docs-swagger) | Local URL `http://localhost:8080/swagger-ui/index.html`; off in prod |
 | [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `kursbul` schema, extensions, roles |
 | [docs/setup/render.md](docs/setup/render.md) | Deploying to Render (Docker, env vars, domain `api.kursbul.app`) and Brevo email setup |

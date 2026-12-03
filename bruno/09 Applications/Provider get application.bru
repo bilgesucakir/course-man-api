@@ -1,0 +1,27 @@
+meta {
+  name: Provider get application
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/applications/{{applicationId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("applicationVersion", res.body.version);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The full form data of one application to your own course, with the health block decrypted (this and the applicant's own view are the only places). The account's email and id are never shown. Refreshes applicationVersion. Another provider's application id gives 404 APPLICATION_NOT_FOUND.
+}

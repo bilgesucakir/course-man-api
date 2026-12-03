@@ -38,7 +38,7 @@ Filled in fresh each time the user applies. **No saved applicant profiles** (dec
 | Applicant last name | ✅ | |
 | Birth date | ✅ | Age is **computed from it**, never typed in |
 | Gender | ✅ | Needed to match gender-specific courses (**sports only**: the other types are always mixed) |
-| School grade | **open** (Eğitim courses only) | Eğitim courses have a grade range instead of an age range, so the form would need the applicant's grade to check it. Whether and how it is asked is **not decided**: see doc 09, "Still open". |
+| School grade | ✅ **Eğitim courses only** | 1.–12. sınıf or Üniversite. Must fall within the course's grade range, otherwise the application can't be submitted (decided 2026-12-03, doc 09 Q46). |
 | Phone | | Applicant's phone. For a child, the guardian's phone is used. |
 | Height | ✅ **on the form for SPORTS courses only** (decided 2026-11-28 for sports, narrowed 2026-12-02) | ⚠️ May be health data under KVKK. See doc 07. Not asked for ART, MUSIC, CRAFTS_HOBBIES or EDUCATION. |
 | Weight | ✅ **SPORTS courses only** | ⚠️ same |

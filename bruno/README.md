@@ -1,6 +1,6 @@
 # Kursbul API: Bruno collection
 
-A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed). Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
 
 ## Setup
 
@@ -43,6 +43,28 @@ Use the environment **local-provider** (PROVIDER_MANAGER, provider.manager@examp
 5. `Update provider` and `Update location` send the stored version (409 `STALE_VERSION` when it is old: run the Get request again). Scripts refresh the versions after every create, get and update.
 6. Invitations: `Create invitation` for `inviteEmail`. The API console prints `invitation for provider <uuid>: <token>`; copy the token into `invitationToken`. To accept it, register and verify a second PROVIDER_MANAGER account with that email (change `email` in the environment, or use a copy of it), log in and run `Accept invitation`. Then log in again as the owner for `List members` (stores `memberAccountId`), `Change member role`, `Remove member`. `Revoke invitation` kills an open one.
 7. `Delete provider` is permanent (body sends the `password`; password-less owners use `Request deletion code` and a `code`). An owner who is the sole owner cannot delete the account before the provider is gone.
+
+## Applications (09 Applications)
+
+Needs no new entries in `environments/*.bru`: the new variables are runtime variables that the scripts set (or that you set yourself in Bruno's variables tab, never in a committed file):
+
+- `publicCourseId`: id of a published course. Set it by hand from `08 Search / Course search` (take an `id` from the answer; use a SPORTS course for `Apply to a sports course` and an EDUCATION course for `Apply to an education course`).
+- `courseId`: id of one of your own provider's courses (provider requests only; there is no Bruno request for courses yet).
+- `applicationId`, `applicationVersion`: stored by the apply and provider requests, refreshed after every provider action.
+- `childBirthDate`, `tryoutAt`: computed by pre-request scripts (a child of 10 or 15 years, a tryout one week ahead).
+
+Applicant side (normal user environment, verified email; `{{accountId}}` is the account you logged in as):
+
+1. `Apply to a course` (201, stores `applicationId`). A child needs the `guardian` block and `consents.guardianConsent`; the sports variant adds `health` and `healthDataConsent`; the education variant adds `grade`. Same child and course twice gives 409 `DUPLICATE_APPLICATION`; 20 applications in 24 hours give 429 `APPLICATION_LIMIT_REACHED`.
+2. `My applications` (filter `status`), `Get application`, `Withdraw` (before a decision), `Leave course` (after acceptance), `My courses` (Kurslarım, accepted applications).
+
+Provider side (environment **local-provider**, OWNER or STAFF; admins get 403):
+
+1. `Provider list applications` stores the first row's `applicationId` and `applicationVersion`; `Provider list applications of a course` needs `courseId`.
+2. `Provider get application` shows the whole form with the health data and refreshes `applicationVersion`.
+3. `Provider Review application`, `Provider invite to tryout` (only on courses with tryouts), `Provider Accept application`, `Provider reject application`, `Provider remove from course`. Every action sends `version`: a missing one is 400 `VERSION_REQUIRED`, an old one 409 `STALE_VERSION`, a move the status machine does not allow 409 `INVALID_STATUS_TRANSITION`.
+
+Details: `docs/19-api-applications.md`.
 
 ## Google and Apple tokens
 

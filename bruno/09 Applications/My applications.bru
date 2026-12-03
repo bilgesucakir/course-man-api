@@ -1,0 +1,27 @@
+meta {
+  name: My applications
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/applications
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~status: SUBMITTED
+  page: 0
+  size: 20
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Başvurularım: every application of this account, newest first, with every status (also ended ones). Filter with status (SUBMITTED, IN_REVIEW, TRYOUT_PENDING, ACCEPTED, REJECTED, WITHDRAWN, LEFT, REMOVED). Rows have no health data and no tryout details.
+}

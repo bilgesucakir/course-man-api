@@ -143,7 +143,7 @@ Written in the same transaction, by `ActivityLogService`: `COURSE_CREATED` (`{"t
 
 ## Deferred
 - **Public / user reading** (a published course page, search, "near me", filters): step 5.
-- **Applications** (step 6): the course side is ready (`acceptingApplications`, `tryoutRequired`, `healthWarnings`); height and weight are asked there. Until then `COURSE_HAS_APPLICATIONS` is the only link.
+- **Applications** (step 6, built: [doc 19](19-api-applications.md)): `acceptingApplications`, `tryoutRequired` and `healthWarnings` are read there, height and weight are asked there. `COURSE_HAS_APPLICATIONS` stays the only way a course is blocked from deletion.
 - **Plan limit** `MAX_COURSES` (and the other feature keys): with the first limited plan.
 - **Course images**: with the images step (R2).
 - Provider pages show "branches offered" derived from the courses (doc 12 section 3): not exposed yet.

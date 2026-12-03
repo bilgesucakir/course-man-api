@@ -10,21 +10,21 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 
 Decisions so far are under "Decided in this round" (Q50–Q53, Q55). Still open:
 
-- **Q54. Plan split:** the proposed Bireysel / Kurum feature table (Q53) is a draft. Confirm the limits (e.g. 5 active courses for Bireysel) and what is included vs a paid extra (featured placement).
-- **Q56. Free period:** how long (e.g. 3 months), for whom (every new provider, or the first N "founding" providers), and what happens when it ends without payment (courses go unpublished, data kept).
-- **Q57. Municipalities:** free, or a contract plan switched on by an admin (they can't buy through app stores).
-- **Q58. Owner change:** the membership belongs to the provider but is paid by one person's store account. What happens when ownership is handed over or the payer leaves.
-- **Q59. Apple's organisation exception:** Apple allows outside payment for software sold directly to organisations (guideline 3.1.3(c)). Kurum memberships *might* qualify; Apple decides at review. Check before relying on it.
+- ⏸ **Q54. Plan split (to be decided later):** the proposed feature table (Q53) is a draft. Limits (e.g. 5 active courses for the cheaper plan) and what is included vs a paid extra (featured placement). See also Q59 for naming.
+- ⏸ **Q56. Free period (to be decided later):** how long (e.g. 3 months), for whom (every new provider, or the first N "founding" providers), and what happens when it ends without payment (courses go unpublished, data kept).
+- ✅ **Q57. Municipalities (decided 2026-12-03):** a municipality is treated **like any non-individual provider** (club, school): same plan as Kurum, bought the same way. No special free or admin-switched plan.
+- ✅ **Q58. Owner change / payer leaves (working rule 2026-12-03, revisit later):** the membership is **gone** when the paying person leaves or hands over ownership; the new owner buys their own. To be thought through again before launch.
+- ✅ **Q59. Apple's organisation exception (decided 2026-12-03):** **not used.** Plans are not sold as "for organisations"; they are named by features: a **package with stats** and a **package without stats** (working names), both bought in the App Store / Google Play only (Q55). Any provider type can buy either.
 
 ### Open since the five course types (noted 2026-12-03)
 
 Written for sports first; these were **not decided** for the other types, so the docs keep the sports rule and this list asks.
 
-- **Q45. Disability approach for Eğitim:** today every course must pick Standard / Inclusive / Disability-specific (doc 02, built in doc 16), the same for all types. Should this stay required for *Eğitim* (school lessons, exam prep), and does the filter make sense there?
-- **Q46. Applicant grade for Eğitim:** an Eğitim course has a grade range instead of an age range. How does the application form get the applicant's grade (a field on the form, or computed), and is a mismatch a hard block like age (Q20)? Docs 03 and 04.
-- **Q47. Reviews and one-to-one lessons:** the review rules (doc 02, "accepted users only", asked after 1 month) were written for sports groups. Do they stay the same for *birebir* lessons and the other types (e.g. a provider with a single student)?
-- **Q48. Course space and one-to-one lessons:** announcements and events (doc 06) were written for groups. Do they apply to *birebir* courses and to the non-sport types, or only to `GROUP` courses?
-- **Q49. Health report required, non-sport:** "sports only" is the working rule and the API enforces it, but the owner said "to confirm" ([research/course-types.md](research/course-types.md)).
+- ✅ **Q45. Disability approach for Eğitim (decided 2026-12-03):** stays **required for every type, Eğitim included**. A provider doesn't have to work with learners with disabilities, but must say so (`STANDARD` is a valid answer). The filter stays for all types. Already built (doc 16).
+- ✅ **Q46. Applicant grade for Eğitim (decided 2026-12-03):** the application form has a **required "Sınıf" field for Eğitim courses only** (1.–12. sınıf or Üniversite = 13). It must fall within the course's grade range (any grade for "all levels"); otherwise the application **can't be submitted**, like age (Q20). Not computed from the birth date (early / late starters, repeated years).
+- ✅ **Q47. Reviews (decided 2026-12-03):** the **same review rules for every type and both lesson formats** (birebir and grup): e.g. an art class can be group or one-to-one and is reviewed the same way. Lesson format (`ONE_TO_ONE` / `GROUP`) and delivery (`VENUE` = face to face, `CLIENT_HOME`, `OUTDOORS`, `ONLINE`, `TO_BE_AGREED`) exist for every type (doc 16).
+- ✅ **Q48. Course space (decided 2026-12-03):** announcements and events apply to **both** `GROUP` and `ONE_TO_ONE` courses, and to every type (step 7).
+- ✅ **Q49. Health report required (decided 2026-12-03):** stays **sports only** (as built). Health *warnings* (free text) remain allowed on every type.
 
 ## Decided in this round
 

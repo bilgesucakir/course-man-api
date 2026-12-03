@@ -1,0 +1,27 @@
+meta {
+  name: Provider list applications of a course
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/applications
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~status: SUBMITTED
+  page: 0
+  size: 20
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The same list for one course. Set courseId (a course of your provider) in the Bruno variables first; there is no Bruno request for courses yet. Another provider's course id gives 404 COURSE_NOT_FOUND.
+}

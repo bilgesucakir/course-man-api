@@ -1,0 +1,36 @@
+meta {
+  name: Provider list applications
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/applications
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~courseId: {{courseId}}
+  ~status: SUBMITTED
+  page: 0
+  size: 20
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) {
+    bru.setVar("applicationId", res.body.items[0].id);
+    bru.setVar("applicationVersion", res.body.items[0].version);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The provider's inbox: applications to all of its courses, newest first (OWNER and STAFF; use the local-provider environment and run "06 Providers / Get my account's provider" first for providerId). Filters: courseId (another provider's course id is 404), status. Stores the first row's id and version as applicationId and applicationVersion.
+  Rows have no health data, no phone numbers and no account data.
+}

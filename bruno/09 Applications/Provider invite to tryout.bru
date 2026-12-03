@@ -1,0 +1,40 @@
+meta {
+  name: Provider invite to tryout
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/applications/{{applicationId}}/tryout-invitation
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "version": {{applicationVersion}},
+    "tryoutAt": "{{tryoutAt}}",
+    "tryoutPlace": "Kadıköy Spor Salonu",
+    "tryoutNotes": "Bring sports shoes."
+  }
+}
+
+script:pre-request {
+  bru.setVar("tryoutAt", new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString());
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("applicationVersion", res.body.version);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Invites to the tryout (to TRYOUT_PENDING) from SUBMITTED or IN_REVIEW. Only for courses with tryouts (409 TRYOUT_NOT_REQUIRED otherwise). tryoutAt (in the future, else 400 TRYOUT_DATE_IN_PAST) and tryoutPlace are required, tryoutNotes is optional. The applicant sees these details only while the application is TRYOUT_PENDING, and gets the date and place by email.
+}

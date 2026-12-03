@@ -32,4 +32,9 @@ public class LoggingEmailSender implements EmailSender {
     public void sendProviderInvitation(ProviderInvitationEmail email) {
         log.info("invitation for provider {}: {}", email.providerId(), email.token());
     }
+
+    @Override
+    public void sendApplicationNotice(ApplicationNoticeEmail email) {
+        log.info("application notice {} for account {}", email.kind(), email.accountId());
+    }
 }

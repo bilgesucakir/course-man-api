@@ -1,0 +1,59 @@
+meta {
+  name: Apply to an education course
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/applications
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "courseId": "{{publicCourseId}}",
+    "applicant": {
+      "firstName": "Deniz",
+      "lastName": "Kara",
+      "birthDate": "{{childBirthDate}}",
+      "gender": "FEMALE",
+      "grade": 10
+    },
+    "relationship": "CHILD",
+    "guardian": {
+      "firstName": "Mehmet",
+      "lastName": "Kara",
+      "phone": "0532 123 45 67",
+      "relationship": "FATHER"
+    },
+    "consents": {
+      "privacyNoticeVersion": "2026-12",
+      "guardianConsent": true
+    }
+  }
+}
+
+script:pre-request {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 15);
+  bru.setVar("childBirthDate", d.toISOString().slice(0, 10));
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("applicationId", res.body.id);
+    bru.setVar("applicationVersion", res.body.version);
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  EDUCATION courses only: grade (1 to 12, 13 = university) is required and must be within the course's grade range ("all grade levels" takes any). The age is not checked for these courses. grade is refused (400 GRADE_EDUCATION_ONLY) for the other types.
+  Put an EDUCATION course id into publicCourseId first (Course search with types=EDUCATION).
+}

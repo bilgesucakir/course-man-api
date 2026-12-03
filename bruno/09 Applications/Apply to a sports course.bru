@@ -1,0 +1,65 @@
+meta {
+  name: Apply to a sports course
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/applications
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "courseId": "{{publicCourseId}}",
+    "applicant": {
+      "firstName": "Can",
+      "lastName": "Yılmaz",
+      "birthDate": "{{childBirthDate}}",
+      "gender": "MALE"
+    },
+    "relationship": "CHILD",
+    "guardian": {
+      "firstName": "Ayşe",
+      "lastName": "Yılmaz",
+      "phone": "0532 123 45 67",
+      "relationship": "MOTHER"
+    },
+    "health": {
+      "heightCm": 140,
+      "weightKg": 35.5,
+      "hasSupportNeeds": false
+    },
+    "healthWarningsAcknowledged": true,
+    "consents": {
+      "privacyNoticeVersion": "2026-12",
+      "guardianConsent": true,
+      "healthDataConsent": true
+    }
+  }
+}
+
+script:pre-request {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 10);
+  bru.setVar("childBirthDate", d.toISOString().slice(0, 10));
+}
+
+script:post-response {
+  if (res.status === 201) {
+    bru.setVar("applicationId", res.body.id);
+    bru.setVar("applicationVersion", res.body.version);
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  SPORTS courses only: the health block (height, weight, support needs yes / no and an optional text, which is stored encrypted) is required there and refused for the other four types, with consents.healthDataConsent true. A male or female sports course also checks the gender. healthWarningsAcknowledged must be true when the course has health warnings.
+  Put a SPORTS course id into publicCourseId first (Course search with types=SPORTS).
+}

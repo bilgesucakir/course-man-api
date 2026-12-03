@@ -11,4 +11,7 @@ public interface EmailSender {
 
     /** Sends a manager invitation with the raw invitation token. Throws a runtime exception when the mail could not be handed over. */
     void sendProviderInvitation(ProviderInvitationEmail email);
+
+    /** Sends a short application notice (doc 05, "Notifications for applications"). Throws a runtime exception when the mail could not be handed over. */
+    void sendApplicationNotice(ApplicationNoticeEmail email);
 }
