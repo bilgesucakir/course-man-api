@@ -90,6 +90,15 @@ class SocialSignInTest extends SocialTestBase {
     }
 
     @Test
+    void appleNameThatBreaksTheNameRuleIsDroppedNotRefused() throws Exception {
+        MvcResult res = apple(SocialTokens.apple(sub(), uniqueEmail(), "n1").sign(), "n1", "firstName", "123", "lastName", "  Demir  ");
+        String body = res.getResponse().getContentAsString();
+        assertThat(read(body, "$.result")).isEqualTo("SIGNUP_REQUIRED");
+        assertThat(body).doesNotContain("\"firstName\":\"123\"");
+        assertThat(read(body, "$.lastName")).isEqualTo("Demir");
+    }
+
+    @Test
     void appleSignInWithoutEmailWorksOnceTheIdentityExists() throws Exception {
         String sub = sub();
         String email = uniqueEmail();
