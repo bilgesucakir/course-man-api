@@ -15,7 +15,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 | `GET /api/v1/accounts/{accountId}/applications/{applicationId}` | 200 the application. Tryout details only while `TRYOUT_PENDING` |
 | `POST .../applications/{applicationId}/withdraw` | 200. Only from `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` |
 | `POST .../applications/{applicationId}/leave` | 200. Only from `ACCEPTED` (to `LEFT`) |
-| `GET /api/v1/accounts/{accountId}/courses?page=&size=` | 200 page of `MyCourseResponse` (**Kurslarım**: the `ACCEPTED` applications, with course id, type, names, applicant name). The combined "upcoming events" list comes with the course space (step 8) |
+| `GET /api/v1/accounts/{accountId}/courses?page=&size=` | 200 page of `MyCourseResponse` (**Kurslarım**: the `ACCEPTED` applications, with course id, type, names, applicant name). The combined "upcoming events" list is `GET /accounts/{accountId}/events` ([doc 20](20-api-course-space.md)) |
 
 ### Provider side (OWNER and STAFF of the provider; an admin gets 403)
 
@@ -122,7 +122,7 @@ Provider actions need the `version` they read: missing is 400 `VERSION_REQUIRED`
 
 ## Notifications (doc 05)
 
-Push does not exist yet. Each event writes an **in-app `notification` row** (`APPLICATION_STATUS`, `NEW_APPLICATION`, `TRYOUT_INVITE`; payload `{applicationId, courseId, providerId, status}`, ids only) in the same transaction, and sends a short **email after the commit** (a mail that cannot be sent is logged without any address and never fails the request). Notification preferences (`notification_preference`) are not read yet (missing row = default = on).
+Push does not exist yet. Each event writes an **in-app `notification` row** (`APPLICATION_STATUS`, `NEW_APPLICATION`, `TRYOUT_INVITE`; payload `{applicationId, courseId, providerId, status}`, ids only) in the same transaction, and sends a short **email after the commit** (a mail that cannot be sent is logged without any address and never fails the request). **The `EMAIL` switch of the notification preferences ([doc 20](20-api-course-space.md)) is respected:** an email of type `APPLICATION_STATUS`, `TRYOUT_INVITE` or `NEW_APPLICATION` is not sent when the account turned it off (missing row = default = on); the in-app row is written anyway. Security mail is never affected.
 
 | Event | Goes to | In-app | Email |
 |---|---|---|---|
@@ -173,8 +173,8 @@ Emails (`EmailTemplates.applicationBody`, Turkish and English, like the other ma
 
 ## Not built
 
-- Push notifications and the tryout reminder (no push infrastructure, no job runner), notification preferences.
+- Push notifications and the tryout reminder (no push infrastructure, no job runner). Notification preferences came with the course space (doc 20).
 - Retention job for rejected / withdrawn applications (2 years), exports, "give me my data".
 - The `COURSE_DELETED` status path (courses with applications cannot be deleted).
-- Upcoming events in Kurslarım (course space, step 8).
+- ~~Upcoming events in Kurslarım~~ built in step 7: `GET /accounts/{accountId}/events` ([doc 20](20-api-course-space.md)).
 - Re-inviting to a tryout (changing date or place) from `TRYOUT_PENDING`: not a transition in the docs.

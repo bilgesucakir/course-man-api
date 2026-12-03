@@ -2,7 +2,7 @@
 
 ## Course space
 
-> **Status: to be built (API step 7; chat in step 8).** Written for sports. Nothing in it is sport-specific, so it applies to all five types for now. Whether the course space fits every type the same way (e.g. a one-to-one lesson with a single student) is open: doc 09, "Still open".
+> **Status: course space, events and in-app notifications are built (API step 7): see [doc 20](20-api-course-space.md). Chat is still to be built (step 8).** Written for sports; nothing in it is sport-specific, so it applies to all five types and to group and one-to-one courses (Q48, decided 2026-12-03). **Decided for v1 (can change): students and guardians are read only in the course space, no replies or comments** (chat comes in step 8). Push is not built yet, so the "push" rows below are in-app notifications for now.
 
 A private area for each course. The provider can open it, and once an application is **accepted** the student (their user account) can see it.
 

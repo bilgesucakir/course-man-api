@@ -1,0 +1,33 @@
+meta {
+  name: Provider post announcement
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/announcements
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Saturday session moved",
+    "body": "We start at 10:00 this Saturday. Bring your own bottle.",
+    "pinned": false
+  }
+}
+
+script:post-response {
+  if (res.status === 201) { bru.setVar("announcementId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Title up to 150, body up to 5000 characters. Every member account gets an in-app notification (NEW_ANNOUNCEMENT). 409 COURSE_ARCHIVED on an archived course. 60 posts per hour per account (429).
+}

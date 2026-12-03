@@ -1,0 +1,25 @@
+meta {
+  name: My course events
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses/{{courseId}}/events?past=false&page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("eventId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Upcoming by default; past=true for the ones that are over.
+}

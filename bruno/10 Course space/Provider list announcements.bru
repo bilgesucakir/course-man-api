@@ -1,0 +1,25 @@
+meta {
+  name: Provider list announcements
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/announcements?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("announcementId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Pinned first, then newest. OWNER and STAFF only (an admin gets 403). Another provider's course id gives 404 COURSE_NOT_FOUND.
+}

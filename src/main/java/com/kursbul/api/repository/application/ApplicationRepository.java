@@ -37,6 +37,17 @@ public interface ApplicationRepository extends JpaRepository<ApplicationEntity, 
     List<ApplicationEntity> findByCourse_IdAndAccount_IdAndApplicantBirthDateAndStatusIn(UUID courseId, UUID accountId,
                                                                                         LocalDate birthDate, Collection<ApplicationStatus> statuses);
 
+    /** Is the account a member of the course space (an application in this status, normally ACCEPTED)? */
+    boolean existsByAccount_IdAndCourse_IdAndStatus(UUID accountId, UUID courseId, ApplicationStatus status);
+
+    /** The member list of the staff side (the caller has already checked that the provider owns the course). */
+    Page<ApplicationEntity> findByCourse_IdAndStatus(UUID courseId, ApplicationStatus status, Pageable pageable);
+
+    /** The accounts to notify: each active account once, however many accepted children it has in the course. */
+    @Query("select distinct a.account.id from ApplicationEntity a where a.course.id = :courseId and a.status = :status "
+            + "and a.account.status = com.kursbul.api.entity.account.enums.AccountStatus.ACTIVE")
+    List<UUID> findMemberAccountIds(@Param("courseId") UUID courseId, @Param("status") ApplicationStatus status);
+
     /** Lists load the course with the page (no N+1). */
     @Override
     @EntityGraph(attributePaths = {"course"})

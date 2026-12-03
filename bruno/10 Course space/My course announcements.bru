@@ -1,0 +1,25 @@
+meta {
+  name: My course announcements
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses/{{courseId}}/announcements?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("announcementId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Set courseId to a course you are ACCEPTED in. Any other course (not accepted yet, left, removed, someone else's, missing) gives the same 404 COURSE_NOT_FOUND. Read only.
+}

@@ -32,6 +32,13 @@ public final class ActivityActions {
     public static final String APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED";
     public static final String APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED";
 
+    public static final String ANNOUNCEMENT_CREATED = "ANNOUNCEMENT_CREATED";
+    public static final String ANNOUNCEMENT_UPDATED = "ANNOUNCEMENT_UPDATED";
+    public static final String ANNOUNCEMENT_DELETED = "ANNOUNCEMENT_DELETED";
+    public static final String EVENT_CREATED = "EVENT_CREATED";
+    public static final String EVENT_UPDATED = "EVENT_UPDATED";
+    public static final String EVENT_DELETED = "EVENT_DELETED";
+
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
 
@@ -42,4 +49,6 @@ public final class ActivityActions {
     public static final String TARGET_INVITATION = "PROVIDER_INVITATION";
     public static final String TARGET_MEMBER = "PROVIDER_MEMBER";
     public static final String TARGET_APPLICATION = "APPLICATION";
+    public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
+    public static final String TARGET_EVENT = "COURSE_EVENT";
 }

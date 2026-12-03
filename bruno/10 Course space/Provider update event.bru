@@ -1,0 +1,32 @@
+meta {
+  name: Provider update event
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/events/{{eventId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "End of season show",
+    "startsAt": "2027-06-12T10:00:00Z",
+    "endsAt": "2027-06-12T12:00:00Z",
+    "place": "Main hall",
+    "description": "Families are welcome.",
+    "linkUrl": "https://example.com/show"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Full replace.
+}

@@ -1,6 +1,6 @@
 # Kursbul API: Bruno collection
 
-A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
 
 ## Setup
 
@@ -65,6 +65,22 @@ Provider side (environment **local-provider**, OWNER or STAFF; admins get 403):
 3. `Provider Review application`, `Provider invite to tryout` (only on courses with tryouts), `Provider Accept application`, `Provider reject application`, `Provider remove from course`. Every action sends `version`: a missing one is 400 `VERSION_REQUIRED`, an old one 409 `STALE_VERSION`, a move the status machine does not allow 409 `INVALID_STATUS_TRANSITION`.
 
 Details: `docs/19-api-applications.md`.
+
+## Course space (10 Course space)
+
+No new entries in `environments/*.bru`: only runtime variables, set by the scripts or by you in Bruno's variables tab (never in a committed file):
+
+- `providerId`, `courseId`: your provider and one of its courses (provider requests); for the member requests `courseId` is a course your account is ACCEPTED in. There is no Bruno request for courses yet, so set `courseId` by hand.
+- `announcementId`, `eventId`: stored by the list and post requests.
+- `notificationId`: stored by `My notifications`.
+
+Provider side (environment **local-provider**, OWNER or STAFF; admins get 403): `Provider list announcements`, `Provider post announcement` (201, tells the members in the app), `Provider get / update / delete announcement`, the same five for events (`past=true` lists the past ones), `Provider list members` (student names only; to remove one use `09 Applications / Provider remove from course`). An archived course answers 409 `COURSE_ARCHIVED` on every write.
+
+Member side (a user with an ACCEPTED application; anyone else gets 404 `COURSE_NOT_FOUND`): `My course announcements`, `My course announcement`, `My course events`, `My course event`, `My upcoming events` (all your courses, soonest first, with the course name). Read only.
+
+Any account: `My notifications` (the inbox), `Unread count`, `Mark notification read`, `Mark all notifications read`, `Get notification preferences`, `Put notification preferences`.
+
+Details: `docs/20-api-course-space.md`.
 
 ## Google and Apple tokens
 

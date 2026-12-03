@@ -1,0 +1,21 @@
+meta {
+  name: Get notification preferences
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/notification-preferences
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Every type on PUSH and EMAIL. Defaults when nothing was stored: all on, except NEW_COURSE_MATCH (off).
+}
