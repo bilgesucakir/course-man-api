@@ -88,10 +88,10 @@ class PublicSearchPrivacyTest extends SearchTestBase {
         orphanProviderCourse = publish(orphanOwner, orphanProviderId, courseBody("ART", TAG + " Sahipsiz Kurs"));
         jdbc.update("delete from provider_member where provider_id = ?::uuid", orphanProviderId);
 
-        secrets.addAll(List.of(owner.email(), staff.email(), providerEmail, keyEmail, inviteEmail, "KeyPersonSecret" + TAG,
-                "+905321234567", "5321234567", "0532 123 45 67", "+905559998877", "5559998877", owner.accountId(), staff.accountId(),
+        secrets.addAll(List.of(owner.email(), staff.email(), keyEmail, inviteEmail, "KeyPersonSecret" + TAG,
+                "+905559998877", "5559998877", owner.accountId(), staff.accountId(),
                 invitationId, "ADDR-SECRET-" + TAG, "HALL-SECRET-" + TAG, String.valueOf(LAT), String.valueOf(LON),
-                "40.9876", "29.0123", "\"latitude\"", "\"longitude\"", "\"email\"", "\"phone\"", "\"addressLine\"", "\"accountId\"",
+                "40.9876", "29.0123", "\"latitude\"", "\"longitude\"", "\"addressLine\"", "\"accountId\"",
                 "\"members\"", "\"keyPeople\"", "\"invitations\""));
     }
 

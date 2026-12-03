@@ -27,6 +27,7 @@ RAW_NONCE="${RAW_NONCE:-}"
 SIGNUP_TOKEN="${SIGNUP_TOKEN:-}"
 CITY_ID="${CITY_ID:-}"
 DISTRICT_ID="${DISTRICT_ID:-}"
+NEIGHBORHOOD_ID="${NEIGHBORHOOD_ID:-}"
 BRANCH_ID="${BRANCH_ID:-}"
 PROVIDER_ID="${PROVIDER_ID:-}"
 PROVIDER_VERSION="${PROVIDER_VERSION:-}"
@@ -132,6 +133,7 @@ create_location() {
   "label": "Moda şubesi",
   "addressLine": "Moda Caddesi No: 1, Kadıköy",
   "districtId": $DISTRICT_ID,
+  "neighborhoodId": $NEIGHBORHOOD_ID,
   "latitude": 40.9903,
   "longitude": 29.0290,
   "primary": true,
@@ -167,6 +169,7 @@ update_location() {
   "label": "Moda şubesi (güncel)",
   "addressLine": "Moda Caddesi No: 1, Kadıköy",
   "districtId": $DISTRICT_ID,
+  "neighborhoodId": $NEIGHBORHOOD_ID,
   "latitude": 40.9903,
   "longitude": 29.0290,
   "primary": true,

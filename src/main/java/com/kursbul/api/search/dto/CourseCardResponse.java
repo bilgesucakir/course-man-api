@@ -23,6 +23,7 @@ import java.util.UUID;
  *
  * @param distanceKm   straight-line distance to the searched point, rounded to 0.1 km; null without lat / lng or without a venue
  * @param monthlyPrice price converted to a monthly figure (doc 18), null when free or when no conversion is possible
+ * @param exactVenue  label, address and map point, only when the provider chose to show the exact address (else null)
  * @param gender       only for SPORTS courses, null for the other types
  */
 public record CourseCardResponse(
@@ -39,6 +40,7 @@ public record CourseCardResponse(
         String cityName,
         String districtName,
         String neighborhoodName,
+        ExactVenueResponse exactVenue,
         BigDecimal distanceKm,
         Short ageMin,
         Short ageMax,

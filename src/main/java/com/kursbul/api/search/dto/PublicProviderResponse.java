@@ -9,14 +9,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * The public page of a provider (doc 18): profile fields the provider wrote for the public, where it is, and its
- * published courses (newest first, at most 50). No phone, email, key people, members or street addresses.
+ * The public page of a provider (doc 18): profile fields the provider wrote for the public (including its business contact, phone and email, which are public on purpose), where it is, and its
+ * published courses (newest first, at most 50). No key people, members or account data; street addresses only when shown on purpose.
  */
 public record PublicProviderResponse(
         UUID id,
         String name,
         ProviderType providerType,
         String description,
+        ProviderContactResponse contact,
         String website,
         Map<String, String> socialLinks,
         String workingHoursText,
@@ -35,8 +36,8 @@ public record PublicProviderResponse(
         long publishedCourseCount,
         List<CourseCardResponse> courses) {
 
-    /** A venue, shown by place only (no address, no coordinates). */
-    public record VenueResponse(PlaceResponse place, boolean primary, Map<AccessibilityFeature, Boolean> accessibility,
+    /** A venue: the place (il / ilce / mahalle) always; {@code exact} (label, address, map point) only when the provider turned it on. */
+    public record VenueResponse(PlaceResponse place, ExactVenueResponse exact, boolean primary, Map<AccessibilityFeature, Boolean> accessibility,
                                 String otherAccessibilityText) {
     }
 }

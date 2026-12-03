@@ -15,6 +15,8 @@ body:json {
     "label": "Moda şubesi",
     "addressLine": "Moda Caddesi No: 1, Kadıköy",
     "districtId": {{districtId}},
+    "neighborhoodId": {{neighborhoodId}},
+    "showExactAddress": false,
     "latitude": 40.9903,
     "longitude": 29.0290,
     "primary": true,
@@ -44,6 +46,6 @@ tests {
 }
 
 docs {
-  Adds a location (needs "districtId": run Districts of a city in 05 Reference data first; Kadıköy). Coordinates must lie in Turkey. All 5 accessibility answers are required (true/false). "primary": true clears the flag on the provider's other locations. Owner or admin only. Stores "locationId" and "locationVersion".
-  Errors: 400 UNKNOWN_DISTRICT, UNKNOWN_NEIGHBORHOOD, LOCATION_OUTSIDE_TURKEY, ACCESSIBILITY_INCOMPLETE, VALIDATION_FAILED; 403 OWNER_ONLY, FORBIDDEN; 409 LOCATION_LIMIT_REACHED (30).
+  Adds a location (needs "districtId" and "neighborhoodId": run Districts of a city and Neighborhoods of a district in 05 Reference data first; Kadıköy). The neighbourhood is required; "addressLine" and the coordinates are optional (without coordinates the district centre is used; give both or neither). Coordinates must lie in Turkey. "showExactAddress": true needs an addressLine and makes label, address and coordinates public (default false). All 5 accessibility answers are required (true/false). "primary": true clears the flag on the provider's other locations. Owner or admin only. Stores "locationId" and "locationVersion".
+  Errors: 400 UNKNOWN_DISTRICT, UNKNOWN_NEIGHBORHOOD, ADDRESS_REQUIRED, COORDINATES_INCOMPLETE, LOCATION_OUTSIDE_TURKEY, ACCESSIBILITY_INCOMPLETE, VALIDATION_FAILED; 403 OWNER_ONLY, FORBIDDEN; 409 LOCATION_LIMIT_REACHED (30).
 }

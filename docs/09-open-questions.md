@@ -16,12 +16,6 @@ Decisions so far are under "Decided in this round" (Q50–Q53, Q55). Still open:
 - **Q58. Owner change:** the membership belongs to the provider but is paid by one person's store account. What happens when ownership is handed over or the payer leaves.
 - **Q59. Apple's organisation exception:** Apple allows outside payment for software sold directly to organisations (guideline 3.1.3(c)). Kurum memberships *might* qualify; Apple decides at review. Check before relying on it.
 
-### Public search, open points (noted 2026-12-03, API step 5, doc 18)
-
-- **Q60. Provider contact on public pages:** doc 02 says the course page shows the provider's contact, but public pages work without login, so an individual teacher's phone / email would be open to scraping (KVKK). Built for now: **not shown**. Options: show only after login, only after an application is accepted, or a separate "public contact" field the provider fills in on purpose.
-- **Q61. Venue address and map:** search cards and public pages show only il / ilçe / mahalle and a distance rounded to 0.1 km; street address and coordinates are never returned. A map pin or "get directions" needs a per-venue "show exact address" setting (default off for individual teachers?).
-- **Q62. Provider status:** the provider table has no status column, so "active provider" is worked out as "has at least one manager whose account is ACTIVE". A real status (pending / active / suspended, set by admins) would be cleaner; fits API step 9 (admin).
-
 ### Open since the five course types (noted 2026-12-03)
 
 Written for sports first; these were **not decided** for the other types, so the docs keep the sports rule and this list asks.
@@ -34,6 +28,9 @@ Written for sports first; these were **not decided** for the other types, so the
 
 ## Decided in this round
 
+- ✅ **Q60. Provider contact on public pages (decided 2026-12-03):** the provider's own `phone` and `email` are **public** on the provider page and in the provider block of the course page (cards carry none). Never a manager's or user's account data. The UI labels them as public contact details. Built in API step 5 (V12 follow-up, doc 18).
+- ✅ **Q61. Venue address and map (decided 2026-12-03):** the venue's place down to the **neighbourhood is mandatory**; street address and coordinates are **optional** (coordinates fall back to the district centre). A per-venue **`show_exact_address`** switch (default off; needs an address, else `ADDRESS_REQUIRED`) decides whether label, address and coordinates appear in public outputs. Distance stays rounded to 0.1 km. V12, docs 15 and 18.
+- ✅ **Q62. Provider status (decided 2026-12-03):** a `provider.active` boolean (default true) is ANDed with "has an ACTIVE manager" in public visibility; admins set it later (step 9), providers see it read-only. A richer status (pending / suspended) can replace it if needed. V12.
 - ✅ **Product name (decided 2026-12-03):** Kursbul. Domain `kursbul.app` (Cloudflare Registrar).
 - ✅ **Q50. Free period (decided 2026-12-03):** providers start with a free period, so supply can grow before users arrive. Length and rules: Q56.
 - ✅ **Q51. Web for everyone (decided 2026-12-03):** the web app serves users too, not only providers: at least public course / provider pages and search, so Google finds courses and links shared on WhatsApp open without an app.

@@ -4,6 +4,7 @@ import com.kursbul.api.common.error.ApiException;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.search.dto.CourseCardResponse;
+import com.kursbul.api.search.dto.ProviderContactResponse;
 import com.kursbul.api.search.dto.PublicCourseResponse;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -41,13 +42,15 @@ public class PublicCourseService {
         return queries.jdbc().query("select c.description, c.adaptations_text, c.companion_allowed, c.disability_other_text, "
                 + "c.health_warnings, c.health_report_required, c.equipment_needed, c.equipment_provided, c.equipment_buy, "
                 + "c.equipment_rent, c.equipment_description, c.equipment_cost_note, c.has_other_fees, c.price_notes, "
-                + "c.instructor_count, c.instructor_names, c.location_id is not null as has_venue, l.other_accessibility_text "
-                + "from course c left join location l on l.id = c.location_id where c.id = :id", p, rs -> {
+                + "c.instructor_count, c.instructor_names, c.location_id is not null as has_venue, l.other_accessibility_text, "
+                + "pr.phone as provider_phone, pr.email as provider_email "
+                + "from course c join provider pr on pr.id = c.provider_id left join location l on l.id = c.location_id where c.id = :id", p, rs -> {
             rs.next();
             boolean hasVenue = rs.getBoolean("has_venue");
             int instructorCount = rs.getInt("instructor_count");
             Integer instructors = rs.wasNull() ? null : instructorCount;
-            return new PublicCourseResponse(card, rs.getString("description"), rs.getString("adaptations_text"),
+            return new PublicCourseResponse(card, new ProviderContactResponse(rs.getString("provider_phone"), rs.getString("provider_email")),
+                    rs.getString("description"), rs.getString("adaptations_text"),
                     (Boolean) rs.getObject("companion_allowed"), disabilityTypes(p), rs.getString("disability_other_text"),
                     rs.getString("health_warnings"), rs.getBoolean("health_report_required"), rs.getBoolean("equipment_needed"),
                     (Boolean) rs.getObject("equipment_provided"), (Boolean) rs.getObject("equipment_buy"),

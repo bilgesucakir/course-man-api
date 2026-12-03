@@ -14,6 +14,7 @@ import java.util.Map;
  */
 public record PublicCourseResponse(
         @JsonUnwrapped CourseCardResponse card,
+        ProviderContactResponse providerContact,
         String description,
         String adaptationsText,
         Boolean companionAllowed,

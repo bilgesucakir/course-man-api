@@ -88,8 +88,18 @@ public abstract class SearchTestBase extends ProviderTestBase {
         String body = locationBody(districtId, lat, lon, primary, answers, null)
                 .replace("Test Sokak 1", address).replace("Main hall", label);
         if (neighborhoodId != null) {
-            body = "{\"neighborhoodId\":" + neighborhoodId + "," + body.substring(1);
+            body = body.replace("\"neighborhoodId\":" + anyNeighborhoodIn(districtId), "\"neighborhoodId\":" + neighborhoodId);
         }
+        MvcResult r = postAs(owner, "/api/v1/providers/" + providerId + "/locations", body);
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
+        return read(r.getResponse().getContentAsString(), "$.id");
+    }
+
+    /** Like {@link #venue} but with showExactAddress switched on or off. */
+    protected String venueShown(Login owner, String providerId, int districtId, double lat, double lon, boolean showExact,
+                                String address, String label) throws Exception {
+        String body = locationBody(districtId, lat, lon, false, ALL_ANSWERS, null).replace("Test Sokak 1", address).replace("Main hall", label);
+        body = "{\"showExactAddress\":" + showExact + "," + body.substring(1);
         MvcResult r = postAs(owner, "/api/v1/providers/" + providerId + "/locations", body);
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
         return read(r.getResponse().getContentAsString(), "$.id");

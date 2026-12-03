@@ -36,7 +36,7 @@ Access tokens live 15 minutes: run `Refresh` or `Login` when you get 401. The co
 
 Use the environment **local-provider** (PROVIDER_MANAGER, provider.manager@example.com) and the normal run order above (Register, Login, Confirm email code). Then:
 
-1. Run `05 Reference data` `Cities` and `Districts of a city` first: the location requests use `districtId` (Kadıköy).
+1. Run `05 Reference data` `Cities` and `Districts of a city` and `Neighborhoods of a district` first: the location requests use `districtId` (Kadıköy) and `neighborhoodId` (required). Address and coordinates are optional; `showExactAddress` makes them public.
 2. `Create provider` (stores `providerId`, `providerVersion`; you become OWNER). The provider stays incomplete until a primary location exists. After a later login use `Get my account's provider` to pick up `providerId` again.
 3. `Create location` (primary, all 5 accessibility answers; stores `locationId`, `locationVersion`), `List locations`, `Get location`, `Update location`.
 4. `Add transit stop`, `List transit stops`, `Delete transit stop`; `Get service areas`, `Put service areas`.
@@ -484,6 +484,7 @@ curl -sS -i -X POST "$BASE/api/v1/providers/$PROVIDER_ID/locations" \
   "label": "Moda şubesi",
   "addressLine": "Moda Caddesi No: 1, Kadıköy",
   "districtId": $DISTRICT_ID,
+  "neighborhoodId": $NEIGHBORHOOD_ID,
   "latitude": 40.9903,
   "longitude": 29.0290,
   "primary": true,
@@ -525,6 +526,7 @@ curl -sS -i -X PUT "$BASE/api/v1/providers/$PROVIDER_ID/locations/$LOCATION_ID" 
   "label": "Moda şubesi (güncel)",
   "addressLine": "Moda Caddesi No: 1, Kadıköy",
   "districtId": $DISTRICT_ID,
+  "neighborhoodId": $NEIGHBORHOOD_ID,
   "latitude": 40.9903,
   "longitude": 29.0290,
   "primary": true,

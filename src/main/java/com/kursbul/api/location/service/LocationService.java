@@ -148,11 +148,12 @@ public class LocationService {
 
         List<String> changed = new ArrayList<>();
         changed(changed, "label", l.getLabel(), Text.trimToNull(req.label()));
-        changed(changed, "addressLine", l.getAddressLine(), req.addressLine().trim());
+        changed(changed, "addressLine", l.getAddressLine(), Text.trimToNull(req.addressLine()));
+        changed(changed, "showExactAddress", Boolean.TRUE.equals(l.getShowExactAddress()), c.showExact());
         changed(changed, "district", l.getDistrict().getId(), c.district().getId());
         changed(changed, "neighborhood", l.getNeighborhood() == null ? null : l.getNeighborhood().getId(),
                 c.neighborhood() == null ? null : c.neighborhood().getId());
-        changed(changed, "coordinates", List.of(l.getGeo().getY(), l.getGeo().getX()), List.of(req.latitude(), req.longitude()));
+        changed(changed, "coordinates", List.of(l.getGeo().getY(), l.getGeo().getX()), List.of(c.geo().getY(), c.geo().getX()));
         changed(changed, "primary", Boolean.TRUE.equals(l.getPrimary()), primary);
         changed(changed, "otherAccessibilityText", l.getOtherAccessibilityText(), Text.trimToNull(req.otherAccessibilityText()));
         if (!currentAnswers(l.getId()).equals(c.answers())) {
@@ -239,15 +240,11 @@ public class LocationService {
     }
 
     /** What the request says, after the checks that need the database. */
-    private record Checked(DistrictEntity district, NeighborhoodEntity neighborhood, Map<AccessibilityFeature, Boolean> answers) {
+    private record Checked(DistrictEntity district, NeighborhoodEntity neighborhood, Map<AccessibilityFeature, Boolean> answers,
+                           Point geo, boolean showExact) {
     }
 
     private Checked check(LocationRequest req) {
-        double lat = req.latitude();
-        double lon = req.longitude();
-        if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < MIN_LAT || lat > MAX_LAT || lon < MIN_LON || lon > MAX_LON) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "LOCATION_OUTSIDE_TURKEY", "The coordinates are not inside Turkey.");
-        }
         Map<AccessibilityFeature, Boolean> answers = new EnumMap<>(AccessibilityFeature.class);
         if (req.accessibility() != null) {
             req.accessibility().forEach((k, v) -> {
@@ -266,23 +263,43 @@ public class LocationService {
         }
         DistrictEntity district = districts.findById(req.districtId())
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_DISTRICT", "The district does not exist."));
-        NeighborhoodEntity neighborhood = null;
-        if (req.neighborhoodId() != null) {
-            neighborhood = neighborhoods.findById(req.neighborhoodId())
-                    .filter(n -> n.getDistrict().getId().equals(district.getId()))
-                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_NEIGHBORHOOD",
-                            "The neighbourhood does not exist in this district."));
+        NeighborhoodEntity neighborhood = neighborhoods.findById(req.neighborhoodId())
+                .filter(n -> n.getDistrict().getId().equals(district.getId()))
+                .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_NEIGHBORHOOD",
+                        "The neighbourhood does not exist in this district."));
+        boolean showExact = Boolean.TRUE.equals(req.showExactAddress());
+        if (showExact && Text.trimToNull(req.addressLine()) == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "ADDRESS_REQUIRED", "Showing the exact address needs an address.");
         }
-        return new Checked(district, neighborhood, answers);
+        return new Checked(district, neighborhood, answers, point(req, district), showExact);
+    }
+
+    /** The given coordinates (both or neither, inside Turkey), or else the centre point of the district. */
+    private static Point point(LocationRequest req, DistrictEntity district) {
+        if (req.latitude() == null && req.longitude() == null) {
+            if (district.getCentroid() == null) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "COORDINATES_REQUIRED", "This district has no centre point: send latitude and longitude.");
+            }
+            return GEOMETRY.createPoint(new Coordinate(district.getCentroid().getX(), district.getCentroid().getY()));
+        }
+        if (req.latitude() == null || req.longitude() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COORDINATES_INCOMPLETE", "Send both latitude and longitude, or neither.");
+        }
+        double lat = req.latitude();
+        double lon = req.longitude();
+        if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < MIN_LAT || lat > MAX_LAT || lon < MIN_LON || lon > MAX_LON) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "LOCATION_OUTSIDE_TURKEY", "The coordinates are not inside Turkey.");
+        }
+        return GEOMETRY.createPoint(new Coordinate(lon, lat));
     }
 
     private static void applyFields(LocationEntity l, LocationRequest req, Checked c) {
         l.setLabel(Text.trimToNull(req.label()));
-        l.setAddressLine(req.addressLine().trim());
+        l.setAddressLine(Text.trimToNull(req.addressLine()));
+        l.setShowExactAddress(c.showExact());
         l.setDistrict(c.district());
         l.setNeighborhood(c.neighborhood());
-        Point point = GEOMETRY.createPoint(new Coordinate(req.longitude(), req.latitude()));
-        l.setGeo(point);
+        l.setGeo(c.geo());
         l.setOtherAccessibilityText(Text.trimToNull(req.otherAccessibilityText()));
     }
 
@@ -327,7 +344,7 @@ public class LocationService {
         for (LocationEntity l : list) {
             DistrictEntity d = l.getDistrict();
             NeighborhoodEntity n = l.getNeighborhood();
-            out.add(new LocationResponse(l.getId(), l.getVersion(), l.getLabel(), l.getAddressLine(), d.getId(), d.getName(),
+            out.add(new LocationResponse(l.getId(), l.getVersion(), l.getLabel(), l.getAddressLine(), Boolean.TRUE.equals(l.getShowExactAddress()), d.getId(), d.getName(),
                     d.getCity().getId(), d.getCity().getName(), n == null ? null : n.getId(), n == null ? null : n.getName(),
                     l.getGeo().getY(), l.getGeo().getX(), Boolean.TRUE.equals(l.getPrimary()),
                     answers.getOrDefault(l.getId(), Map.of()), l.getOtherAccessibilityText(),

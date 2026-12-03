@@ -16,6 +16,7 @@ import java.util.UUID;
 public record ProviderResponse(
         UUID id,
         int version,
+        boolean active,
         ProviderType providerType,
         String name,
         String description,

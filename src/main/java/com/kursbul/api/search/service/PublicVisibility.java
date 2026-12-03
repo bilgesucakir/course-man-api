@@ -13,7 +13,7 @@ package com.kursbul.api.search.service;
  */
 final class PublicVisibility {
 
-    static final String PROVIDER_ACTIVE = "exists (select 1 from provider_member pm join account pa on pa.id = pm.account_id "
+    static final String PROVIDER_ACTIVE = "p.active and exists (select 1 from provider_member pm join account pa on pa.id = pm.account_id "
             + "where pm.provider_id = p.id and pa.status = 'ACTIVE')";
 
     static final String COURSE_PUBLIC = "c.status = 'PUBLISHED' and " + PROVIDER_ACTIVE;

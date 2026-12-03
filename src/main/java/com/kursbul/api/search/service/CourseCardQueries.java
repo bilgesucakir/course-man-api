@@ -12,6 +12,7 @@ import com.kursbul.api.entity.course.enums.PeriodType;
 import com.kursbul.api.entity.provider.enums.ProviderType;
 import com.kursbul.api.entity.reference.enums.CourseType;
 import com.kursbul.api.search.dto.CourseCardResponse;
+import com.kursbul.api.search.dto.ExactVenueResponse;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.ResultSet;
@@ -73,6 +74,8 @@ class CourseCardQueries {
     private static final String CARD_COLUMNS = "select c.id, c.name, c.type, c.lesson_format, c.branch_id, b.slug as b_slug, "
             + "b.name_tr as b_name_tr, b.name_en as b_name_en, c.custom_branch_name, c.location_mode, "
             + "ci.id as city_id, ci.name as city_name, d.name as district_name, nb.name as neighborhood_name, "
+            + "case when l.show_exact_address then l.label end as x_label, case when l.show_exact_address then l.address_line end as x_address, "
+            + "case when l.show_exact_address then ST_Y(cast(l.geo as geometry)) end as x_lat, case when l.show_exact_address then ST_X(cast(l.geo as geometry)) end as x_lon, "
             + "c.age_min, c.age_max, c.grade_min, c.grade_max, c.all_grade_levels, c.gender, "
             + "sch.sessions, round(cast(sch.hours as numeric), 2) as hours, "
             + "c.is_free, c.price_amount, c.currency, c.billing_period, round(cast(" + MONTHLY_PRICE + " as numeric), 2) as monthly, "
@@ -166,6 +169,7 @@ class CourseCardQueries {
         String cityName;
         String districtName;
         String neighborhoodName;
+        ExactVenueResponse exactVenue;
         BigDecimal distanceKm;
         Short ageMin;
         Short ageMax;
@@ -208,6 +212,10 @@ class CourseCardQueries {
             r.cityName = rs.getString("city_name");
             r.districtName = rs.getString("district_name");
             r.neighborhoodName = rs.getString("neighborhood_name");
+            double xLat = rs.getDouble("x_lat");
+            if (!rs.wasNull()) {
+                r.exactVenue = new ExactVenueResponse(rs.getString("x_label"), rs.getString("x_address"), xLat, rs.getDouble("x_lon"));
+            }
             BigDecimal dist = rs.getBigDecimal("dist");
             r.distanceKm = dist == null ? null : dist.setScale(1, RoundingMode.HALF_UP);
             r.ageMin = shortOrNull(rs, "age_min");
@@ -252,7 +260,7 @@ class CourseCardQueries {
 
         CourseCardResponse toCard(List<NamedRefResponse> subBranches, List<ScheduleSlotResponse> schedule) {
             return new CourseCardResponse(id, name, type, lessonFormat, provider, branch, customBranchName, subBranches,
-                    locationMode, locationMode == LocationMode.ONLINE, cityName, districtName, neighborhoodName, distanceKm,
+                    locationMode, locationMode == LocationMode.ONLINE, cityName, districtName, neighborhoodName, exactVenue, distanceKm,
                     ageMin, ageMax, gradeMin, gradeMax, allGradeLevels, gender, schedule, sessions, hours, free, priceAmount,
                     currency, billingPeriod, monthly, periodType, startDate, endDate, capacity, accepting, level,
                     new CourseCardResponse.Badges(tryout, freeTrial, para, approach != CourseDisabilityApproach.STANDARD, approach,

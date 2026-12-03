@@ -49,6 +49,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 ## Provider
 
 Create and update take the same body (`ProviderRequest`); `version` is required on update and ignored on create.
+**Public data (Q60, Q62).** The provider's own `phone` and `email` are shown on the public provider page and the public course page (doc 18), so tell providers in the UI that these are public contact details. `ProviderResponse` has a read-only `active` flag (default true, admins set it later); `active = false` hides the provider and its courses from all public routes, and a request body that contains `active` is a 400.
 
 | Field | Rule |
 |---|---|
@@ -96,10 +97,11 @@ Creating is never blocked by this: a provider is created first, then its locatio
 | Field | Rule |
 |---|---|
 | `label` | optional, 100 |
-| `addressLine` | required, 300 |
+| `addressLine` | optional, 300 (blank counts as empty). Needed when `showExactAddress` is true (400 `ADDRESS_REQUIRED`) |
 | `districtId` | required, must exist (400 `UNKNOWN_DISTRICT`). The response has district and city names |
-| `neighborhoodId` | optional, must belong to that district (400 `UNKNOWN_NEIGHBORHOOD`) |
-| `latitude`, `longitude` | required, inside a bounding box of Turkey (35.5 to 42.5 N, 25.5 to 45.0 E): else 400 `LOCATION_OUTSIDE_TURKEY`. A sanity check, not a border check. Stored as `geography(Point, 4326)` |
+| `neighborhoodId` | **required**, must belong to that district (400 `UNKNOWN_NEIGHBORHOOD`; missing is 400 `VALIDATION_FAILED`) |
+| `latitude`, `longitude` | optional, but both or neither (400 `COORDINATES_INCOMPLETE`). Given: inside a bounding box of Turkey (35.5 to 42.5 N, 25.5 to 45.0 E), else 400 `LOCATION_OUTSIDE_TURKEY`. A sanity check, not a border check. Missing: the district centre is stored (400 `COORDINATES_REQUIRED` only if the district has no centre). Stored as `geography(Point, 4326)` |
+| `showExactAddress` | optional, default false (Q61). When true the public pages and search cards show label, address and coordinates of this venue (doc 18). Needs `addressLine` |
 | `primary` | optional, default false. **At most one per provider**: setting it clears it on the provider's other locations in the same transaction. The first location is **not** made primary automatically; a CLUB / SCHOOL / MUNICIPALITY stays incomplete until one is marked |
 | `accessibility` | object `{STEP_FREE_ACCESS, LIFT_OR_SINGLE_FLOOR, ACCESSIBLE_TOILET, ACCESSIBLE_CHANGING_ROOM, ACCESSIBLE_PARKING}`, **every one must be true or false**. Missing or null: 400 `ACCESSIBILITY_INCOMPLETE`, the message lists the missing feature names. An unknown feature name is 400 `INVALID_REQUEST` |
 | `otherAccessibilityText` | optional, 500 |

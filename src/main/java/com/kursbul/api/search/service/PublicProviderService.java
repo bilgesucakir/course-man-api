@@ -10,7 +10,9 @@ import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
 import com.kursbul.api.entity.provider.enums.ProviderType;
 import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.search.dto.CourseCardResponse;
+import com.kursbul.api.search.dto.ExactVenueResponse;
 import com.kursbul.api.search.dto.PlaceResponse;
+import com.kursbul.api.search.dto.ProviderContactResponse;
 import com.kursbul.api.search.dto.ProviderCardResponse;
 import com.kursbul.api.search.dto.PublicProviderResponse;
 import java.util.ArrayList;
@@ -128,7 +130,7 @@ public class PublicProviderService {
                 "c.published_at desc, c.id", coursesParams, MAX_PAGE_COURSES, 0);
         long courseCount = queries.count(" and c.provider_id = :providerId", new MapSqlParameterSource("providerId", providerId));
 
-        return new PublicProviderResponse(e.getId(), e.getName(), e.getProviderType(), e.getDescription(), e.getWebsite(), social,
+        return new PublicProviderResponse(e.getId(), e.getName(), e.getProviderType(), e.getDescription(), new ProviderContactResponse(e.getPhone(), e.getEmail()), e.getWebsite(), social,
                 e.getWorkingHoursText(), e.getAgeMin(), e.getAgeMax(), e.getActivitiesText(), e.getActiveAthleteCount(),
                 e.getWorksWithDisabilities(), e.getDisabilityApproach(), types, e.getStaffExperienceText(), e.getDisabilityNotes(),
                 e.getDisabilityOtherText(), venues(p), serviceAreas(p), courseCount, courses);
@@ -144,16 +146,21 @@ public class PublicProviderService {
                     .put(AccessibilityFeature.valueOf(rs.getString("feature")), rs.getBoolean("available"));
         });
         List<PublicProviderResponse.VenueResponse> venues = new ArrayList<>();
-        queries.jdbc().query("select l.id, l.is_primary, l.other_accessibility_text, ci.id as city_id, ci.name as city_name, "
+        queries.jdbc().query("select l.id, l.is_primary, l.other_accessibility_text, "
+                + "case when l.show_exact_address then l.label end as x_label, case when l.show_exact_address then l.address_line end as x_address, "
+                + "case when l.show_exact_address then ST_Y(cast(l.geo as geometry)) end as x_lat, case when l.show_exact_address then ST_X(cast(l.geo as geometry)) end as x_lon, ci.id as city_id, ci.name as city_name, "
                 + "d.id as district_id, d.name as district_name, nb.name as neighborhood_name from location l "
                 + "join district d on d.id = l.district_id join city ci on ci.id = d.city_id "
                 + "left join neighborhood nb on nb.id = l.neighborhood_id where l.provider_id = :id "
                 + "order by l.is_primary desc, l.created_at, l.id", p, rs -> {
             UUID id = rs.getObject("id", UUID.class);
+            double xLat = rs.getDouble("x_lat");
+            ExactVenueResponse exact = rs.wasNull() ? null
+                    : new ExactVenueResponse(rs.getString("x_label"), rs.getString("x_address"), xLat, rs.getDouble("x_lon"));
             venues.add(new PublicProviderResponse.VenueResponse(
                     new PlaceResponse(rs.getInt("city_id"), rs.getString("city_name"), rs.getInt("district_id"),
                             rs.getString("district_name"), rs.getString("neighborhood_name")),
-                    rs.getBoolean("is_primary"), accessibility.getOrDefault(id, new EnumMap<>(AccessibilityFeature.class)),
+                    exact, rs.getBoolean("is_primary"), accessibility.getOrDefault(id, new EnumMap<>(AccessibilityFeature.class)),
                     rs.getString("other_accessibility_text")));
         });
         return venues;

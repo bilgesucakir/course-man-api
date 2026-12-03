@@ -98,17 +98,18 @@ The card always shows the **real** price and billing period (`priceAmount`, `bil
 
 - `gender` only for sports courses (null otherwise). `capacity` is the total, there is no "remaining" number. `badges.healthWarning` says that warnings exist; the text is on the course page.
 - `distanceKm` is the straight-line distance, **rounded to 0.1 km** (also used for sorting), null without a point or without a venue. Empty values are `null`.
-- The course page (`PublicCourseResponse`) adds: `description, adaptationsText, companionAllowed, disabilityTypes, disabilityOtherText, healthWarnings, healthReportRequired, equipment*, hasOtherFees, otherFees (names), priceNotes, instructorCount, instructorNames, venueAccessibility {feature: yes / no}, otherAccessibilityText`.
-- The provider card: `id, name, providerType, shortDescription (200 characters), places [..up to 5 districts], publishedCourseCount, worksWithDisabilities, disabilityApproach`. The provider page adds the profile fields the provider wrote for the public (`description, website, socialLinks, workingHoursText, age range, activitiesText, activeAthleteCount, disability fields, staffExperienceText`), `venues` (place only, accessibility answers) and `serviceAreas`.
+- The course page (`PublicCourseResponse`) adds: `description, adaptationsText, companionAllowed, disabilityTypes, disabilityOtherText, healthWarnings, healthReportRequired, equipment*, hasOtherFees, otherFees (names), priceNotes, instructorCount, instructorNames, venueAccessibility {feature: yes / no}, otherAccessibilityText, providerContact`.
+- The provider card: `id, name, providerType, shortDescription (200 characters), places [..up to 5 districts], publishedCourseCount, worksWithDisabilities, disabilityApproach`. The provider page adds the profile fields the provider wrote for the public (`description, website, socialLinks, workingHoursText, age range, activitiesText, activeAthleteCount, disability fields, staffExperienceText`), `contact {phone, email}`, `venues` (place, accessibility answers and `exact` when the venue shows its address) and `serviceAreas`.
+- `exactVenue {label, addressLine, latitude, longitude}` is on the card, course page and provider course cards, null unless the venue's `show_exact_address` is on. The course page also has `providerContact {phone, email}`.
 
 ## Visibility and privacy (the important part)
 
 One place defines it: `PublicVisibility`, included in every public query.
 
 - A course is public only while its status is **`PUBLISHED`**. `DRAFT` and `ARCHIVED` are never returned; a deleted course has no row.
-- A provider is public only while it has **at least one manager whose account is `ACTIVE`**. The provider table has no status of its own, so a "suspended" provider is one whose managers are all `DISABLED`, and a provider without any manager is hidden too. Its courses disappear with it, from search, the course page and the provider page, and return when a manager is active again. A deleted provider has no row.
+- A provider is public only while its **`active` flag is true** (admins switch it; default true) **and** it has **at least one manager whose account is `ACTIVE`**. A provider with all managers `DISABLED`, or without any manager, or with `active = false`, is hidden. Its courses disappear with it, from search, the course page and the provider page, and return when it is visible again. The manager still sees it with `active` in `ProviderResponse`. A deleted provider has no row.
 - The 404 for a hidden course / provider is **identical** to the 404 for an id that does not exist.
-- **Never returned:** emails and phone numbers of anyone (the provider's own `phone` and `email` too, see below), key people, members, account ids, invitations, internal fields (`status`, `version`, plan), the **street address** (`addressLine`), the venue label, and the **coordinates** of a venue. The data model has no "hide my address" setting, so the default is "never expose it" in step 5: cards and pages show **neighbourhood, district and city names** and the rounded distance. (Rounding does not stop someone who queries from many chosen points from narrowing a venue down; that is accepted because the venue's district is public anyway, and the rate limit slows it.)
+- **Never returned:** emails and phone numbers of any person (managers, members, users), key people, members, account ids, invitations, internal fields (`status`, `version`, plan). **Public on purpose:** the provider's own contact `phone` / `email` (Q60, see decisions). The **street address, venue label and coordinates** of a venue are returned only when the venue's `show_exact_address` switch is on (Q61); otherwise cards and pages show **neighbourhood, district and city names** and the rounded distance. (Rounding does not stop someone who queries from many chosen points from narrowing a venue down; that is accepted because the venue's district is public anyway, and the rate limit slows it.)
 - Every response is checked in `PublicSearchPrivacyTest` by searching the raw JSON for seeded secrets.
 
 ## Rate limits
@@ -130,16 +131,18 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 ## Filters in doc 04 that are not supported
 
 - **None are missing** from the table in doc 04. Notes on how some are read: "Free / paid" and "Price range (+ billing period)": the billing period is not a filter, prices are compared as monthly equivalents; "Venue accessibility" uses AND; "Wheelchair-accessible venue" is the step-free-access answer; "Disability type" is the course's list.
-- Not available because the data does not exist: provider **images / logos** (images step), **reviews and ratings** (so no rating sort), **exact address and map pins** (no address visibility setting yet), **provider phone / email** on public pages (see below), applicant height and weight, "remaining places".
+- Not available because the data does not exist: provider **images / logos** (images step), **reviews and ratings** (so no rating sort), applicant height and weight, "remaining places".
 
 ## Decisions made where the docs were silent
 
 - Paths: `/courses/search`, `/courses/{id}/public`, `/providers/search`, `/providers/{id}/public` (the `/public` suffix keeps them apart from the provider-scoped routes of doc 16).
-- **Provider contact data is not public in step 5.** Doc 02 says the course page shows the provider's phone / email; the `phone` and `email` columns are the provider's contact, but they can be an individual teacher's personal number, and anonymous scraping is a KVKK risk. They are left out until the owner decides (for example "contact" shown to logged-in users, with a rate limit). Adding them later is one field.
+- **Provider contact is public (owner decision Q60, 2026-12-03).** The provider's own `phone` and `email` are returned as `contact {phone, email}` on the provider public page and as `providerContact {phone, email}` in the provider block of the course page (never on cards). They are the provider's own public contact, filled in independently of any account: never a manager's or user's account email. The web UI must label them clearly as public contact details, and providers should be told so when they fill them in. Rate limits (public pages 300 per minute per IP) slow scraping.
+- **Exact venue only on switch (Q61).** `exactVenue {label, addressLine, latitude, longitude}` (course card, course page, provider page course cards) and `venues[].exact` (provider page) appear only when the venue has `show_exact_address = true`; otherwise the field is null and no label, address or coordinates are in the body. Distance stays rounded to 0.1 km in both cases.
+- **`provider.active` (Q62).** A new column (default true, set by admins later) is ANDed into public visibility; providers see it read-only in `ProviderResponse` and cannot change it (an `active` field in a request is a 400).
 - `size` above 50 is a 400, `RELEVANCE` without `q` is a 400, `DISTANCE` without a point is a 400.
 - `gender=ALL` means no filter; a sports-only filter (`para`, `tryoutRequired`) restricts results to sports courses.
 - Unknown query parameters are ignored.
 - Price conversion factors as in the price table (52/12 weeks per month, term length from the course dates).
 
 ## Deferred
-- Provider contact on public pages, images, reviews, the map / exact address (with a visibility setting per location), "featured" placement (not planned), search history / `search_log`, saved searches, `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances.
+- Images, reviews, "featured" placement (not planned), search history / `search_log`, saved searches, `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended, set by admins) is left to the admin step; `active` is the only switch for now.
