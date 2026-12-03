@@ -1,0 +1,145 @@
+# 18. API: search and discovery (public)
+
+Status: built (branch `feature/search`, API step 5). Requirements: [04-search-and-discovery.md](04-search-and-discovery.md). Data: the course and provider fields of [doc 16](16-api-courses.md) and [doc 15](15-api-providers.md). Migration `V11__search_indexes.sql` (one SQL function and indexes, no column changes). Code: `com.kursbul.api.search` (`controller`, `service`, `dto`), `Text.fold` in `common.text`, the public routes in `SecurityConfig`. Tests: `search/SearchTest`, `search/FoldTest`, `search/SearchRateLimitTest`, `security/PublicSearchPrivacyTest`.
+
+These are the **only public endpoints besides auth** (doc 13). They are read only, work **without a token**, and ignore a token when one is sent (a stale token is not a 401). Everything else in the API still needs a verified login. JSON only, errors have the usual `{code, message}` body. No `/me`.
+
+## Endpoints
+
+| Endpoint | Answer |
+|---|---|
+| `GET /api/v1/courses/search?...` | 200 `{items, page, size, totalElements, totalPages}`; `items` are **course cards** |
+| `GET /api/v1/courses/{courseId}/public` | 200 public course page (card fields + details). **404 `COURSE_NOT_FOUND`** for anything that is not public, with the same body as an id that does not exist |
+| `GET /api/v1/providers/search?q=&providerTypes=&cityId=&districtId=&page=&size=` | 200 page of **provider cards** (name order) |
+| `GET /api/v1/providers/{providerId}/public` | 200 public provider page with its published courses as cards (newest first, at most 50, `publishedCourseCount` is the total). **404 `PROVIDER_NOT_FOUND`** for a provider that is not active, same body as a missing id |
+
+POST / PUT / PATCH / DELETE on these paths: 401 without a token, 405 (or 403 / 400) with one. Nothing public writes.
+
+## Course search parameters
+
+All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`types=ART,MUSIC`). **Different filters combine with AND, values inside one list with OR** (one exception: `accessibilityFeatures`, see below). Unknown query parameters are **ignored** (they are not JSON bodies), so a client can never pass `status`, `providerId` or similar to widen the search.
+
+| Parameter | Meaning |
+|---|---|
+| `q` | Text. Trimmed, folded (below), at most **100 characters** (400 `VALIDATION_FAILED` above). Blank = no text filter |
+| `types` | `SPORTS, ART, MUSIC, CRAFTS_HOBBIES, EDUCATION` (OR) |
+| `categoryIds`, `branchIds`, `subBranchIds` | Reference ids (doc 14), OR inside each. Courses with a hand-typed branch name match none of them |
+| `lessonFormat` | `ONE_TO_ONE` or `GROUP` |
+| `age` | 0 to 120. Matches courses with an age range containing it (`ageMax` empty = open). **Eğitim courses are not matched by age** |
+| `grade` | 1 to 13 (13 = university). Matches **Eğitim** courses whose grade range contains it, or "all levels". Age **or** grade: with both, either may match its own kind of course |
+| `gender` | `MALE`, `FEMALE`, `ALL`. **Sports only**: `MALE` returns male and all-gender sports courses, `FEMALE` the same for female. Other types are not filtered by gender at all. `ALL` = no filter |
+| `days` | 1 to 7, Monday = 1 (OR) |
+| `startAfter`, `endBefore` | `HH:mm`. With `days`, **one and the same slot** must satisfy all of them ("Monday after 18:00") |
+| `minSessionsPerWeek`, `maxSessionsPerWeek` | Number of schedule slots per week |
+| `minHoursPerWeek`, `maxHoursPerWeek` | Sum of the slot lengths per week |
+| `free` | `true` free only, `false` paid only |
+| `minPrice`, `maxPrice` | **Monthly equivalent** in TRY, see "Price" |
+| `periodTypes` | `ALL_YEAR, SEASONAL, FIXED_DURATION` (OR) |
+| `dateFrom`, `dateTo` | `yyyy-MM-dd`. Courses running in that period: all-year courses always; seasonal / fixed ones when their dates overlap |
+| `para` | `true`: para / adapted sport (**sports only**: only sports courses can match) |
+| `tryoutRequired` | `true` / `false` (**sports only**: only sports courses can match, also for `false`) |
+| `freeTrial`, `acceptingApplications` | `true` filters, `false` is the same as not sending it |
+| `providerTypes` | `CLUB, SCHOOL, MUNICIPALITY, INDIVIDUAL` (OR) |
+| `openToDisabilities` | `true`: courses that are `INCLUSIVE` or `DISABILITY_SPECIFIC` |
+| `disabilityTypes` | `PHYSICAL, VISUAL, HEARING, INTELLECTUAL, AUTISM_SPECTRUM, OTHER` (OR): the course lists one of them |
+| `disabilityApproach` | `STANDARD, INCLUSIVE, DISABILITY_SPECIFIC` |
+| `wheelchairAccessible` | `true`: the venue answered **yes to `STEP_FREE_ACCESS`** (the "step-free entrance / wheelchair access" question, doc 02). Courses without a venue never match |
+| `accessibilityFeatures` | `STEP_FREE_ACCESS, LIFT_OR_SINGLE_FLOOR, ACCESSIBLE_TOILET, ACCESSIBLE_CHANGING_ROOM, ACCESSIBLE_PARKING`. **AND**: the venue must have every one chosen (someone who ticks lift and toilet needs both) |
+| `equipment` | `NONE_NEEDED`, `PROVIDED` (needed and provided by the course), `RENTAL` (rental available) |
+| `noExtraFees` | `true`: courses with no fees besides the price |
+| `online` | `true`: **only** online courses. Replaces every place condition below |
+| `lat`, `lng`, `radiusKm` | Near me (below) |
+| `cityId`, `districtId`, `neighborhoodId` | Chosen place (below) |
+| `includeOnline` | Default false, see "Location" |
+| `sort` | `DISTANCE`, `PRICE`, `NEWEST`, `RELEVANCE` |
+| `page`, `size` | Page from 0, size 1 to 50, default 20 |
+
+### Defaults and limits
+- `size` above 50 (or 0, or a negative page) is **rejected: 400 `VALIDATION_FAILED`** (no silent clamp, like the provider course list in doc 16). `page` at most 10000.
+- Lists have a length cap (for example 50 ids); `age` 0..120, `grade` 1..13, `lat` -90..90, `lng` -180..180, `radiusKm` 0.1..50 (default **10**), `days` 1..7; a bad value, a bad enum or a bad date is 400 (`VALIDATION_FAILED`).
+- `lat` without `lng` (or the reverse): 400 `LOCATION_INCOMPLETE`. `radiusKm` without a point is ignored.
+- A maximum smaller than its minimum (price, sessions, hours, dates): 400 `INVALID_RANGE`.
+- Default sort: `DISTANCE` with `lat` / `lng`, otherwise `NEWEST`. **`DISTANCE` without a point: 400 `SORT_NEEDS_LOCATION`. `RELEVANCE` without `q`: 400 `SORT_NEEDS_QUERY`** (decided: an error is clearer than a silent fallback).
+- Ties are broken by newest publication, then id, so paging is stable. Nothing is paid or featured: there is no placement.
+
+## Location
+
+1. **Near me**: `lat`, `lng`, `radiusKm` (PostGIS `ST_DWithin` on the geography of the venue, GiST index). Only courses with a venue (`locationMode = VENUE`) can match.
+2. **Chosen place**: `neighborhoodId`, `districtId`, `cityId` (all given ones must hold). Venue courses match by their venue's place. In addition, **"at the client's home" and "outdoors" courses** (no venue) match by the **service areas** of their provider (district or city; not by `neighborhoodId`, not near me).
+3. **Online and "to be agreed"** courses have no place. In a location search (near me or chosen place) they are **left out unless `includeOnline=true`**, which adds `ONLINE` and `TO_BE_AGREED` courses (sorted last by distance, with no distance). Home-visit and outdoors courses are never added this way.
+4. `online=true` returns only `ONLINE` courses and ignores all place parameters.
+5. Without any place parameter nothing is excluded.
+
+## Text search (`q`)
+
+- Every word (at most 6, split on spaces) must match at least one of: course name, hand-typed branch name, **provider name**, branch name (Turkish and English), sub-branch names of the course, or a **branch alias** (aliases of the course's branch, and of its sub-branches).
+- **Turkish-insensitive**: both sides are folded: `İ I ı` to `i`, `Ş ş` to `s`, `Ğ ğ` to `g`, `Ü ü` to `u`, `Ö ö` to `o`, `Ç ç` to `c` (also `â î û`), then lower-cased. So "kisisel", "KİŞİSEL" and "Kişisel" are the same. Java (`Text.fold`) and SQL (`fold_tr`, migration V11) give the same result; `FoldTest` checks this. The replacement runs before lower-casing, so it does not depend on the locale of the server or database.
+- Matching is a "contains" match per word. The words are bound parameters; the characters `%`, `_` and the backslash are **escaped, so they are literal** (`%` finds nothing instead of everything). The SQL text is built from fixed fragments only.
+- `sort=RELEVANCE`: score of the whole phrase: course name starts with it 4, contains it 3, branch / sub-branch / alias contains it +2, provider name contains it +1; ties newest first.
+- Trigram GIN indexes on `fold_tr(...)` serve the "contains" searches.
+
+## Price (monthly equivalent)
+
+The card always shows the **real** price and billing period (`priceAmount`, `billingPeriod`, `currency`). `minPrice`, `maxPrice` and `sort=PRICE` use `monthlyPrice` (also on the card, 2 decimals):
+
+| Billing period | Monthly equivalent |
+|---|---|
+| free | 0 (`monthlyPrice` is null on the card, but free courses sort first and match `maxPrice`) |
+| `MONTHLY` | the price |
+| `YEARLY` | price / 12 |
+| `PER_SESSION` | price x sessions per week (schedule slots) x 52/12 |
+| `PER_TERM`, `ONE_TIME` | price / months between `startDate` and `endDate`, at least 1 month (a month is 365.25/12 days). **Only for seasonal and fixed-duration courses** |
+
+**No conversion is possible** for `PER_TERM` / `ONE_TIME` on an all-year course (no dates): `monthlyPrice` is null, the course **never matches `minPrice` / `maxPrice`** and comes **last** in `sort=PRICE`. It still appears in searches without a price bound.
+
+## Result card (`CourseCardResponse`)
+
+`id, name, type, lessonFormat, provider {id, name, type}, branch {id, slug, nameTr, nameEn}, customBranchName, subBranches [..], locationMode, online, cityName, districtName, neighborhoodName, distanceKm, ageMin, ageMax, gradeMin, gradeMax, allGradeLevels, gender, schedule [{dayOfWeek, startTime, endTime}], sessionsPerWeek, hoursPerWeek, free, priceAmount, currency, billingPeriod, monthlyPrice, periodType, startDate, endDate, capacity, acceptingApplications, level, badges {tryoutRequired, freeTrial, para, inclusive, disabilityApproach, wheelchairAccessible, healthWarning}, publishedAt`.
+
+- `gender` only for sports courses (null otherwise). `capacity` is the total, there is no "remaining" number. `badges.healthWarning` says that warnings exist; the text is on the course page.
+- `distanceKm` is the straight-line distance, **rounded to 0.1 km** (also used for sorting), null without a point or without a venue. Empty values are `null`.
+- The course page (`PublicCourseResponse`) adds: `description, adaptationsText, companionAllowed, disabilityTypes, disabilityOtherText, healthWarnings, healthReportRequired, equipment*, hasOtherFees, otherFees (names), priceNotes, instructorCount, instructorNames, venueAccessibility {feature: yes / no}, otherAccessibilityText`.
+- The provider card: `id, name, providerType, shortDescription (200 characters), places [..up to 5 districts], publishedCourseCount, worksWithDisabilities, disabilityApproach`. The provider page adds the profile fields the provider wrote for the public (`description, website, socialLinks, workingHoursText, age range, activitiesText, activeAthleteCount, disability fields, staffExperienceText`), `venues` (place only, accessibility answers) and `serviceAreas`.
+
+## Visibility and privacy (the important part)
+
+One place defines it: `PublicVisibility`, included in every public query.
+
+- A course is public only while its status is **`PUBLISHED`**. `DRAFT` and `ARCHIVED` are never returned; a deleted course has no row.
+- A provider is public only while it has **at least one manager whose account is `ACTIVE`**. The provider table has no status of its own, so a "suspended" provider is one whose managers are all `DISABLED`, and a provider without any manager is hidden too. Its courses disappear with it, from search, the course page and the provider page, and return when a manager is active again. A deleted provider has no row.
+- The 404 for a hidden course / provider is **identical** to the 404 for an id that does not exist.
+- **Never returned:** emails and phone numbers of anyone (the provider's own `phone` and `email` too, see below), key people, members, account ids, invitations, internal fields (`status`, `version`, plan), the **street address** (`addressLine`), the venue label, and the **coordinates** of a venue. The data model has no "hide my address" setting, so the default is "never expose it" in step 5: cards and pages show **neighbourhood, district and city names** and the rounded distance. (Rounding does not stop someone who queries from many chosen points from narrowing a venue down; that is accepted because the venue's district is public anyway, and the rate limit slows it.)
+- Every response is checked in `PublicSearchPrivacyTest` by searching the raw JSON for seeded secrets.
+
+## Rate limits
+
+Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 120 per minute** (`search-per-ip`, course and provider search share it), **public pages 300 per minute** (`public-read-per-ip`), window `public-read-window` (1 minute). Over the limit: 429 `TOO_MANY_REQUESTS` with `Retry-After`.
+
+## Performance
+
+`V11` adds: the function `fold_tr`, trigram indexes on `fold_tr(name)` of course, provider, branch, sub-branch and alias (and `custom_branch_name`), partial indexes on published courses `(type, branch_id)` and `(published_at desc, id)`, `provider(provider_type)`, `course_disability_type(disability_type, course_id)`. The GiST indexes on `location.geo` and `district.centroid` and the foreign key indexes already exist (V1). A page of results costs **4 queries** (cards, count, sub-branches of the page, schedule slots of the page); the detail page about 5. Native parameterised SQL (`NamedParameterJdbcTemplate`), conditions added only for the filters given. Not benchmarked on a large data set yet.
+
+## Error codes
+
+| Status | Codes |
+|---|---|
+| 400 | `VALIDATION_FAILED` (a bad number, enum, date, size, text longer than 100 characters), `LOCATION_INCOMPLETE`, `SORT_NEEDS_LOCATION`, `SORT_NEEDS_QUERY`, `INVALID_RANGE`, `INVALID_REQUEST` (bad id in the path) |
+| 404 | `COURSE_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
+| 429 | `TOO_MANY_REQUESTS` |
+
+## Filters in doc 04 that are not supported
+
+- **None are missing** from the table in doc 04. Notes on how some are read: "Free / paid" and "Price range (+ billing period)": the billing period is not a filter, prices are compared as monthly equivalents; "Venue accessibility" uses AND; "Wheelchair-accessible venue" is the step-free-access answer; "Disability type" is the course's list.
+- Not available because the data does not exist: provider **images / logos** (images step), **reviews and ratings** (so no rating sort), **exact address and map pins** (no address visibility setting yet), **provider phone / email** on public pages (see below), applicant height and weight, "remaining places".
+
+## Decisions made where the docs were silent
+
+- Paths: `/courses/search`, `/courses/{id}/public`, `/providers/search`, `/providers/{id}/public` (the `/public` suffix keeps them apart from the provider-scoped routes of doc 16).
+- **Provider contact data is not public in step 5.** Doc 02 says the course page shows the provider's phone / email; the `phone` and `email` columns are the provider's contact, but they can be an individual teacher's personal number, and anonymous scraping is a KVKK risk. They are left out until the owner decides (for example "contact" shown to logged-in users, with a rate limit). Adding them later is one field.
+- `size` above 50 is a 400, `RELEVANCE` without `q` is a 400, `DISTANCE` without a point is a 400.
+- `gender=ALL` means no filter; a sports-only filter (`para`, `tryoutRequired`) restricts results to sports courses.
+- Unknown query parameters are ignored.
+- Price conversion factors as in the price table (52/12 weeks per month, term length from the course dates).
+
+## Deferred
+- Provider contact on public pages, images, reviews, the map / exact address (with a visibility setting per location), "featured" placement (not planned), search history / `search_log`, saved searches, `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances.

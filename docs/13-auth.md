@@ -111,6 +111,7 @@ In memory, fixed windows, **one instance only** (counters reset on restart and a
 | password reset request: per IP / per email | 10 / 5 per hour |
 | sign-up: per IP | 10 per hour |
 | refresh: per IP | 120 per minute |
+| public search (course and provider search): per IP | 120 per minute (`search-per-ip`); public course / provider pages 300 per minute (`public-read-per-ip`), see [doc 18](18-api-search.md) |
 | password hashing concurrency | 3, wait 300 ms, then 503 |
 
 Password change counts against the login limits. Accounts are never locked: the limit only slows down.

@@ -1,0 +1,22 @@
+meta {
+  name: Course public page
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/courses/{{publicCourseId}}/public
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The public page of a published course (run "Course search" first, it stores publicCourseId). No token needed.
+  404 COURSE_NOT_FOUND for a draft, archived or unknown course, or one of an inactive provider: the answer is the same for all of them.
+}

@@ -1,0 +1,31 @@
+meta {
+  name: Course search chosen place
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/courses/search
+  body: none
+  auth: none
+}
+
+params:query {
+  districtId: {{districtId}}
+  ~cityId: {{cityId}}
+  ~includeOnline: true
+  ~online: true
+  ~wheelchairAccessible: true
+  ~acceptingApplications: true
+  size: 20
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Without location permission: pick a district or city (run "05 Reference data / Cities" and "Districts of a city" first; they store cityId and districtId). online=true returns only online courses.
+}

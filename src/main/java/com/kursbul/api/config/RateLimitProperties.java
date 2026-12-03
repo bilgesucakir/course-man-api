@@ -25,5 +25,8 @@ public record RateLimitProperties(
         @DefaultValue("1m") Duration refreshWindow,
         @DefaultValue("3") int hashConcurrency,
         @DefaultValue("300ms") Duration hashWait,
-        @DefaultValue("100000") int maxTrackedKeys) {
+        @DefaultValue("100000") int maxTrackedKeys,
+        @DefaultValue("120") int searchPerIp,
+        @DefaultValue("300") int publicReadPerIp,
+        @DefaultValue("1m") Duration publicReadWindow) {
 }

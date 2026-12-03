@@ -1,0 +1,32 @@
+meta {
+  name: Course search near me
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/courses/search
+  body: none
+  auth: none
+}
+
+params:query {
+  lat: 40.99
+  lng: 29.03
+  radiusKm: 10
+  ~includeOnline: true
+  ~types: SPORTS
+  ~sort: DISTANCE
+  size: 20
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Courses within radiusKm (default 10, max 50) of a point (example: Kadikoy), nearest first (the default sort with a point). distanceKm on the card is rounded to 0.1 km. Online and "to be agreed" courses are left out unless includeOnline=true (they come last, without a distance).
+  The exact address and coordinates of a venue are never returned.
+}
