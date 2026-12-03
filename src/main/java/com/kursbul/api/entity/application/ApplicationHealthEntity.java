@@ -32,10 +32,10 @@ public class ApplicationHealthEntity extends AbstractEntity<UUID> {
     @OnDelete(action = OnDeleteAction.CASCADE)
     private ApplicationEntity application;
 
-    @Column(name = "height_cm", nullable = false)
+    @Column(name = "height_cm")
     private Short heightCm;
 
-    @Column(name = "weight_kg", nullable = false, precision = 5, scale = 1)
+    @Column(name = "weight_kg", precision = 5, scale = 1)
     private BigDecimal weightKg;
 
     @Column(name = "has_support_needs", nullable = false)

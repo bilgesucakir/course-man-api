@@ -340,13 +340,16 @@ public class ApplicationService {
         }
     }
 
-    /** Height, weight and support needs: required for SPORTS, refused for every other type. */
+    /**
+     * SPORTS: height, weight and the support-needs answer are required. Every other type: the block is optional and may
+     * only hold support needs (height and weight are SPORTS only).
+     */
     private static void checkHealth(HealthRequest health, boolean sports) {
-        if (sports && health == null) {
+        if (sports && (health == null || health.heightCm() == null || health.weightKg() == null)) {
             throw bad("HEALTH_REQUIRED", "Height, weight and the support-needs answer are required for sports courses.");
         }
-        if (!sports && health != null) {
-            throw bad("HEALTH_SPORTS_ONLY", "Height, weight and support needs are only asked for sports courses.");
+        if (!sports && health != null && (health.heightCm() != null || health.weightKg() != null)) {
+            throw bad("BODY_MEASURES_SPORTS_ONLY", "Height and weight are only asked for sports courses.");
         }
         if (health != null && !Boolean.TRUE.equals(health.hasSupportNeeds()) && Text.trimToNull(health.supportNeedsText()) != null) {
             throw bad("SUPPORT_NEEDS_TEXT_WITHOUT_NEEDS", "Describe support needs only when the answer is yes.");
@@ -356,7 +359,7 @@ public class ApplicationService {
     private void saveHealth(ApplicationEntity a, HealthRequest h) {
         ApplicationHealthEntity row = new ApplicationHealthEntity();
         row.setApplication(a);
-        row.setHeightCm(h.heightCm().shortValue());
+        row.setHeightCm(h.heightCm() == null ? null : h.heightCm().shortValue());
         row.setWeightKg(h.weightKg());
         row.setHasSupportNeeds(h.hasSupportNeeds());
         String text = Text.trimToNull(h.supportNeedsText());
