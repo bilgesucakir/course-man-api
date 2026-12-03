@@ -6,6 +6,16 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 
 - **Organizations (maybe later, noted 2026-12-03):** the owner may add "organizations". Not designed yet. To clarify: a group above several providers (e.g. a federation or a chain with several branches, each its own provider), or a new provider type (association / foundation, *dernek / vakıf*)? Today one manager account = one provider (Q-DM1), so an organization layer would need its own table and permissions.
 
+### Provider membership (üyelik), open points (noted 2026-12-03)
+
+Decisions so far are under "Decided in this round" (Q50–Q53, Q55). Still open:
+
+- **Q54. Plan split:** the proposed Bireysel / Kurum feature table (Q53) is a draft. Confirm the limits (e.g. 5 active courses for Bireysel) and what is included vs a paid extra (featured placement).
+- **Q56. Free period:** how long (e.g. 3 months), for whom (every new provider, or the first N "founding" providers), and what happens when it ends without payment (courses go unpublished, data kept).
+- **Q57. Municipalities:** free, or a contract plan switched on by an admin (they can't buy through app stores).
+- **Q58. Owner change:** the membership belongs to the provider but is paid by one person's store account. What happens when ownership is handed over or the payer leaves.
+- **Q59. Apple's organisation exception:** Apple allows outside payment for software sold directly to organisations (guideline 3.1.3(c)). Kurum memberships *might* qualify; Apple decides at review. Check before relying on it.
+
 ### Open since the five course types (noted 2026-12-03)
 
 Written for sports first; these were **not decided** for the other types, so the docs keep the sports rule and this list asks.
@@ -19,6 +29,26 @@ Written for sports first; these were **not decided** for the other types, so the
 ## Decided in this round
 
 - ✅ **Product name (decided 2026-12-03):** Kursbul. Domain `kursbul.app` (Cloudflare Registrar).
+- ✅ **Q50. Free period (decided 2026-12-03):** providers start with a free period, so supply can grow before users arrive. Length and rules: Q56.
+- ✅ **Q51. Web for everyone (decided 2026-12-03):** the web app serves users too, not only providers: at least public course / provider pages and search, so Google finds courses and links shared on WhatsApp open without an app.
+- ✅ **Q52. Web for all providers (decided 2026-12-03):** every provider can use the web panel, whatever the plan. Plans differ by **features and limits** (checked on the server through `plan_entitlement`), never by platform: the server cannot reliably tell a web request from an app request, so "web only for the expensive plan" could not be enforced.
+- ✅ **Q53. Two paid plans, draft (2026-12-03):** **Bireysel** (individual tutor / coach) and **Kurum** (club, school, dershane, studio); default by provider type (`INDIVIDUAL` → Bireysel, `CLUB` / `SCHOOL` → Kurum), upgrade possible. Draft split:
+
+  | Feature (key) | Bireysel | Kurum |
+  |---|---|---|
+  | Provider page, courses, applications, chat | ✅ | ✅ |
+  | `MAX_COURSES` (active) | limited, e.g. 5 | unlimited |
+  | `MAX_MANAGERS` | 1 (owner) | owner + staff, e.g. 10 |
+  | Locations | 1 venue + service areas | several branches |
+  | Announcements | ✅ | ✅ |
+  | `COURSE_SPACE_EVENTS` | – or limited | ✅ |
+  | Basic stats (views, applications) | ✅ | ✅ |
+  | `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS` | – | ✅ |
+  | `EXPORT_EXCEL`, `REPORT_PDF` | – | ✅ |
+  | `FEATURED_PLACEMENT` | paid extra | included or paid extra |
+
+  **Paywall rule:** a provider can sign up, build the provider page and prepare courses as drafts for free; **publishing** (and receiving applications) needs an active membership or the free period. On the web this is a screen "To publish, get your membership" with App Store / Google Play buttons (and a QR code on desktop). Users never see it: users never pay.
+- ✅ **Q55. Where the membership is sold:** **only in the app** (App Store + Google Play, decided 2026-12-03); the web shows "get your membership in the app". Reason: the owner plans to use the GVK mükerrer 20/B income tax exemption for mobile app developers, which covers earnings through app stores (exemption certificate from the tax office, a separate bank account, 15% withholding as final tax; 2026 limit reported as 5.3 million TL). Web sales through a payment provider are most likely **outside** that exemption and would need a registered business; confirm with an accountant before adding them. No web sales.
 
 - ✅ **Q6b. Events:** a combined "Upcoming events" list in Kurslarım, across all the user's courses.
 - ✅ **Q4b. Manager levels:** the owner edits everything. Staff can add, edit and delete courses (and handle their applications, spaces and chats).
@@ -30,7 +60,7 @@ Written for sports first; these were **not decided** for the other types, so the
 
 ## Product
 
-- ⏸ **Q2. Provider pricing / payments:** deferred. Feature gating per plan is built in from the start (doc 08).
+- ⏸ **Q2. Provider pricing / payments:** prices still deferred. Direction decided 2026-12-03 (Q50–Q53): free period first, then Bireysel / Kurum memberships bought in the App Store / Google Play (only in the app: Q55). Feature gating per plan is built in from the start (doc 08).
 - ✅ **Q1. Mobile apps:** one app per platform. The account type decides the experience.
 - ✅ **Q3. Guests:** no. Search and all pages need login. (⚠️ Risks: App Store guideline 5.1.1, and no Google indexing.)
 - ✅ **Q4. Roles:** one account is either a user or a provider manager. A provider can have several managers (levels: see Q4b).
