@@ -217,6 +217,53 @@ class PublicSearchPrivacyTest extends SearchTestBase {
         assertThat(jdbc.queryForObject("select name from course where id = ?::uuid", String.class, visibleCourse)).isEqualTo(TAG + " Gorunen Kurs");
     }
 
+    // ---------------------------------------------------------------- beacons (doc 22)
+
+    private MvcResult beacon(String courseId, String event, String body) throws Exception {
+        return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/courses/" + courseId + "/events/" + event)
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    }
+
+    private long counterRows(String courseId) {
+        return jdbc.queryForObject("select count(*) from course_daily_counter where course_id = ?::uuid", Long.class, courseId);
+    }
+
+    @Test
+    void beaconsWorkWithoutATokenForTheVisibleCourseOnly() throws Exception {
+        assertThat(beacon(visibleCourse, "contact-tap", "{\"kind\":\"PHONE\"}").getResponse().getStatus()).isEqualTo(204);
+        assertThat(beacon(visibleCourse, "apply-start", "").getResponse().getStatus()).isEqualTo(204);
+        assertThat(counterRows(visibleCourse)).isGreaterThanOrEqualTo(1);
+
+        MvcResult missing = beacon(UUID.randomUUID().toString(), "apply-start", "");
+        assertThat(missing.getResponse().getStatus()).isEqualTo(404);
+        assertThat(read(missing.getResponse().getContentAsString(), "$.code")).isEqualTo("COURSE_NOT_FOUND");
+        for (String hidden : List.of(draftCourse, archivedCourse, disabledProviderCourse, orphanProviderCourse)) {
+            for (String event : List.of("contact-tap", "apply-start")) {
+                MvcResult r = beacon(hidden, event, "{\"kind\":\"EMAIL\"}");
+                assertThat(r.getResponse().getStatus()).as(event + " " + hidden).isEqualTo(404);
+                assertThat(r.getResponse().getContentAsString()).isEqualTo(missing.getResponse().getContentAsString());
+            }
+            assertThat(counterRows(hidden)).as("no counter row for " + hidden).isZero();
+        }
+        // A bad kind is a 400, nothing is counted.
+        assertThat(beacon(visibleCourse, "contact-tap", "{\"kind\":\"CARRIER_PIGEON\"}").getResponse().getStatus()).isEqualTo(400);
+        assertThat(beacon(visibleCourse, "contact-tap", "{}").getResponse().getStatus()).isEqualTo(400);
+    }
+
+    @Test
+    void beaconsAreWriteOnlyAndOtherMethodsNeedAToken() throws Exception {
+        for (String event : List.of("contact-tap", "apply-start")) {
+            String url = "/api/v1/courses/" + visibleCourse + "/events/" + event;
+            assertThat(status(url)).as("GET " + url).isEqualTo(401);
+            for (HttpMethod method : List.of(HttpMethod.PUT, HttpMethod.DELETE, HttpMethod.PATCH)) {
+                MvcResult r = mvc.perform(request(method, url).contentType(MediaType.APPLICATION_JSON).content("{}")).andReturn();
+                assertThat(r.getResponse().getStatus()).as(method + " " + url).isEqualTo(401);
+            }
+        }
+        // An answer carries nothing but the status.
+        assertThat(beacon(visibleCourse, "apply-start", "").getResponse().getContentAsString()).isEmpty();
+    }
+
     @Test
     void therestOfTheApiStillNeedsAToken() throws Exception {
         List<String> urls = List.of(
@@ -233,6 +280,10 @@ class PublicSearchPrivacyTest extends SearchTestBase {
                 "/api/v1/courses",
                 "/api/v1/courses/search/extra",
                 "/api/v1/courses/" + visibleCourse + "/public/extra",
+                "/api/v1/courses/" + visibleCourse + "/events/contact-tap",
+                "/api/v1/courses/" + visibleCourse + "/events/apply-start",
+                "/api/v1/providers/" + providerId + "/stats/overview",
+                "/api/v1/providers/" + providerId + "/activity",
                 "/api/v1/providers/" + providerId + "/public/extra",
                 "/api/v1/something-else");
         for (String url : urls) {

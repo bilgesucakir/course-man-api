@@ -50,7 +50,10 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/search"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/*/public"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/providers/search"),
-                PATHS.matcher(HttpMethod.GET, "/api/v1/providers/*/public"));
+                PATHS.matcher(HttpMethod.GET, "/api/v1/providers/*/public"),
+                // Anonymous funnel beacons of the public course page (doc 22): POST only, these two exact paths.
+                PATHS.matcher(HttpMethod.POST, "/api/v1/courses/*/events/contact-tap"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/courses/*/events/apply-start"));
     }
 
     /** Allowed for a logged-in account whose email is not verified yet. Everything else needs EMAIL_VERIFIED. */

@@ -1,0 +1,27 @@
+meta {
+  name: Beacon contact tap
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/courses/{{publicCourseId}}/events/contact-tap
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "kind": "PHONE"
+  }
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Public, no token. Counts one contact tap on a public course (run Course search first, it stores publicCourseId). 204 without a body; 404 COURSE_NOT_FOUND for anything not public; limited to 60 per minute per IP.
+}

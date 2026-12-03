@@ -219,6 +219,9 @@ public class CourseService {
             throw invalidState(c.getStatus() == CourseStatus.ARCHIVED
                     ? "An archived course cannot be published. Duplicate it instead." : "The course is already published.");
         }
+        if (c.getAdminHoldAt() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_ON_ADMIN_HOLD", "An admin took this course down. It can be published again after the admin releases it.");
+        }
         ProviderResponse.Completeness completeness = providers.completeness(providerId);
         if (!completeness.complete()) {
             throw new ApiException(HttpStatus.CONFLICT, "PROVIDER_INCOMPLETE",
@@ -629,6 +632,6 @@ public class CourseService {
                 Boolean.TRUE.equals(c.getEquipmentBuy()), Boolean.TRUE.equals(c.getEquipmentRent()), c.getEquipmentDescription(),
                 c.getEquipmentCostNote(), Boolean.TRUE.equals(c.getHasOtherFees()), fees, c.getCapacity(),
                 Boolean.TRUE.equals(c.getAcceptingApplications()), c.getInstructorCount(), c.getInstructorNames(),
-                c.getPublishedAt(), c.getCreatedAt(), c.getUpdatedAt());
+                c.getAdminHoldAt() != null, c.getAdminHoldNote(), c.getPublishedAt(), c.getCreatedAt(), c.getUpdatedAt());
     }
 }

@@ -1,0 +1,25 @@
+meta {
+  name: Suspend account
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/accounts/{{targetAccountId}}/suspend
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Abuse, see report." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Status DISABLED, every session revoked, login refused (403 ACCOUNT_DISABLED). 409 ADMIN_ACCOUNT_PROTECTED for an admin account, also your own.
+}

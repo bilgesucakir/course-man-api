@@ -1,0 +1,21 @@
+meta {
+  name: Beacon apply start
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/courses/{{publicCourseId}}/events/apply-start
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Public, no token. Counts one start of the application form on a public course. 204 without a body; 404 COURSE_NOT_FOUND for anything not public.
+}

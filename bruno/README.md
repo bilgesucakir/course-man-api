@@ -1,6 +1,6 @@
 # Kursbul API: Bruno collection
 
-A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`, chat and reports in `11 Chat and reports`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`, chat and reports in `11 Chat and reports`, provider stats, activity history and the public beacons in `12 Stats and activity`, platform admin tools in `13 Admin`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
 
 ## Setup
 
@@ -97,6 +97,26 @@ User side (any verified account, self only; admins get 403): `Start conversation
 Provider side (environment **local-provider**, OWNER or STAFF; admins get 403): `Provider start conversation from application` (only for an active application, or to reuse an existing thread), `Provider list conversations`, `Provider get conversation`, `Provider conversation messages`, `Provider reply`, `Provider mark conversation read`, `Provider block user`, `Provider unblock user`. To try both sides, log in as the user, start a thread, then switch to the provider environment (the thread id is the same value: copy `conversationId` into `providerConversationId`, or run `Provider list conversations`).
 
 Details: `docs/21-api-chat-and-reports.md`.
+
+## Stats and activity (12 Stats and activity)
+
+No new entries in `environments/*.bru`. Variables used: `providerId` (your own provider, set by hand or by `06 Providers`), `courseId` (one of its courses, optional filter), `publicCourseId` (stored by `08 Search / Course search`, used by the beacons).
+
+Provider side (environment **local-provider**, OWNER or STAFF; a manager of another provider and admins get 403): `Stats overview`, `Stats funnel`, `Stats applications`, `Stats who applies`, `Stats demand` and `Activity history`. Optional query parameters are in each request's docs: `from` / `to` (default last 30 days, max 400 days), `type`, `lessonFormat`, `courseId` (a foreign course is 404), and for the history `targetType`, `targetId`, `actorKind`, `page`, `size`. Counts of 1 to 4 people are merged or hidden (`count: null`, `suppressed: true`).
+
+Public (no token): `Beacon contact tap` and `Beacon apply start` count one tap or one start on a public course (204, 404 for anything not public, 60 per minute per IP). Searching and opening a public course page are counted anonymously as well (impressions, page views, one `search_log` row without the search text).
+
+Details: `docs/22-api-stats-and-activity.md`.
+
+## Admin (13 Admin)
+
+No new entries in `environments/*.bru`, and no admin token is stored anywhere in the repository. An admin account cannot be created through the API: make one by hand as described in `docs/setup/admin-account.md` (sign up, verify the email, then the database owner changes the account type with SQL). To use this folder, put **that admin account's** email and password into the `email` and `password` variables of your local environment in Bruno (on your machine only) and run `01 Auth / Login`: the `accessToken` it stores is the admin token for every request here. Any other account gets 403.
+
+Runtime variables, set by the scripts or by you in Bruno's variables tab (never in a committed file): `reportId` (stored by `Report queue`), `reportTargetId` (stored by `Report detail`; copy it into `providerId`, `courseId` or `messageId` according to the report's `targetType`), `providerId`, `courseId`, `messageId`, `targetAccountId` (stored by `Find account by email`; or copy the reporter's id from a report), `lookupEmail` (the exact email to look up).
+
+Reports: `Report queue`, `Report detail`, `Resolve report`, `Dismiss report` (closing never acts on the target). Actions: `Deactivate provider`, `Activate provider`, `Suspend account`, `Reactivate account`, `Unpublish course` (puts the course on admin hold), `Release course hold`, `Remove message` (all take an optional `note`, at most 500 characters, no personal data; the note of a provider or course action is shown to that provider's team). Reading: `Activity log`, `Find account by email`, `Get account`, `Get provider`. Single views and every action are written to the activity log. Admin routes are limited to 120 requests a minute per admin account.
+
+Details: `docs/23-api-admin.md`.
 
 ## Google and Apple tokens
 

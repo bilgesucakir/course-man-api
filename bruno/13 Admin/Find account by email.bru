@@ -1,0 +1,29 @@
+meta {
+  name: Find account by email
+  type: http
+  seq: 12
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/accounts/lookup
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "email": "{{lookupEmail}}" }
+}
+
+script:post-response {
+  if (res.status === 200) { bru.setVar("targetAccountId", res.body.account.id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Exact email only, sent in the body (never in the URL). No search or listing. Set the lookupEmail variable yourself in Bruno's variables tab (never in a committed file). Logged. Stores the account id as targetAccountId.
+}

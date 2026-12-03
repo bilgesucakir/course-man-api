@@ -1,0 +1,21 @@
+meta {
+  name: Stats applications
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/stats/applications
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Applications by status, acceptance rate, rejection reasons, active students per course, retention by month, response time and chat reply time, tryout numbers (sports courses with tryouts only).
+}

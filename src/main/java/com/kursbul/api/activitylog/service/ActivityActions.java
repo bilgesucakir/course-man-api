@@ -48,6 +48,22 @@ public final class ActivityActions {
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
 
+    // Admin actions and views (doc 23). Every one has actor_role ADMIN.
+    public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
+    public static final String ADMIN_REPORT_VIEWED = "ADMIN_REPORT_VIEWED";
+    public static final String ADMIN_REPORT_RESOLVED = "ADMIN_REPORT_RESOLVED";
+    public static final String ADMIN_REPORT_DISMISSED = "ADMIN_REPORT_DISMISSED";
+    public static final String ADMIN_ACCOUNT_LOOKUP = "ADMIN_ACCOUNT_LOOKUP";
+    public static final String ADMIN_ACCOUNT_VIEWED = "ADMIN_ACCOUNT_VIEWED";
+    public static final String ADMIN_PROVIDER_VIEWED = "ADMIN_PROVIDER_VIEWED";
+    public static final String ADMIN_PROVIDER_DEACTIVATED = "ADMIN_PROVIDER_DEACTIVATED";
+    public static final String ADMIN_PROVIDER_ACTIVATED = "ADMIN_PROVIDER_ACTIVATED";
+    public static final String ADMIN_ACCOUNT_SUSPENDED = "ADMIN_ACCOUNT_SUSPENDED";
+    public static final String ADMIN_ACCOUNT_REACTIVATED = "ADMIN_ACCOUNT_REACTIVATED";
+    public static final String ADMIN_COURSE_UNPUBLISHED = "ADMIN_COURSE_UNPUBLISHED";
+    public static final String ADMIN_COURSE_HOLD_RELEASED = "ADMIN_COURSE_HOLD_RELEASED";
+    public static final String ADMIN_MESSAGE_REMOVED = "ADMIN_MESSAGE_REMOVED";
+
     public static final String TARGET_ACCOUNT = "ACCOUNT";
     public static final String TARGET_PROVIDER = "PROVIDER";
     public static final String TARGET_LOCATION = "LOCATION";

@@ -1,0 +1,21 @@
+meta {
+  name: Stats overview
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/stats/overview
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Per course: applications, current statuses, rejected by reason, left or removed, page views, popularity rank. Optional query: from, to (default last 30 days, max 400), type, lessonFormat, courseId (a foreign course is 404). OWNER or STAFF of the provider only; admins get 403.
+}

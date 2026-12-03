@@ -1,0 +1,21 @@
+meta {
+  name: Stats demand
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/stats/demand
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  What families near the provider search for (nightly summary): top branches, age bands, unmet demand, peak days, accessibility share, price context. Small counts are hidden; no grand totals.
+}

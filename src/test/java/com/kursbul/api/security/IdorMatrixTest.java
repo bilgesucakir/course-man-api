@@ -271,7 +271,18 @@ class IdorMatrixTest extends ProviderTestBase {
                         "{\"version\":0,\"tryoutAt\":\"2099-01-01T10:00:00Z\",\"tryoutPlace\":\"Intruder hall\"}", true),
                 new Route("POST application/accept", "POST", p + "/applications/{app}/accept", "{\"version\":0}", true),
                 new Route("POST application/reject", "POST", p + "/applications/{app}/reject", "{\"version\":0}", true),
-                new Route("POST application/remove", "POST", p + "/applications/{app}/remove", "{\"version\":0}", true));
+                new Route("POST application/remove", "POST", p + "/applications/{app}/remove", "{\"version\":0}", true),
+                new Route("GET stats overview", "GET", p + "/stats/overview", null),
+                new Route("GET stats funnel", "GET", p + "/stats/funnel", null),
+                new Route("GET stats applications", "GET", p + "/stats/applications", null),
+                new Route("GET stats who-applies", "GET", p + "/stats/who-applies", null),
+                new Route("GET stats demand", "GET", p + "/stats/demand", null),
+                new Route("GET stats overview of a course", "GET", p + "/stats/overview?courseId={course}", null, true),
+                new Route("GET stats funnel of a course", "GET", p + "/stats/funnel?courseId={course}", null, true),
+                new Route("GET stats applications of a course", "GET", p + "/stats/applications?courseId={course}", null, true),
+                new Route("GET stats who-applies of a course", "GET", p + "/stats/who-applies?courseId={course}", null, true),
+                new Route("GET activity", "GET", p + "/activity", null),
+                new Route("GET activity of a target", "GET", p + "/activity?targetId={course}", null, true));
     }
 
     private static String fill(String path, String providerId, Prov children, String memberAccountId) {
@@ -441,7 +452,7 @@ class IdorMatrixTest extends ProviderTestBase {
             expect(problems, "owner1", r, fill(r.path(), p1.id(), p2, p2.owner().accountId()), p1.owner().token(), 404, null, p2.markers());
             checked++;
         }
-        assertThat(checked).isEqualTo(24);
+        assertThat(checked).isEqualTo(29);
         assertThat(problems).isEmpty();
         assertThat(providerSnapshot(p2)).isEqualTo(before2);
         assertThat(providerSnapshot(p1)).isEqualTo(before1);

@@ -1,0 +1,21 @@
+meta {
+  name: Get provider
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/providers/{{providerId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The provider with the active switch, whether the public sees it, and its managers with names (no emails). Logged. providerId: set by hand or taken from a report detail.
+}

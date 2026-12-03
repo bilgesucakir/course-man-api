@@ -1,0 +1,21 @@
+meta {
+  name: Stats funnel
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/stats/funnel?granularity=WEEK
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Impressions, page views, contact taps, apply starts, applications and the rates, this period and the previous one, plus a WEEK or MONTH series. Optional query: from, to, type, lessonFormat, courseId.
+}

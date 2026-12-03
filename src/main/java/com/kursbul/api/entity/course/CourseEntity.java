@@ -212,6 +212,30 @@ public class CourseEntity extends AuditedEntity {
     @Column(name = "published_at")
     private Instant publishedAt;
 
+    /** Admin hold (V17): set by an admin takedown, blocks publishing until an admin releases it. Null = no hold. */
+    @Column(name = "admin_hold_at")
+    private Instant adminHoldAt;
+
+    /** Why the admin took the course down. Shown to the provider's team, never to the public. */
+    @Column(name = "admin_hold_note", length = 500)
+    private String adminHoldNote;
+
+    public Instant getAdminHoldAt() {
+        return adminHoldAt;
+    }
+
+    public void setAdminHoldAt(Instant adminHoldAt) {
+        this.adminHoldAt = adminHoldAt;
+    }
+
+    public String getAdminHoldNote() {
+        return adminHoldNote;
+    }
+
+    public void setAdminHoldNote(String adminHoldNote) {
+        this.adminHoldNote = adminHoldNote;
+    }
+
     @OneToMany(mappedBy = "course", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CourseScheduleSlotEntity> scheduleSlots = new ArrayList<>();
 

@@ -1,0 +1,25 @@
+meta {
+  name: Remove message
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/messages/{{messageId}}/remove
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Insult." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Replaces the message body with the marker [removed by admin]. The row stays. 409 MESSAGE_ALREADY_REMOVED.
+}

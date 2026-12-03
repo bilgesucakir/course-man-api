@@ -74,6 +74,8 @@ public record CourseResponse(
         boolean acceptingApplications,
         Short instructorCount,
         String instructorNames,
+        boolean onAdminHold,
+        String adminHoldNote,
         Instant publishedAt,
         Instant createdAt,
         Instant updatedAt) {
