@@ -1,0 +1,35 @@
+meta {
+  name: Provider search
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/search
+  body: none
+  auth: none
+}
+
+params:query {
+  q: spor
+  ~providerTypes: CLUB,SCHOOL
+  ~districtId: {{districtId}}
+  page: 0
+  size: 20
+}
+
+script:post-response {
+  if (res.body.items && res.body.items.length > 0) {
+    bru.setEnvVar("publicProviderId", res.body.items[0].id);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Active providers by name (Turkish-insensitive), type and place (a venue or a service area in the district or city). Name order. No phone or email is returned. The script stores the first result as "publicProviderId".
+}

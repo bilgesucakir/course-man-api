@@ -217,7 +217,7 @@ public class ProviderService {
             }
         }
         ProviderMemberRole myRole = access.roleOf(id, Caller.accountId()).orElse(null);
-        return new ProviderResponse(id, p.getVersion(), p.getProviderType(), p.getName(), p.getDescription(), p.getPhone(),
+        return new ProviderResponse(id, p.getVersion(), !Boolean.FALSE.equals(p.getActive()), p.getProviderType(), p.getName(), p.getDescription(), p.getPhone(),
                 p.getEmail(), p.getWebsite(), social, p.getWorkingHoursText(),
                 p.getAgeMin() == null ? null : p.getAgeMin().intValue(), p.getAgeMax() == null ? null : p.getAgeMax().intValue(),
                 p.getActivitiesText(), p.getActiveAthleteCount(), p.getWorksWithDisabilities(), p.getDisabilityApproach(), types,

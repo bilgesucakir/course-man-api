@@ -71,9 +71,14 @@ public abstract class ProviderTestBase extends AuthTestBase {
     protected static final String ALL_ANSWERS = "{\"STEP_FREE_ACCESS\":true,\"LIFT_OR_SINGLE_FLOOR\":false,\"ACCESSIBLE_TOILET\":true,"
             + "\"ACCESSIBLE_CHANGING_ROOM\":false,\"ACCESSIBLE_PARKING\":true}";
 
-    protected static String locationBody(int districtId, double lat, double lon, boolean primary, String accessibilityJson, Integer version) {
+    /** A neighbourhood of the district: the place is mandatory down to the neighbourhood. */
+    protected int anyNeighborhoodIn(int districtId) {
+        return jdbc.queryForList("select id from neighborhood where district_id = ? order by id limit 1", Integer.class, districtId).stream().findFirst().orElse(1);
+    }
+
+    protected String locationBody(int districtId, double lat, double lon, boolean primary, String accessibilityJson, Integer version) {
         return "{" + (version == null ? "" : "\"version\":" + version + ",") + "\"label\":\"Main hall\",\"addressLine\":\"Test Sokak 1\","
-                + "\"districtId\":" + districtId + ",\"latitude\":" + lat + ",\"longitude\":" + lon + ",\"primary\":" + primary
+                + "\"districtId\":" + districtId + ",\"neighborhoodId\":" + anyNeighborhoodIn(districtId) + ",\"latitude\":" + lat + ",\"longitude\":" + lon + ",\"primary\":" + primary
                 + (accessibilityJson == null ? "" : ",\"accessibility\":" + accessibilityJson) + "}";
     }
 

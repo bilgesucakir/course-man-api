@@ -2,7 +2,7 @@
 
 Filtering is the **most important part** of the user side. Users search **courses** (and can also browse providers), across all five course types (Spor, Sanat, Müzik, El İşi & Hobi, Eğitim).
 
-> **Status: to be built (API step 5).** What exists already: the reference data the filters need (types, categories, branches with aliases, lesson formats, disability types, cities / districts with centre points: [doc 14](14-api-reference-data.md)) and the course fields they filter on ([doc 16](16-api-courses.md)). Courses are not visible to users yet.
+> **Status: built (API step 5), see [doc 18](18-api-search.md)** for the endpoints, parameters, price normalisation, visibility and privacy rules. Everything in the filter table below is supported. Not built yet: provider contact data on public pages, images, reviews, exact address / map pins.
 
 ## Location
 

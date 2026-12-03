@@ -23,3 +23,5 @@ kursbul:
     refresh-per-ip: 100000
     hash-concurrency: 8
     hash-wait: 5s
+    search-per-ip: 100000
+    public-read-per-ip: 100000

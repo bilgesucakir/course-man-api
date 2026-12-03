@@ -33,7 +33,7 @@ public class SecurityConfig {
 
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
 
-    /** Public: no token needed. Includes Google / Apple sign-in and Apple's server-to-server notifications. */
+    /** Public: no token needed. Includes Google / Apple sign-in, Apple's server-to-server notifications and the public search routes. */
     private static RequestMatcher publicEndpoints() {
         return new OrRequestMatcher(
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/register"),
@@ -45,7 +45,12 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/social/complete"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple/notifications"),
-                PATHS.matcher(HttpMethod.GET, "/actuator/health"));
+                PATHS.matcher(HttpMethod.GET, "/actuator/health"),
+                // Public search and public pages (doc 18): read only, GET only.
+                PATHS.matcher(HttpMethod.GET, "/api/v1/courses/search"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/courses/*/public"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/providers/search"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/providers/*/public"));
     }
 
     /** Allowed for a logged-in account whose email is not verified yet. Everything else needs EMAIL_VERIFIED. */

@@ -37,7 +37,7 @@ public class LocationEntity extends AuditedEntity {
     @Column(name = "label", length = 100)
     private String label;
 
-    @Column(name = "address_line", nullable = false, length = 300)
+    @Column(name = "address_line", length = 300)
     private String addressLine;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
@@ -57,8 +57,19 @@ public class LocationEntity extends AuditedEntity {
     @Column(name = "is_primary", nullable = false)
     private Boolean primary = false;
 
+    @Column(name = "show_exact_address", nullable = false)
+    private Boolean showExactAddress = false;
+
     @Column(name = "other_accessibility_text", length = 500)
     private String otherAccessibilityText;
+
+    public Boolean getShowExactAddress() {
+        return showExactAddress;
+    }
+
+    public void setShowExactAddress(Boolean showExactAddress) {
+        this.showExactAddress = showExactAddress;
+    }
 
     public Integer getVersion() {
         return version;

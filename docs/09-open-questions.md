@@ -28,6 +28,9 @@ Written for sports first; these were **not decided** for the other types, so the
 
 ## Decided in this round
 
+- ✅ **Q60. Provider contact on public pages (decided 2026-12-03):** the provider's own `phone` and `email` are **public** on the provider page and in the provider block of the course page (cards carry none). Never a manager's or user's account data. The UI labels them as public contact details. Built in API step 5 (V12 follow-up, doc 18).
+- ✅ **Q61. Venue address and map (decided 2026-12-03):** the venue's place down to the **neighbourhood is mandatory**; street address and coordinates are **optional** (coordinates fall back to the district centre). A per-venue **`show_exact_address`** switch (default off; needs an address, else `ADDRESS_REQUIRED`) decides whether label, address and coordinates appear in public outputs. Distance stays rounded to 0.1 km. V12, docs 15 and 18.
+- ✅ **Q62. Provider status (decided 2026-12-03):** a `provider.active` boolean (default true) is ANDed with "has an ACTIVE manager" in public visibility; admins set it later (step 9), providers see it read-only. A richer status (pending / suspended) can replace it if needed. V12.
 - ✅ **Product name (decided 2026-12-03):** Kursbul. Domain `kursbul.app` (Cloudflare Registrar).
 - ✅ **Q50. Free period (decided 2026-12-03):** providers start with a free period, so supply can grow before users arrive. Length and rules: Q56.
 - ✅ **Q51. Web for everyone (decided 2026-12-03):** the web app serves users too, not only providers: at least public course / provider pages and search, so Google finds courses and links shared on WhatsApp open without an app.

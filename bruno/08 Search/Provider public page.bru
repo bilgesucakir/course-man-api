@@ -1,0 +1,22 @@
+meta {
+  name: Provider public page
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{publicProviderId}}/public
+  body: none
+  auth: none
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The public page of an active provider with its published courses as cards (newest first, at most 50). No token needed. No phone, email, key people or members.
+  404 PROVIDER_NOT_FOUND for an unknown or inactive provider. Careful: this overwrites nothing, but "publicProviderId" is shared with the provider requests of "06 Providers".
+}

@@ -136,6 +136,7 @@ KVKK consents with the version of the text the person agreed to (docs 07, 11).
 | disability_other_text | varchar(200) | The text for "Other" in the disability types. Required if `OTHER` is selected (service rule) |
 | logo_image_id | FK → image, nullable | |
 | plan_id | FK → plan NOT NULL | Default plan in the first release |
+| active | boolean NOT NULL default true | Q62: admin switch, ANDed into public visibility; read-only for providers (V12) |
 | created_at, updated_at, version | | |
 
 **Branches offered** are **derived** from the provider's courses (not stored), so they can't drift.
@@ -197,10 +198,11 @@ Seeded reference data, **stored in our own database** (no external calls at runt
 | id | uuid PK | |
 | provider_id | FK, cascade | |
 | label | varchar(100) | "Kadıköy branch" |
-| address_line | varchar(300) NOT NULL | |
+| address_line | varchar(300), nullable | Optional street address. Needed (check constraint) when `show_exact_address` is true |
 | district_id | FK NOT NULL | (city via district) |
-| neighborhood_id | FK → neighborhood, nullable | Optional mahalle. Must belong to `district_id` (service rule) |
-| geo | geography(Point,4326) NOT NULL | GiST index |
+| neighborhood_id | FK → neighborhood NOT NULL in the API | Mandatory mahalle in the API (the column stays nullable for old rows). Must belong to `district_id` (service rule) |
+| geo | geography(Point,4326) NOT NULL | GiST index. Optional in the API: without coordinates the district centroid is stored |
+| show_exact_address | boolean NOT NULL default false | Q61: public outputs show label, address and coordinates only when true (V12) |
 | is_primary | boolean | Partial unique index: one primary per provider |
 | created_at, updated_at, version | | |
 

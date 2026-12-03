@@ -95,6 +95,18 @@ public class ProviderEntity extends AuditedEntity {
     @JoinColumn(name = "plan_id", nullable = false)
     private PlanEntity plan;
 
+    /** Admin switch (V12): an inactive provider and its courses are hidden from the public. Read only for providers. */
+    @Column(name = "active", nullable = false)
+    private Boolean active = true;
+
+    public Boolean getActive() {
+        return active;
+    }
+
+    public void setActive(Boolean active) {
+        this.active = active;
+    }
+
     public Integer getVersion() {
         return version;
     }
