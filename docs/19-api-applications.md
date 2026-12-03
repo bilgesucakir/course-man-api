@@ -88,10 +88,11 @@ The rows are tied to the application: they are deleted with it (cascade).
 
 ## Response (`ApplicationResponse`, applicant detail and provider detail)
 
-`id, version, status, courseId, courseType, courseName, providerName, applicant {firstName, lastName, birthDate, age, gender, phone, grade}, relationship, guardian {…} | null, notes, healthWarningsAcknowledged, health {heightCm, weightKg, hasSupportNeeds, supportNeedsText} | null, tryout {at, place, notes} | null, rejectionReason, rejectionNote, removalNote, submittedAt, updatedAt, firstResponseAt, finalStatusAt`.
+`id, version, status, courseId, courseType, courseName, providerName, applicant {firstName, lastName, birthDate, age, gender, phone, grade}, relationship, guardian {…} | null, notes, healthWarningsAcknowledged, health {heightCm, weightKg, hasSupportNeeds, supportNeedsText} | null, tryout {at, place, notes} | null, rejectionReason, rejectionNote, removalNote, submittedAt, updatedAt, firstResponseAt, acceptedAt, finalStatusAt`.
 
 - `courseName` and `providerName` are the **snapshots** taken when applying. `courseId` / `courseType` are `null` if the course were gone.
 - `firstResponseAt` is filled in the **provider view only**.
+- `acceptedAt` (**V15**, `application.accepted_at`) is the moment the provider accepted the application: `null` until then, **kept** when the student leaves or is removed, `null` for applications that were never accepted. Both views show it. It is the time the course-space member list shows as `acceptedAt` (doc 20) and what a future review rule ("accepted at least 30 / 60 days", doc 09 Q63) measures.
 - It never holds the account's **email or account id**.
 - `ApplicationSummaryResponse` (lists): `id, version, status, courseId, courseType, courseName, providerName, applicantFirstName, applicantLastName, applicantAge, applicantGrade, relationship, submittedAt, updatedAt`. **No health data, no tryout details, no phone numbers** in a list.
 

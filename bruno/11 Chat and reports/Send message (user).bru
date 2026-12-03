@@ -1,0 +1,27 @@
+meta {
+  name: Send message (user)
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/messages
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "body": "Thank you, I will apply today."
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Optional courseId tags the message with a public course of the provider. 409 CONVERSATION_BLOCKED while either side has blocked. Limits: 30 a minute, 500 a day (429).
+}

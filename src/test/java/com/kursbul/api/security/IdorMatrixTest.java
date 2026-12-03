@@ -43,6 +43,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
  *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /events GET . /{evt} GET . accounts/{a}/events GET .
  *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
+ * chat and reports (step 8)  accounts/{a}/conversations POST,GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . accounts/{a}/reports POST,GET .
+ *                        providers/{p}/conversations GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . providers/{p}/applications/{app}/conversation POST
  * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
  * checked for "401 without a token".
  * </pre>
@@ -870,6 +872,246 @@ class IdorMatrixTest extends ProviderTestBase {
         }
     }
 
+    // ---------------------------------------------------------------- 5d. chat and reports (API step 8)
+
+    /** One chat thread of one side with its messages. {@code markers} must never show up on the other side. */
+    private record ChatIds(String conversationId, String firstMessageId, String replyMessageId, Set<String> markers) {
+    }
+
+    private ChatIds chat1;
+    private ChatIds chat2;
+
+    /** The user starts a thread with the provider, says something, and the owner replies. */
+    private ChatIds buildChat(Prov p, Login user, String tag) throws Exception {
+        String said = tag + "ChatUserSecretText";
+        String replied = tag + "ChatReplySecretText";
+        String started = created(user, "/api/v1/accounts/" + user.accountId() + "/conversations",
+                "{\"providerId\":\"" + p.id() + "\",\"courseId\":\"" + p.courseId() + "\",\"body\":\"" + said + "\"}");
+        String id = read(started, "$.id");
+        String reply = created(p.owner(), "/api/v1/providers/" + p.id() + "/conversations/" + id + "/messages", "{\"body\":\"" + replied + "\"}");
+        String first = read(send(user.token(), "GET", "/api/v1/accounts/" + user.accountId() + "/conversations/" + id + "/messages", null)
+                .getResponse().getContentAsString(), "$.items[0].id");
+        return new ChatIds(id, first, read(reply, "$.id"), Set.of(said, replied, id, first, read(reply, "$.id")));
+    }
+
+    private void ensureChats() throws Exception {
+        if (chat1 == null) {
+            chat1 = buildChat(p1, userA, "Ay");
+            chat2 = buildChat(p2, userB, "Bee");
+        }
+    }
+
+    private static final String CHAT_MSG = "{\"body\":\"Hijacked chat text\"}";
+
+    private List<Route> chatAccountRoutes() {
+        String c = "/api/v1/accounts/{a}/conversations";
+        return List.of(
+                new Route("POST conversation (start)", "POST", c, "{\"providerId\":\"{p}\",\"body\":\"Hijacked chat text\"}"),
+                new Route("GET conversations", "GET", c, null),
+                new Route("GET conversation", "GET", c + "/{conv}", null, true),
+                new Route("GET conversation messages", "GET", c + "/{conv}/messages", null, true),
+                new Route("GET conversation messages after", "GET", c + "/{conv}/messages?after={msg}", null, true),
+                new Route("POST conversation message", "POST", c + "/{conv}/messages", CHAT_MSG, true),
+                new Route("POST conversation read", "POST", c + "/{conv}/read", null, true),
+                new Route("POST conversation block", "POST", c + "/{conv}/block", null, true),
+                new Route("POST conversation unblock", "POST", c + "/{conv}/unblock", null, true),
+                new Route("POST report", "POST", "/api/v1/accounts/{a}/reports", "{\"targetType\":\"MESSAGE\",\"targetId\":\"{msg}\",\"reason\":\"Hijacked report\"}"),
+                new Route("GET reports", "GET", "/api/v1/accounts/{a}/reports", null));
+    }
+
+    private List<Route> chatProviderRoutes() {
+        String c = "/api/v1/providers/{p}/conversations";
+        return List.of(
+                new Route("GET provider conversations", "GET", c, null),
+                new Route("GET provider conversation", "GET", c + "/{conv}", null, true),
+                new Route("GET provider conversation messages", "GET", c + "/{conv}/messages", null, true),
+                new Route("GET provider conversation messages after", "GET", c + "/{conv}/messages?after={msg}", null, true),
+                new Route("POST provider conversation message", "POST", c + "/{conv}/messages", CHAT_MSG, true),
+                new Route("POST provider conversation read", "POST", c + "/{conv}/read", null, true),
+                new Route("POST provider conversation block", "POST", c + "/{conv}/block", null, true),
+                new Route("POST provider conversation unblock", "POST", c + "/{conv}/unblock", null, true),
+                new Route("POST application conversation (start)", "POST", "/api/v1/providers/{p}/applications/{app}/conversation", CHAT_MSG, true));
+    }
+
+    private static String chatFill(String path, String accountId, String providerId, String applicationId, ChatIds ids) {
+        return path.replace("{a}", accountId).replace("{p}", providerId).replace("{conv}", ids.conversationId())
+                .replace("{msg}", ids.firstMessageId()).replace("{app}", String.valueOf(applicationId));
+    }
+
+    /** Every chat and report row that belongs to one user account or provider, as text, to compare before and after. */
+    private String chatSnapshot(Login user, Prov p) {
+        return agg("select string_agg(to_jsonb(c)::text, '|' order by c.id) from conversation c where c.user_account_id = ?::uuid", user.accountId())
+                + agg("select string_agg(to_jsonb(m)::text, '|' order by m.id) from message m join conversation c on c.id = m.conversation_id where c.user_account_id = ?::uuid", user.accountId())
+                + agg("select string_agg(to_jsonb(m)::text, '|' order by m.id) from message m join conversation c on c.id = m.conversation_id where c.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(r)::text, '|' order by r.conversation_id, r.account_id) from conversation_read_state r join conversation c on c.id = r.conversation_id where c.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(r)::text, '|' order by r.id) from report r where r.reporter_account_id = ?::uuid", user.accountId())
+                + agg("select string_agg(to_jsonb(n)::text, '|' order by n.id) from notification n where n.account_id = ?::uuid", user.accountId());
+    }
+
+    private Set<String> chatSecrets(ChatIds ids, Prov p, Login user) {
+        Set<String> secrets = new java.util.HashSet<>(ids.markers());
+        secrets.addAll(p.markers());
+        secrets.add(user.email());
+        secrets.add(user.accountId());
+        return secrets;
+    }
+
+    @Test
+    void chatAccountRoutesOnAnotherAccountIdAreRefused() throws Exception {
+        ensureChats();
+        String before = chatSnapshot(userB, p2);
+        Set<String> secrets = chatSecrets(chat2, p2, userB);
+        secrets.add(B_LAST_NAME);
+        List<String> problems = new ArrayList<>();
+        for (Route r : chatAccountRoutes()) {
+            String url = chatFill(r.path(), userB.accountId(), p2.id(), p2.applicationId(), chat2);
+            Route withBody = new Route(r.name(), r.method(), r.path(), r.body() == null ? null : r.body().replace("{p}", p2.id()).replace("{msg}", chat2.firstMessageId()), r.child());
+            expect(problems, "userA", withBody, url, userA.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "admin", withBody, url, admin.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "owner2 on a user's account", withBody, url, p2.owner().token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "owner1 on a user's account", withBody, url, p1.owner().token(), 403, "FORBIDDEN", secrets);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(chatSnapshot(userB, p2)).isEqualTo(before);
+        // Control: B gets through on every read route.
+        for (Route r : chatAccountRoutes()) {
+            if (r.method().equals("GET")) {
+                assertThat(send(userB.token(), "GET", chatFill(r.path(), userB.accountId(), p2.id(), p2.applicationId(), chat2), null).getResponse().getStatus())
+                        .as(r.name()).isEqualTo(200);
+            }
+        }
+    }
+
+    @Test
+    void chatMyAccountIdWithAForeignConversationOrMessageIdIs404AndNothingChanges() throws Exception {
+        ensureChats();
+        String beforeB = chatSnapshot(userB, p2);
+        String beforeA = chatSnapshot(userA, p1);
+        Set<String> secrets = chatSecrets(chat2, p2, userB);
+        secrets.add(B_LAST_NAME);
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r : chatAccountRoutes()) {
+            if (!r.path().contains("{conv}")) {
+                continue;
+            }
+            // A's own account id with B's conversation id (and with a random one): the same 404 CONVERSATION_NOT_FOUND.
+            String foreign = chatFill(r.path(), userA.accountId(), p2.id(), p2.applicationId(), chat2);
+            Route body = new Route(r.name(), r.method(), r.path(), r.body(), r.child());
+            expect(problems, "userA, B's conversation", body, foreign, userA.token(), 404, "CONVERSATION_NOT_FOUND", secrets);
+            String random = foreign.replace(chat2.conversationId(), UUID.randomUUID().toString());
+            expect(problems, "userA, random conversation", body, random, userA.token(), 404, "CONVERSATION_NOT_FOUND", secrets);
+            checked++;
+        }
+        assertThat(checked).isEqualTo(7);
+        // A message id of B's thread as a cursor in A's own thread, and as the target of a report: 404, nothing stored.
+        String ownMessages = "/api/v1/accounts/" + userA.accountId() + "/conversations/" + chat1.conversationId() + "/messages";
+        for (String cursor : List.of("after", "before")) {
+            MvcResult res = send(userA.token(), "GET", ownMessages + "?" + cursor + "=" + chat2.firstMessageId(), null);
+            assertThat(res.getResponse().getStatus()).as(cursor).isEqualTo(404);
+            assertThat(res.getResponse().getContentAsString()).contains("MESSAGE_NOT_FOUND");
+            for (String secret : secrets) {
+                assertThat(res.getResponse().getContentAsString()).doesNotContain(secret);
+            }
+        }
+        for (String target : List.of(chat2.firstMessageId(), chat2.replyMessageId(), UUID.randomUUID().toString())) {
+            MvcResult res = send(userA.token(), "POST", "/api/v1/accounts/" + userA.accountId() + "/reports",
+                    "{\"targetType\":\"MESSAGE\",\"targetId\":\"" + target + "\",\"reason\":\"Hijacked report\"}");
+            assertThat(res.getResponse().getStatus()).as("report " + target).isEqualTo(404);
+            assertThat(res.getResponse().getContentAsString()).contains("MESSAGE_NOT_FOUND");
+        }
+        assertThat(problems).isEmpty();
+        assertThat(chatSnapshot(userB, p2)).isEqualTo(beforeB);
+        assertThat(chatSnapshot(userA, p1)).isEqualTo(beforeA);
+        // A's lists hold A's thread only: nothing of B's, whatever the paging.
+        for (String list : List.of("/conversations", "/conversations?size=1", "/conversations/" + chat1.conversationId(), "/conversations/" + chat1.conversationId() + "/messages",
+                "/reports", "/notifications")) {
+            String text = send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + list, null).getResponse().getContentAsString();
+            for (String secret : secrets) {
+                assertThat(text).as(list).doesNotContain(secret);
+            }
+        }
+        assertThat(send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + "/conversations", null).getResponse().getContentAsString()).contains(chat1.conversationId());
+    }
+
+    @Test
+    void chatProviderRoutesOnAForeignProviderIdAreRefused() throws Exception {
+        ensureChats();
+        String before = chatSnapshot(userB, p2);
+        Set<String> secrets = chatSecrets(chat2, p2, userB);
+        secrets.add(B_LAST_NAME);
+        List<String> problems = new ArrayList<>();
+        for (Route r : chatProviderRoutes()) {
+            String url = chatFill(r.path(), userA.accountId(), p2.id(), p2.applicationId(), chat2);
+            expect(problems, "owner1 on P2", r, url, p1.owner().token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "staff of P1 on P2", r, url, staff1.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "userA on P2", r, url, userA.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "userB (the other side of the thread) on P2", r, url, userB.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "admin on P2", r, url, admin.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "owner1 on a random provider", r, chatFill(r.path(), userA.accountId(), UUID.randomUUID().toString(), p2.applicationId(), chat2),
+                    p1.owner().token(), 403, "FORBIDDEN", secrets);
+            // And the other way round.
+            expect(problems, "owner2 on P1", r, chatFill(r.path(), userA.accountId(), p1.id(), p1.applicationId(), chat1), p2.owner().token(), 403, "FORBIDDEN", chatSecrets(chat1, p1, userA));
+        }
+        assertThat(problems).isEmpty();
+        assertThat(chatSnapshot(userB, p2)).isEqualTo(before);
+    }
+
+    @Test
+    void chatMyProviderIdWithAForeignConversationOrApplicationIdIs404AndTheOtherSideIsUntouched() throws Exception {
+        ensureChats();
+        String before = chatSnapshot(userB, p2);
+        String beforeA = chatSnapshot(userA, p1);
+        Set<String> secrets = chatSecrets(chat2, p2, userB);
+        secrets.add(B_LAST_NAME);
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r : chatProviderRoutes()) {
+            if (!r.child()) {
+                continue;
+            }
+            boolean start = r.path().contains("{app}");
+            // P1's id with P2's conversation (or application) id: not P1's, so 404; the same for a random id.
+            String foreign = chatFill(r.path(), userA.accountId(), p1.id(), p2.applicationId(), chat2);
+            String code = start ? "APPLICATION_NOT_FOUND" : "CONVERSATION_NOT_FOUND";
+            expect(problems, "owner1, P2's id", r, foreign, p1.owner().token(), 404, code, secrets);
+            expect(problems, "staff1, P2's id", r, foreign, staff1.token(), 404, code, secrets);
+            expect(problems, "owner1, random id", r, foreign.replace(start ? p2.applicationId() : chat2.conversationId(), UUID.randomUUID().toString()),
+                    p1.owner().token(), 404, code, secrets);
+            checked++;
+        }
+        assertThat(checked).isEqualTo(8);
+        assertThat(problems).isEmpty();
+        assertThat(chatSnapshot(userB, p2)).isEqualTo(before);
+        assertThat(chatSnapshot(userA, p1)).isEqualTo(beforeA);
+        // Owner and STAFF of P1 list and read only P1's threads, which hold none of P2's content.
+        for (Login who : List.of(p1.owner(), staff1)) {
+            for (String path : List.of("/conversations", "/conversations/" + chat1.conversationId(), "/conversations/" + chat1.conversationId() + "/messages")) {
+                MvcResult res = send(who.token(), "GET", "/api/v1/providers/" + p1.id() + path, null);
+                assertThat(res.getResponse().getStatus()).as(path).isEqualTo(200);
+                for (String secret : secrets) {
+                    assertThat(res.getResponse().getContentAsString()).as(path).doesNotContain(secret);
+                }
+            }
+        }
+        // The provider sees the user's name, never the account behind it.
+        String list = send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/conversations", null).getResponse().getContentAsString();
+        assertThat(list).contains(chat1.conversationId()).doesNotContain(userA.email()).doesNotContain(userA.accountId());
+    }
+
+    @Test
+    void chatBodiesNameNoSideOrOwner() throws Exception {
+        ensureChats();
+        for (String field : List.of("accountId", "userAccountId", "senderAccountId", "conversationId", "providerId")) {
+            MvcResult res = send(staff1.token(), "POST", "/api/v1/providers/" + p1.id() + "/conversations/" + chat1.conversationId() + "/messages",
+                    "{\"body\":\"x\",\"" + field + "\":\"" + p2.id() + "\"}");
+            assertThat(res.getResponse().getStatus()).as(field).isEqualTo(400);
+            res = send(userA.token(), "POST", "/api/v1/accounts/" + userA.accountId() + "/conversations/" + chat1.conversationId() + "/messages",
+                    "{\"body\":\"x\",\"" + field + "\":\"" + p2.id() + "\"}");
+            assertThat(res.getResponse().getStatus()).as(field).isEqualTo(400);
+        }
+    }
+
     // ---------------------------------------------------------------- 6. no token
 
     @Test
@@ -887,6 +1129,13 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         for (Route r : spaceProviderRoutes()) {
             expect(problems, "anonymous", r, spaceFill(r.path(), userB.accountId(), p2.id(), p2.courseId(), space2), null, 401, "UNAUTHENTICATED", space2.markers());
+        }
+        ensureChats();
+        for (Route r : chatAccountRoutes()) {
+            expect(problems, "anonymous", r, chatFill(r.path(), userB.accountId(), p2.id(), p2.applicationId(), chat2), null, 401, "UNAUTHENTICATED", chat2.markers());
+        }
+        for (Route r : chatProviderRoutes()) {
+            expect(problems, "anonymous", r, chatFill(r.path(), userB.accountId(), p2.id(), p2.applicationId(), chat2), null, 401, "UNAUTHENTICATED", chat2.markers());
         }
         expect(problems, "anonymous", new Route("POST provider", "POST", "/api/v1/providers", providerBody("CLUB", "Anonymous")),
                 "/api/v1/providers", null, 401, "UNAUTHENTICATED", Set.of());

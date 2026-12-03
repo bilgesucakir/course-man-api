@@ -1,0 +1,27 @@
+meta {
+  name: Provider reply
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/conversations/{{providerConversationId}}/messages
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "body": "Yes, there is room. You can apply in the app."
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  OWNER and STAFF both can reply. The user sees the provider name, never the manager. 409 CONVERSATION_BLOCKED.
+}

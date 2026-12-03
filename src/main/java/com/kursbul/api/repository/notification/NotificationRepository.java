@@ -22,6 +22,17 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
 
     Optional<NotificationEntity> findByIdAndAccount_Id(UUID id, UUID accountId);
 
+    /** Does the account already have an unread NEW_MESSAGE notice for this conversation? (chat notices are coalesced, doc 21) */
+    @Query(nativeQuery = true, value = "select count(*) > 0 from notification where account_id = :accountId and type = 'NEW_MESSAGE' "
+            + "and read_at is null and payload ->> 'conversationId' = :conversationId")
+    boolean hasUnreadMessageNotice(@Param("accountId") UUID accountId, @Param("conversationId") String conversationId);
+
+    /** Marks the account's NEW_MESSAGE notices of one conversation as read (it read the thread). The persistence context is not cleared on purpose. */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = "update notification set read_at = :now where account_id = :accountId and type = 'NEW_MESSAGE' "
+            + "and read_at is null and payload ->> 'conversationId' = :conversationId")
+    int markMessageNoticesRead(@Param("accountId") UUID accountId, @Param("conversationId") String conversationId, @Param("now") Instant now);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update NotificationEntity n set n.readAt = :now where n.account.id = :accountId and n.readAt is null")
     int markAllRead(@Param("accountId") UUID accountId, @Param("now") Instant now);

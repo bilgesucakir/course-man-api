@@ -1,0 +1,21 @@
+meta {
+  name: Get conversation
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Someone else's thread is 404 CONVERSATION_NOT_FOUND.
+}

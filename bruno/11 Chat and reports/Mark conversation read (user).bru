@@ -1,0 +1,21 @@
+meta {
+  name: Mark conversation read (user)
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/read
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  unreadCount becomes 0; the unread NEW_MESSAGE notice of the thread is read too.
+}

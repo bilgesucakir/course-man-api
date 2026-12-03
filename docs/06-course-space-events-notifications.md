@@ -2,7 +2,7 @@
 
 ## Course space
 
-> **Status: course space, events and in-app notifications are built (API step 7): see [doc 20](20-api-course-space.md). Chat is still to be built (step 8).** Written for sports; nothing in it is sport-specific, so it applies to all five types and to group and one-to-one courses (Q48, decided 2026-12-03). **Decided for v1 (can change): students and guardians are read only in the course space, no replies or comments** (chat comes in step 8). Push is not built yet, so the "push" rows below are in-app notifications for now.
+> **Status: course space, events and in-app notifications are built (API step 7): see [doc 20](20-api-course-space.md). Chat and reports are built (API step 8): see [doc 21](21-api-chat-and-reports.md).** Written for sports; nothing in it is sport-specific, so it applies to all five types and to group and one-to-one courses (Q48, decided 2026-12-03). **Decided for v1 (can change): students and guardians are read only in the course space, no replies or comments** (chat comes in step 8). Push is not built yet, so the "push" rows below are in-app notifications for now.
 
 A private area for each course. The provider can open it, and once an application is **accepted** the student (their user account) can see it.
 
@@ -62,7 +62,7 @@ Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cove
 - **In-app chat: in the first version** (decided 2026-11-28). It doesn't replace direct contact.
 
 ### Chat (draft requirements)
-- **To be built (API step 8).** **One-to-one threads between a user and a provider.** On the provider side, any of its managers (owner / staff) can reply, and the reply shows the provider's name. A thread can be started from a course page ("Message the provider") and is linked to that course.
+- **Built (API step 8, [doc 21](21-api-chat-and-reports.md)); rules and decisions are there.** **One-to-one threads between a user and a provider.** On the provider side, any of its managers (owner / staff) can reply, and the reply shows the provider's name. A thread can be started from a course page ("Message the provider") and is linked to that course.
 - Only **logged-in** users. Accounts are 18+, so children never chat directly. The guardian's account does.
 - Text messages in v1. Images / files later (they'd go through the same upload checks and R2).
 - **Unread badges** and a **push notification** for new messages (both directions), plus a web notification for providers.
@@ -75,3 +75,5 @@ Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cove
 **Who can start a chat (decided 2026-11-28):**
 - A **user** can message any provider.
 - A **provider** can start a chat **only with users who have applied to one of its courses**. Never with other users, so there's no cold messaging or spam.
+- **Before, during and after the application** (decided 2026-12-03): a user can message a provider before applying (from the course page) and at any time after. A provider can start a chat with an applicant while the application is active (`SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING`, `ACCEPTED`). Once it has ended (`REJECTED`, `WITHDRAWN`, `LEFT`, `REMOVED`) the **existing thread stays** and both sides can still reply, but the provider can't start a new one unless the user applies again.
+- **Block** ends messaging in that thread for both sides; either side can block at any time. Reporting a message to the admin is always possible.

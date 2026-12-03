@@ -1,0 +1,25 @@
+meta {
+  name: Conversation messages
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/messages?size=30
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("messageId", res.body.items[res.body.items.length - 1].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The newest 30 messages, oldest first, plus hasMore. Stores the newest message id as messageId (the cursor for polling and the report target).
+}

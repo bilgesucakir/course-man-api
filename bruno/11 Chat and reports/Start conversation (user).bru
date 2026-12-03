@@ -1,0 +1,33 @@
+meta {
+  name: Start conversation (user)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "providerId": "{{providerId}}",
+    "courseId": "{{courseId}}",
+    "body": "Hello, is there still room in this course?"
+  }
+}
+
+script:post-response {
+  if (res.status === 200 || res.status === 201) { bru.setVar("conversationId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Message a public provider from its page or a course page (courseId is optional). 201 = new thread, 200 = the thread already existed and the message was added. The provider and the course must be public, else 404. 409 CONVERSATION_BLOCKED, OWN_PROVIDER. Body 1 to 2000 characters.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Poll new messages
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/messages?after={{messageId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("messageId", res.body.items[res.body.items.length - 1].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Polling: what came after messageId, oldest first. Updates messageId to the newest one received.
+}

@@ -18,7 +18,9 @@ public record ApplicationNoticeEmail(UUID accountId, String toEmail, Kind kind, 
         ACCEPTED,
         REJECTED,
         REMOVED,
-        NEW_APPLICATION
+        NEW_APPLICATION,
+        /** A new chat message (doc 21). Sent to the other side only when it had no unread message notice for the thread; carries no text, no name, no course. */
+        NEW_MESSAGE
     }
 
     @Override

@@ -24,6 +24,6 @@ final class CourseSpaceMapper {
     }
 
     static CourseMemberResponse member(ApplicationEntity a) {
-        return new CourseMemberResponse(a.getId(), a.getApplicantFirstName(), a.getApplicantLastName(), a.getUpdatedAt());
+        return new CourseMemberResponse(a.getId(), a.getApplicantFirstName(), a.getApplicantLastName(), a.getAcceptedAt());
     }
 }

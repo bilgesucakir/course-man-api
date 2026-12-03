@@ -230,7 +230,9 @@ We can't know every enrolment (many students join outside the app), so **places 
 
 A course is a `DRAFT` when created, then `PUBLISHED`, and finally `ARCHIVED`. There is **no approval step** (decided 2026-11-28): the provider publishes straight away, as long as its page is complete (a venue or a service area, doc 15). "Duplicate course" is built. A course with applications can't be deleted, only archived.
 
-### Reviews and ratings (decided 2026-11-28)
+### Reviews and ratings (decided 2026-11-28, **postponed 2026-12-03**)
+
+> **Postponed (owner, 2026-12-03):** no reviews in the first version. Being accepted doesn't prove someone attended. When reviews come back, the draft rule is: only users who stayed **accepted for at least 30 days** (or 60, to decide) can review, including those who left afterwards; not users removed within that time. To make this possible, applications store `accepted_at` from API step 8 on. See doc 09 Q63.
 
 **To be built** (API step 8). Written for sports, and nothing in it is sport-specific, so it applies to every type for now. Whether it fits one-to-one lessons the same way is open (doc 09).
 

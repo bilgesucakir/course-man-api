@@ -1,0 +1,21 @@
+meta {
+  name: Unblock provider
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations/{{conversationId}}/unblock
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Removes only your own block. A block by the provider stays.
+}

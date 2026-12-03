@@ -1,0 +1,25 @@
+meta {
+  name: My conversations
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/conversations?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("conversationId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Newest activity first: provider name, preview of the last message, unreadCount, blockedByMe, canSend. Stores the first thread as conversationId.
+}

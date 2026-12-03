@@ -14,7 +14,7 @@ import java.util.UUID;
 /**
  * One application with its full form data: the applicant's own view and the provider's detail view (doc 19). It never
  * holds the account's email or id. {@code tryout} is set for the applicant only while the status is TRYOUT_PENDING;
- * the provider always sees it once set. {@code health} is decrypted for these two views only. {@code firstResponseAt}
+ * the provider always sees it once set. {@code acceptedAt} is when the provider accepted it (null before). {@code health} is decrypted for these two views only. {@code firstResponseAt}
  * is filled in the provider view only. {@code courseId} and {@code courseType} are null when the course is gone.
  */
 public record ApplicationResponse(
@@ -38,6 +38,7 @@ public record ApplicationResponse(
         Instant submittedAt,
         Instant updatedAt,
         Instant firstResponseAt,
+        Instant acceptedAt,
         Instant finalStatusAt) {
 
     public record Applicant(String firstName, String lastName, LocalDate birthDate, int age, Gender gender, String phone, Short grade) {

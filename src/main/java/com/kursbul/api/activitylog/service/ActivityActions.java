@@ -39,6 +39,12 @@ public final class ActivityActions {
     public static final String EVENT_UPDATED = "EVENT_UPDATED";
     public static final String EVENT_DELETED = "EVENT_DELETED";
 
+    public static final String CONVERSATION_STARTED = "CONVERSATION_STARTED";
+    public static final String MESSAGE_SENT = "MESSAGE_SENT";
+    public static final String CONVERSATION_BLOCKED = "CONVERSATION_BLOCKED";
+    public static final String CONVERSATION_UNBLOCKED = "CONVERSATION_UNBLOCKED";
+    public static final String REPORT_CREATED = "REPORT_CREATED";
+
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
 
@@ -51,4 +57,7 @@ public final class ActivityActions {
     public static final String TARGET_APPLICATION = "APPLICATION";
     public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String TARGET_EVENT = "COURSE_EVENT";
+    public static final String TARGET_CONVERSATION = "CONVERSATION";
+    public static final String TARGET_MESSAGE = "MESSAGE";
+    public static final String TARGET_REPORT = "REPORT";
 }

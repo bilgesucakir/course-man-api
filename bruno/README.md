@@ -1,6 +1,6 @@
 # Kursbul API: Bruno collection
 
-A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`, chat and reports in `11 Chat and reports`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
 
 ## Setup
 
@@ -81,6 +81,22 @@ Member side (a user with an ACCEPTED application; anyone else gets 404 `COURSE_N
 Any account: `My notifications` (the inbox), `Unread count`, `Mark notification read`, `Mark all notifications read`, `Get notification preferences`, `Put notification preferences`.
 
 Details: `docs/20-api-course-space.md`.
+
+## Chat and reports (11 Chat and reports)
+
+No new entries in `environments/*.bru`: only runtime variables, set by the scripts or by you in Bruno's variables tab (never in a committed file):
+
+- `providerId`, `courseId`: the provider and the public course a user writes to (user requests), or your own provider (provider requests). There is no Bruno request for courses yet, so set `courseId` by hand.
+- `conversationId`: the user's thread, stored by `Start conversation (user)` and `My conversations`.
+- `messageId`: the newest message the user's side has seen, stored by `Conversation messages` and `Poll new messages`; used as the polling cursor (`after`), the scroll-back cursor (`before`) and the target of `Report a message`.
+- `applicationId`: an application to one of your provider's courses (provider start request); set it by hand, `09 Applications / Provider list applications` shows the ids.
+- `providerConversationId`, `providerMessageId`: the provider's view of the thread, stored by the provider list and start requests.
+
+User side (any verified account, self only; admins get 403): `Start conversation (user)` (201 new thread, 200 reused; the provider and course must be public), `My conversations`, `Get conversation`, `Conversation messages`, `Poll new messages`, `Older messages`, `Send message (user)`, `Mark conversation read (user)`, `Block provider`, `Unblock provider`, and the reports: `Report a message`, `Report a course`, `Report a provider`, `My reports`.
+
+Provider side (environment **local-provider**, OWNER or STAFF; admins get 403): `Provider start conversation from application` (only for an active application, or to reuse an existing thread), `Provider list conversations`, `Provider get conversation`, `Provider conversation messages`, `Provider reply`, `Provider mark conversation read`, `Provider block user`, `Provider unblock user`. To try both sides, log in as the user, start a thread, then switch to the provider environment (the thread id is the same value: copy `conversationId` into `providerConversationId`, or run `Provider list conversations`).
+
+Details: `docs/21-api-chat-and-reports.md`.
 
 ## Google and Apple tokens
 

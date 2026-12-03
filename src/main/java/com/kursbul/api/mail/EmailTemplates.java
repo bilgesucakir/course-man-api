@@ -76,6 +76,7 @@ public final class EmailTemplates {
             case REJECTED -> "Kursbul: başvurunuz sonuçlandı / Application update";
             case REMOVED -> "Kursbul: kurs kaydınız sona erdi / Removed from the course";
             case NEW_APPLICATION -> "Kursbul: yeni başvuru / New application";
+            case NEW_MESSAGE -> "Kursbul: yeni mesajınız var / You have a new message";
         };
     }
 
@@ -93,6 +94,7 @@ public final class EmailTemplates {
             case REJECTED -> course + " kursuna başvurunuz sonuçlandı. Ayrıntılar uygulamada \"Başvurularım\" bölümünde.";
             case REMOVED -> course + " kursundaki kaydınız sağlayıcı tarafından sonlandırıldı. Ayrıntılar uygulamada \"Başvurularım\" bölümünde.";
             case NEW_APPLICATION -> course + " kursunuza yeni bir başvuru geldi. Başvuruyu uygulamada inceleyebilirsiniz.";
+            case NEW_MESSAGE -> "Kursbul'ta yeni bir mesajınız var. Okumak ve yanıtlamak için uygulamayı açın.";
         };
         String en = switch (e.kind()) {
             case SUBMITTED -> "Your application to " + course + " was received. Follow it under \"My applications\" in the app.";
@@ -103,6 +105,7 @@ public final class EmailTemplates {
             case REJECTED -> "Your application to " + course + " has a result. Details are under \"My applications\" in the app.";
             case REMOVED -> "Your place in " + course + " was ended by the provider. Details are under \"My applications\" in the app.";
             case NEW_APPLICATION -> "A new application arrived for " + course + ". You can review it in the app.";
+            case NEW_MESSAGE -> "You have a new message on Kursbul. Open the app to read and reply.";
         };
         return tr + "\n\n---\n\n" + en + "\n\nKursbul";
     }

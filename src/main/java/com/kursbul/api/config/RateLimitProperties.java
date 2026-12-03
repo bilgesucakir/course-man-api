@@ -30,5 +30,9 @@ public record RateLimitProperties(
         @DefaultValue("300") int publicReadPerIp,
         @DefaultValue("1m") Duration publicReadWindow,
         @DefaultValue("20") int applicationsPerAccountPerDay,
-        @DefaultValue("60") int courseSpacePostsPerAccountPerHour) {
+        @DefaultValue("60") int courseSpacePostsPerAccountPerHour,
+        @DefaultValue("30") int chatMessagesPerAccountPerMinute,
+        @DefaultValue("500") int chatMessagesPerAccountPerDay,
+        @DefaultValue("20") int chatStartsPerAccountPerDay,
+        @DefaultValue("20") int reportsPerAccountPerDay) {
 }
