@@ -29,5 +29,6 @@ public record RateLimitProperties(
         @DefaultValue("120") int searchPerIp,
         @DefaultValue("300") int publicReadPerIp,
         @DefaultValue("1m") Duration publicReadWindow,
-        @DefaultValue("20") int applicationsPerAccountPerDay) {
+        @DefaultValue("20") int applicationsPerAccountPerDay,
+        @DefaultValue("60") int courseSpacePostsPerAccountPerHour) {
 }

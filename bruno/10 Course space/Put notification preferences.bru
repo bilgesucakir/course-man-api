@@ -1,0 +1,30 @@
+meta {
+  name: Put notification preferences
+  type: http
+  seq: 22
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/notification-preferences
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "preferences": [
+      { "type": "APPLICATION_STATUS", "channel": "EMAIL", "enabled": false },
+      { "type": "NEW_ANNOUNCEMENT", "channel": "PUSH", "enabled": true }
+    ]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Only the listed switches change. Switching EMAIL off for APPLICATION_STATUS, TRYOUT_INVITE or NEW_APPLICATION stops those application emails. Security mail (codes, password reset, invitations) is never affected, and the in-app rows are always written. The PUSH switches are stored for later (no push yet).
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Mark all notifications read
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/notifications/read-all
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Returns how many were marked.
+}

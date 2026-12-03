@@ -1,0 +1,29 @@
+meta {
+  name: Provider update announcement
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/announcements/{{announcementId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Saturday session moved",
+    "body": "We start at 10:00 this Saturday. Bring your own bottle.",
+    "pinned": false
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Full replace of title, body and pinned. Nobody is notified again.
+}

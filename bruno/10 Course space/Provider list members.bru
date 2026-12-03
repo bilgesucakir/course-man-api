@@ -1,0 +1,21 @@
+meta {
+  name: Provider list members
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/members?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The accepted students: applicationId, applicantFirstName, applicantLastName, acceptedAt. Never an email, phone or account id. To remove a member use 09 Applications / Provider remove from course with that applicationId.
+}

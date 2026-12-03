@@ -4,12 +4,14 @@ import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.enums.AccountStatus;
 import com.kursbul.api.entity.application.ApplicationEntity;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
+import com.kursbul.api.entity.common.enums.NotificationChannel;
 import com.kursbul.api.entity.common.enums.NotificationType;
 import com.kursbul.api.entity.notification.NotificationEntity;
 import com.kursbul.api.entity.provider.ProviderMemberEntity;
 import com.kursbul.api.mail.ApplicationNoticeEmail;
 import com.kursbul.api.mail.ApplicationNoticeEmail.Kind;
 import com.kursbul.api.mail.EmailSender;
+import com.kursbul.api.notification.service.NotificationPreferences;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.notification.NotificationRepository;
 import com.kursbul.api.repository.provider.ProviderMemberRepository;
@@ -39,13 +41,15 @@ public class ApplicationNotifier {
     private final ProviderMemberRepository members;
     private final AccountRepository accounts;
     private final EmailSender emailSender;
+    private final NotificationPreferences preferences;
 
     public ApplicationNotifier(NotificationRepository notifications, ProviderMemberRepository members, AccountRepository accounts,
-                               EmailSender emailSender) {
+                               EmailSender emailSender, NotificationPreferences preferences) {
         this.notifications = notifications;
         this.members = members;
         this.accounts = accounts;
         this.emailSender = emailSender;
+        this.preferences = preferences;
     }
 
     /** New application: the applicant gets a confirmation (in-app + email), the provider's managers a "new application" (in-app + email). */
@@ -114,6 +118,14 @@ public class ApplicationNotifier {
         notifications.save(n);
     }
 
+    private static NotificationType typeOf(ApplicationNoticeEmail.Kind kind) {
+        return switch (kind) {
+            case NEW_APPLICATION -> NotificationType.NEW_APPLICATION;
+            case TRYOUT_INVITE -> NotificationType.TRYOUT_INVITE;
+            default -> NotificationType.APPLICATION_STATUS;
+        };
+    }
+
     private static Map<String, Object> payload(ApplicationEntity a, UUID providerId, ApplicationStatus status) {
         Map<String, Object> p = new LinkedHashMap<>();
         p.put("applicationId", a.getId().toString());
@@ -127,7 +139,11 @@ public class ApplicationNotifier {
         return p;
     }
 
+    /** Application emails respect the EMAIL switch of the account (doc 20); the in-app row was written anyway. Security mail never comes here. */
     private void mail(ApplicationNoticeEmail email) {
+        if (!preferences.isEnabled(email.accountId(), typeOf(email.kind()), NotificationChannel.EMAIL)) {
+            return;
+        }
         Runnable send = () -> {
             try {
                 emailSender.sendApplicationNotice(email);

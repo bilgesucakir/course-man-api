@@ -1,0 +1,21 @@
+meta {
+  name: My course event
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses/{{courseId}}/events/{{eventId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One event of a course you are accepted in.
+}

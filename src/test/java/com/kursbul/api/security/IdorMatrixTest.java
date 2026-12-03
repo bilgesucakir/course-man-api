@@ -40,6 +40,9 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *   /courses/{courseId}/applications   GET
  * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
+ * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
+ *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /events GET . /{evt} GET . accounts/{a}/events GET .
+ *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
  * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
  * checked for "401 without a token".
  * </pre>
@@ -630,6 +633,243 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(problems).isEmpty();
     }
 
+    // ---------------------------------------------------------------- 5c. course space, inbox, preferences (API step 7)
+
+    /** What the course space of one provider holds: ids to try on the other side, and strings that must never show up there. */
+    private record SpaceIds(String announcementId, String eventId, String notificationId, Set<String> markers) {
+    }
+
+    private SpaceIds space1;
+    private SpaceIds space2;
+
+    /** Lets the user's (new) child be accepted into the provider's course and posts one announcement and one event there. */
+    private SpaceIds buildSpace(Prov p, Login applicant, Login approver, String tag) throws Exception {
+        String first = tag + "spacefirst";
+        String last = tag + "spacelast";
+        String made = created(applicant, "/api/v1/accounts/" + applicant.accountId() + "/applications",
+                applicationJson(p.courseId(), first, last, tag + "spaceguardian", "x", "y"));
+        MvcResult accepted = postAs(approver, "/api/v1/providers/" + p.id() + "/applications/" + read(made, "$.id") + "/accept", "{\"version\":0}");
+        assertThat(accepted.getResponse().getStatus()).as(accepted.getResponse().getContentAsString()).isEqualTo(200);
+        String annTitle = tag + "SpaceAnnTitle";
+        String annBody = tag + "SpaceAnnBody";
+        String evtTitle = tag + "SpaceEvtTitle";
+        String place = tag + "SpacePlace";
+        String base = "/api/v1/providers/" + p.id() + "/courses/" + p.courseId();
+        String ann = read(created(p.owner(), base + "/announcements", "{\"title\":\"" + annTitle + "\",\"body\":\"" + annBody + "\",\"pinned\":true}"), "$.id");
+        String evt = read(created(p.owner(), base + "/events", "{\"title\":\"" + evtTitle + "\",\"startsAt\":\"2099-01-01T10:00:00Z\",\"place\":\"" + place + "\"}"), "$.id");
+        String notif = jdbc.queryForObject("select id::text from notification where account_id = ?::uuid and type = 'NEW_ANNOUNCEMENT' limit 1",
+                String.class, applicant.accountId());
+        return new SpaceIds(ann, evt, notif, Set.of(first, last, annTitle, annBody, evtTitle, place));
+    }
+
+    private void ensureSpaces() throws Exception {
+        if (space1 == null) {
+            space1 = buildSpace(p1, userA, staff1, "Ay");
+            space2 = buildSpace(p2, userB, p2.owner(), "Bee");
+        }
+    }
+
+    private static final String ANN_BODY = "{\"title\":\"Hijacked\",\"body\":\"Hijacked\"}";
+    private static final String EVT_BODY = "{\"title\":\"Hijacked\",\"startsAt\":\"2099-02-01T10:00:00Z\"}";
+
+    private List<Route> spaceAccountRoutes() {
+        String a = "/api/v1/accounts/{a}";
+        return List.of(
+                new Route("GET member announcements", "GET", a + "/courses/{course}/announcements", null),
+                new Route("GET member announcement", "GET", a + "/courses/{course}/announcements/{ann}", null, true),
+                new Route("GET member events", "GET", a + "/courses/{course}/events", null),
+                new Route("GET member event", "GET", a + "/courses/{course}/events/{evt}", null, true),
+                new Route("GET upcoming events", "GET", a + "/events", null),
+                new Route("GET notifications", "GET", a + "/notifications", null),
+                new Route("GET unread-count", "GET", a + "/notifications/unread-count", null),
+                new Route("POST notification read", "POST", a + "/notifications/{notif}/read", null, true),
+                new Route("POST notifications read-all", "POST", a + "/notifications/read-all", null),
+                new Route("GET notification-preferences", "GET", a + "/notification-preferences", null),
+                new Route("PUT notification-preferences", "PUT", a + "/notification-preferences",
+                        "{\"preferences\":[{\"type\":\"NEW_EVENT\",\"channel\":\"PUSH\",\"enabled\":false}]}"));
+    }
+
+    private List<Route> spaceProviderRoutes() {
+        String c = "/api/v1/providers/{p}/courses/{course}";
+        return List.of(
+                new Route("GET announcements", "GET", c + "/announcements", null),
+                new Route("POST announcement", "POST", c + "/announcements", ANN_BODY),
+                new Route("GET announcement", "GET", c + "/announcements/{ann}", null, true),
+                new Route("PUT announcement", "PUT", c + "/announcements/{ann}", ANN_BODY, true),
+                new Route("DELETE announcement", "DELETE", c + "/announcements/{ann}", null, true),
+                new Route("GET events", "GET", c + "/events", null),
+                new Route("POST event", "POST", c + "/events", EVT_BODY),
+                new Route("GET event", "GET", c + "/events/{evt}", null, true),
+                new Route("PUT event", "PUT", c + "/events/{evt}", EVT_BODY, true),
+                new Route("DELETE event", "DELETE", c + "/events/{evt}", null, true),
+                new Route("GET members", "GET", c + "/members", null));
+    }
+
+    private static String spaceFill(String path, String accountId, String providerId, String courseId, SpaceIds ids) {
+        return path.replace("{a}", accountId).replace("{p}", providerId).replace("{course}", courseId)
+                .replace("{ann}", ids.announcementId()).replace("{evt}", ids.eventId()).replace("{notif}", ids.notificationId());
+    }
+
+    private static String notFoundCodeOf(Route r) {
+        return r.path().contains("{ann}") ? "ANNOUNCEMENT_NOT_FOUND" : r.path().contains("{evt}") ? "EVENT_NOT_FOUND"
+                : r.path().contains("{notif}") ? "NOTIFICATION_NOT_FOUND" : "COURSE_NOT_FOUND";
+    }
+
+    /** Everything the course space and the inbox of the side hold, as text, to compare before and after. */
+    private String spaceSnapshot(Prov p, Login account) {
+        return agg("select string_agg(to_jsonb(x)::text, '|' order by x.id) from announcement x join course c on c.id = x.course_id where c.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(x)::text, '|' order by x.id) from course_event x join course c on c.id = x.course_id where c.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(n)::text, '|' order by n.id) from notification n where n.account_id = ?::uuid", account.accountId())
+                + agg("select string_agg(to_jsonb(n)::text, '|' order by n.notification_type, n.channel) from notification_preference n where n.account_id = ?::uuid", account.accountId());
+    }
+
+    @Test
+    void courseSpaceAccountRoutesOnAnotherAccountIdAreRefused() throws Exception {
+        ensureSpaces();
+        String before = spaceSnapshot(p2, userB);
+        Set<String> secrets = new java.util.HashSet<>(space2.markers());
+        secrets.addAll(p2.markers());
+        secrets.add(userB.email());
+        List<String> problems = new ArrayList<>();
+        for (Route r : spaceAccountRoutes()) {
+            String url = spaceFill(r.path(), userB.accountId(), p2.id(), p2.courseId(), space2);
+            expect(problems, "userA", r, url, userA.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "admin", r, url, admin.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "owner2 on a user's account", r, url, p2.owner().token(), 403, "FORBIDDEN", secrets);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(spaceSnapshot(p2, userB)).isEqualTo(before);
+        // Control: the owner of the account gets through on every one of these routes.
+        for (Route r : spaceAccountRoutes()) {
+            if (r.method().equals("GET")) {
+                assertThat(send(userB.token(), "GET", spaceFill(r.path(), userB.accountId(), p2.id(), p2.courseId(), space2), null).getResponse().getStatus())
+                        .as(r.name()).isEqualTo(200);
+            }
+        }
+    }
+
+    @Test
+    void courseSpaceMyAccountIdWithForeignCourseAndChildIdsIs404AndNothingChanges() throws Exception {
+        ensureSpaces();
+        String beforeB = spaceSnapshot(p2, userB);
+        String beforeA = spaceSnapshot(p1, userA);
+        Set<String> secrets = new java.util.HashSet<>(space2.markers());
+        secrets.addAll(p2.markers());
+        secrets.add(userB.email());
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r : spaceAccountRoutes()) {
+            if (r.path().contains("{course}")) {
+                // A is accepted in P1's course, not in P2's: P2's course answers like a course that does not exist, whatever the child id.
+                expect(problems, "userA, P2 course", r, spaceFill(r.path(), userA.accountId(), p2.id(), p2.courseId(), space2), userA.token(), 404, "COURSE_NOT_FOUND", secrets);
+                expect(problems, "userA, random course", r, spaceFill(r.path(), userA.accountId(), p2.id(), UUID.randomUUID().toString(), space1), userA.token(), 404,
+                        "COURSE_NOT_FOUND", secrets);
+                if (r.path().contains("{ann}") || r.path().contains("{evt}")) {
+                    // A's own course with P2's announcement or event id.
+                    expect(problems, "userA, own course, P2's id", r, spaceFill(r.path(), userA.accountId(), p1.id(), p1.courseId(), space2), userA.token(), 404,
+                            notFoundCodeOf(r), secrets);
+                    // Control: the same route with the right ids.
+                    assertThat(send(userA.token(), r.method(), spaceFill(r.path(), userA.accountId(), p1.id(), p1.courseId(), space1), null).getResponse().getStatus())
+                            .as(r.name()).isEqualTo(200);
+                    checked++;
+                }
+            } else if (r.path().contains("{notif}")) {
+                expect(problems, "userA, B's notification", r, spaceFill(r.path(), userA.accountId(), p2.id(), p2.courseId(), space2), userA.token(), 404,
+                        "NOTIFICATION_NOT_FOUND", secrets);
+                expect(problems, "userA, random notification", r, spaceFill(r.path(), userA.accountId(), p2.id(), p2.courseId(),
+                        new SpaceIds(space2.announcementId(), space2.eventId(), UUID.randomUUID().toString(), Set.of())), userA.token(), 404, "NOTIFICATION_NOT_FOUND", secrets);
+                checked++;
+            }
+        }
+        assertThat(checked).isEqualTo(3);
+        assertThat(problems).isEmpty();
+        assertThat(spaceSnapshot(p2, userB)).isEqualTo(beforeB);
+        assertThat(spaceSnapshot(p1, userA)).isEqualTo(beforeA);
+        // A's lists hold only A's content.
+        for (String list : List.of("/courses/" + p1.courseId() + "/announcements", "/courses/" + p1.courseId() + "/events", "/events", "/notifications")) {
+            String body = send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + list, null).getResponse().getContentAsString();
+            for (String secret : secrets) {
+                assertThat(body).as(list).doesNotContain(secret);
+            }
+        }
+    }
+
+    @Test
+    void courseSpaceProviderRoutesOnAForeignProviderIdAreRefused() throws Exception {
+        ensureSpaces();
+        String before = spaceSnapshot(p2, userB);
+        Set<String> secrets = new java.util.HashSet<>(space2.markers());
+        secrets.addAll(p2.markers());
+        List<String> problems = new ArrayList<>();
+        for (Route r : spaceProviderRoutes()) {
+            String url = spaceFill(r.path(), userA.accountId(), p2.id(), p2.courseId(), space2);
+            expect(problems, "owner1 on P2", r, url, p1.owner().token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "staff of P1 on P2", r, url, staff1.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "userA on P2", r, url, userA.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "admin on P2", r, url, admin.token(), 403, "FORBIDDEN", secrets);
+            // A random provider id answers the same way.
+            expect(problems, "owner1 on a random provider", r, spaceFill(r.path(), userA.accountId(), UUID.randomUUID().toString(), p2.courseId(), space2),
+                    p1.owner().token(), 403, "FORBIDDEN", secrets);
+            // The member of the course is no staff of it either.
+            expect(problems, "student of P2's course", r, url, userB.token(), 403, "FORBIDDEN", secrets);
+            // And the other way round.
+            String back = spaceFill(r.path(), userA.accountId(), p1.id(), p1.courseId(), space1);
+            expect(problems, "owner2 on P1", r, back, p2.owner().token(), 403, "FORBIDDEN", space1.markers());
+        }
+        assertThat(problems).isEmpty();
+        assertThat(spaceSnapshot(p2, userB)).isEqualTo(before);
+    }
+
+    @Test
+    void courseSpaceMyProviderIdWithForeignCourseAndChildIdsIs404AndTheOtherSideIsUntouched() throws Exception {
+        ensureSpaces();
+        String before = spaceSnapshot(p2, userB);
+        Set<String> secrets = new java.util.HashSet<>(space2.markers());
+        secrets.addAll(p2.markers());
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r : spaceProviderRoutes()) {
+            // P1's id with P2's course id: the course is not P1's.
+            expect(problems, "owner1, P2 course", r, spaceFill(r.path(), "x", p1.id(), p2.courseId(), space2), p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets);
+            expect(problems, "staff1, P2 course", r, spaceFill(r.path(), "x", p1.id(), p2.courseId(), space2), staff1.token(), 404, "COURSE_NOT_FOUND", secrets);
+            expect(problems, "owner1, random course", r, spaceFill(r.path(), "x", p1.id(), UUID.randomUUID().toString(), space1), p1.owner().token(), 404,
+                    "COURSE_NOT_FOUND", secrets);
+            if (r.path().contains("{ann}") || r.path().contains("{evt}")) {
+                // P1's own course with P2's announcement or event id.
+                expect(problems, "owner1, own course, P2's id", r, spaceFill(r.path(), "x", p1.id(), p1.courseId(), space2), p1.owner().token(), 404, notFoundCodeOf(r), secrets);
+                expect(problems, "staff1, own course, P2's id", r, spaceFill(r.path(), "x", p1.id(), p1.courseId(), space2), staff1.token(), 404, notFoundCodeOf(r), secrets);
+                checked++;
+            }
+        }
+        assertThat(checked).isEqualTo(6);
+        assertThat(problems).isEmpty();
+        assertThat(spaceSnapshot(p2, userB)).isEqualTo(before);
+        // Control and no mixing: owner and STAFF read their own space, which holds none of P2's content.
+        for (Login who : List.of(p1.owner(), staff1)) {
+            for (String list : List.of("/announcements", "/events", "/members")) {
+                MvcResult res = send(who.token(), "GET", "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + list, null);
+                assertThat(res.getResponse().getStatus()).isEqualTo(200);
+                for (String secret : secrets) {
+                    assertThat(res.getResponse().getContentAsString()).as(list).doesNotContain(secret);
+                }
+            }
+        }
+        // The member list shows the student's name but never the account behind it.
+        String members = send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/members", null).getResponse().getContentAsString();
+        assertThat(members).contains("Ayspacefirst").doesNotContain(userA.email()).doesNotContain(userA.accountId());
+    }
+
+    @Test
+    void staffMayPostInTheSpaceButAnIdInTheBodyIsAnUnknownField() throws Exception {
+        ensureSpaces();
+        String base = "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId();
+        assertThat(send(staff1.token(), "POST", base + "/announcements", "{\"title\":\"By staff\",\"body\":\"ok\"}").getResponse().getStatus()).isEqualTo(201);
+        for (String field : List.of("courseId", "providerId", "authorAccountId", "accountId")) {
+            MvcResult r = send(staff1.token(), "POST", base + "/announcements", "{\"" + field + "\":\"" + p2.courseId() + "\",\"title\":\"x\",\"body\":\"y\"}");
+            assertThat(r.getResponse().getStatus()).as(field).isEqualTo(400);
+        }
+    }
+
     // ---------------------------------------------------------------- 6. no token
 
     @Test
@@ -640,6 +880,13 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         for (Route r : providerRoutes()) {
             expect(problems, "anonymous", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), null, 401, "UNAUTHENTICATED", p2.markers());
+        }
+        ensureSpaces();
+        for (Route r : spaceAccountRoutes()) {
+            expect(problems, "anonymous", r, spaceFill(r.path(), userB.accountId(), p2.id(), p2.courseId(), space2), null, 401, "UNAUTHENTICATED", space2.markers());
+        }
+        for (Route r : spaceProviderRoutes()) {
+            expect(problems, "anonymous", r, spaceFill(r.path(), userB.accountId(), p2.id(), p2.courseId(), space2), null, 401, "UNAUTHENTICATED", space2.markers());
         }
         expect(problems, "anonymous", new Route("POST provider", "POST", "/api/v1/providers", providerBody("CLUB", "Anonymous")),
                 "/api/v1/providers", null, 401, "UNAUTHENTICATED", Set.of());

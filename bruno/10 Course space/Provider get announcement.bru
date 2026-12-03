@@ -1,0 +1,21 @@
+meta {
+  name: Provider get announcement
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/announcements/{{announcementId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  announcementId is stored by the list and post requests. Another course's announcement id gives 404 ANNOUNCEMENT_NOT_FOUND.
+}

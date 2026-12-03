@@ -1,0 +1,36 @@
+meta {
+  name: Provider post event
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/events
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "End of season show",
+    "startsAt": "2027-06-12T10:00:00Z",
+    "endsAt": "2027-06-12T12:00:00Z",
+    "place": "Main hall",
+    "description": "Families are welcome.",
+    "linkUrl": "https://example.com/show"
+  }
+}
+
+script:post-response {
+  if (res.status === 201) { bru.setVar("eventId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  startsAt is required (ISO time with Z), endsAt must not be before it (400 EVENT_END_BEFORE_START). linkUrl must be an absolute http or https address (400 INVALID_URL). Members get NEW_EVENT in the app.
+}

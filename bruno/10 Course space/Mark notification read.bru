@@ -1,0 +1,21 @@
+meta {
+  name: Mark notification read
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/notifications/{{notificationId}}/read
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  notificationId is stored by My notifications. Someone else's id gives 404 NOTIFICATION_NOT_FOUND.
+}

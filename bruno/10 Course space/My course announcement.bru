@@ -1,0 +1,21 @@
+meta {
+  name: My course announcement
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses/{{courseId}}/announcements/{{announcementId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One announcement of a course you are accepted in.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: My upcoming events
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/events?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Upcoming events of all courses where you are accepted, soonest first, each with courseId and courseName. Optional from=<ISO time> (default now).
+}

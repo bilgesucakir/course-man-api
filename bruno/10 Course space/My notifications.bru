@@ -1,0 +1,25 @@
+meta {
+  name: My notifications
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/notifications?unreadOnly=false&page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("notificationId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  In-app inbox, newest first. unreadOnly=true for the unread ones. payload holds ids only (courseId, announcementId, eventId, applicationId ...).
+}
