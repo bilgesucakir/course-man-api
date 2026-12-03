@@ -6,7 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** What an account looks like to its owner or an admin. No hashes, tokens or codes. */
+/** What an account looks like to its owner or an admin. No hashes, tokens or codes. Phone (E.164) and home location are null when unset. */
 public record AccountResponse(
         UUID id,
         AccountType accountType,
@@ -14,8 +14,15 @@ public record AccountResponse(
         boolean emailVerified,
         String firstName,
         String lastName,
+        String phone,
         LocalDate birthDate,
         AccountStatus status,
         boolean hasPassword,
+        Integer homeCityId,
+        String homeCityName,
+        Integer homeDistrictId,
+        String homeDistrictName,
+        Integer homeNeighborhoodId,
+        String homeNeighborhoodName,
         Instant createdAt) {
 }

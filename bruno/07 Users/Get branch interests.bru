@@ -1,0 +1,24 @@
+meta {
+  name: Get branch interests
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/branch-interests
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("is a list", function () {
+    expect(res.body).to.be.an("array");
+  });
+}
+
+docs {
+  The branches the account is interested in: [{id, slug, nameTr, nameEn, type}]. Self or admin. Only USER accounts have interests: other account types get 403 INTERESTS_FOR_USERS_ONLY.
+}

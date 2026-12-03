@@ -1,0 +1,31 @@
+meta {
+  name: Put branch interests
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/branch-interests
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "branchIds": [{{branchId}}]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("returns the new list", function () {
+    expect(res.body).to.be.an("array");
+  });
+}
+
+docs {
+  Replaces the whole set (self only, at most 20, duplicates ignored, an empty list clears). Run "05 Reference data / Branches" first: it sets branchId.
+  Errors: 400 VALIDATION_FAILED (missing or more than 20), UNKNOWN_BRANCH (unknown or inactive branch, nothing changes); 403 FORBIDDEN, INTERESTS_FOR_USERS_ONLY.
+}

@@ -1,0 +1,37 @@
+meta {
+  name: Update profile
+  type: http
+  seq: 1
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/profile
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "firstName": "{{firstName}}",
+    "lastName": "{{lastName}}",
+    "phone": "0532 123 45 67",
+    "homeCityId": {{cityId}},
+    "homeDistrictId": {{districtId}}
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("phone is stored in E.164", function () {
+    expect(res.body.phone).to.match(/^\+905[0-9]{9}$/);
+  });
+}
+
+docs {
+  Full replace of the editable profile, self only (an admin gets 403). Needs a verified email. Run "05 Reference data" Cities and Districts of a city first (they set cityId and districtId).
+  firstName and lastName are required (same rules as sign-up). A phone, homeCityId, homeDistrictId or homeNeighborhoodId left out is cleared. Phone: Turkish mobile in any usual notation ("0532 123 45 67", "+90 532 123 4567", "5321234567"), stored as +905321234567. City and district go together; the neighbourhood is optional.
+  Email, birth date, account type and status cannot be sent (400 INVALID_REQUEST).
+  Errors: 400 VALIDATION_FAILED, INVALID_REQUEST, INVALID_PHONE, HOME_LOCATION_INCOMPLETE, UNKNOWN_CITY, UNKNOWN_DISTRICT, UNKNOWN_NEIGHBORHOOD; 403 FORBIDDEN, EMAIL_NOT_VERIFIED.
+}

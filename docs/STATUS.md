@@ -22,16 +22,17 @@ _Last updated: 2026-12-03_
 | 4e. Auth | ✅ Done (PR #7, merged 2026-12-02): email + password, Google + Apple sign-in, our JWTs, refresh rotation, roles from DB, email codes, password reset, account deletion (Apple token revoked), linking, Apple notifications, rate limits; 76 tests | `docs/13-auth.md`, branch `feature/auth` |
 | 4e-web. Web skeleton | ✅ `kursbul-vue-ui` (live at https://kursbul.app since 2026-12-03): login, sign-up, email code, forgot password, Google + Apple buttons; email login tested end to end | separate repo |
 | 5. First deploy | ✅ Live 2026-12-03 (Google + Apple sign-in tested on prod; email code still to test) | API on Render (Frankfurt, Starter, Docker, Blueprint `render.yaml`) at https://api.kursbul.app: health UP, 401 without login, Swagger off, TLS issued. Web on Cloudflare Workers at https://kursbul.app. Guide `docs/setup/render.md` |
-| 3. API design | ⏳ | OpenAPI spec: endpoints, auth / roles, errors, pagination, search |
+| 3. API design | ✅ Per step | Done step by step instead of one spec up front: one doc per step (`docs/13`–`docs/17`) + Swagger (local) |
 | API step 1. Reference data endpoints | ✅ Done (#9, branch `feature/reference-data`) | provinces → districts → neighbourhoods, types → categories → branches, disability types, lesson formats; + OpenAPI docs (springdoc 3.2.0, approved) |
 | API step 2. Providers | ✅ Done (#10, branch `feature/providers`) | provider page, managers (owner / staff), locations, service areas |
 | API step 3. Courses | ✅ Done (#11, branch `feature/courses`) | all course fields, type rules (Eğitim grades, V9), schedule, fees, equipment |
-| API step 4. Users and applicants | ⏳ Open (#12) | profile, people a user acts for, branch interests |
+| API step 4. Users | ✅ Done (#12, branch `feature/users`) | profile (names, phone, home il / ilçe / mahalle), branch interests; no saved applicant profiles (doc 03). **IDOR matrix test** over every route with an id. `docs/17-api-users.md` |
 | API step 5. Search and discovery | ⏳ Open (#13) | filters incl. type, distance (PostGIS), Turkish-insensitive text search |
 | API step 6. Applications | ⏳ Open (#14) | apply, health data, consents, status flow, 2-year deletion job |
 | API step 7. Course space | ⏳ Open (#15) | announcements, events, notifications, device tokens |
 | API step 8. Chat, reviews, reports | ⏳ Open (#16) | |
 | API step 9. Stats, activity log, admin | ⏳ Open (#17) | |
+| API step 10. Provider membership | ⏳ Open (new card) | Bireysel / Kurum plans and limits, free period, publish needs a membership, App Store / Google Play purchase checks (doc 09 Q50–Q59). Before the mobile apps launch |
 
 Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and running costs: `docs/COSTS.md`. Work happens in small steps, each one a card on the board.
 
@@ -56,6 +57,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 | 2026-12-03 | Deploy files: Dockerfile (Temurin 21, non-root), `render.yaml`, prod profile (`X-Forwarded-For` via Tomcat remoteip), SecretsValidator (prod refuses to start with missing / equal secrets, missing mail settings or CORS `*`) | `711b8e2` (PR #21) |
 | 2026-12-03 | Rename of the product, package, schema and repos to **Kursbul** (package `com.kursbul.api`, schema `kursbul`, config prefix `kursbul.*`, JWT issuer `kursbul-api`, repo `kursbul-api`, domain `kursbul.app`, Apple IDs `com.kursbul.app` / `com.kursbul.web`); Flyway V1–V10 edited in place (schema name only) and the Neon test DB reset by the owner | `1b60f4d` (PR #22) |
 | 2026-12-03 | Auth input rules tightened: names must start with a letter and hold only letters, spaces, `'` `-` `.` (no empty, spaces-only, digits, symbols, invisible characters; repeated spaces collapsed); email needs a dot in the domain; Apple's optional name is dropped, not refused, when it breaks the rule. Rules listed in `docs/13-auth.md` ("Input rules"); tests added | branch `feature/auth-validation` |
+| 2026-12-03 | API step 4: profile view / edit (`PUT /accounts/{id}/profile`: names with the sign-up rules, Turkish mobile phone normalised to `+905…`, home location consistency checks), branch interests (users only, max 20, active branches); activity log entries without values. **IDOR audit:** every endpoint guarded with `@access`, every child record loaded with its parent id, body ids checked against the same provider; new `IdorMatrixTest` tries every route with other people's ids (403 / 404, data unchanged, no leaks, 401 without token). No hole found. Bruno folder `07 Users` | branch `feature/users` |
 | 2026-12-03 | **Deployed.** Render service `kursbul-api` (secrets set in Render, never in the repo); DNS at Cloudflare: CNAME `api` → `kursbul-api.onrender.com`, DNS only (grey cloud); Render default `onrender.com` subdomain disabled; custom domain verified. Web Worker `kursbul-vue-ui` on `kursbul.app`. `render.md`: secret command replaced with one that works on Windows PowerShell 5.1 (the old `Fill` one printed all zeros) | (this change) |
 
 ## 3. In progress
@@ -94,7 +96,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
    Idea (not done): SecretsValidator could also refuse an all-zero secret.
    **Later (owner decision 2026-12-03):** the real terms of use (Kullanım Koşulları) and privacy notice (KVKK Aydınlatma Metni) texts, linked from the sign-up forms, with their version numbers. Until then the web sends placeholder versions (`2026-12-01`) and the checkboxes have no link. Part of UI step 2; the KVKK legal check comes first.
    **Google Play developer account** (paid 2026-12-03, $25, see `docs/COSTS.md`), setup not finished: (1) identity check by Google is running (documents uploaded 2026-12-03, takes a few days, Google emails when done); (2) **owner to do:** prove access to a real Android phone by signing in to the Play Console mobile app on it; (3) **owner to do:** verify the phone number(s), possible only after the identity check. Needed before the Android app can be published, not urgent.
-2. **API step 4 (card #12):** users and applicants (profile, people a user acts for, branch interests). Then steps 5–9: search, applications, course space, chat / reviews / reports, stats / activity log / admin.
+2. **API step 5 (card #13): search and discovery.** Then 6 applications, 7 course space, 8 chat / reviews / reports, 9 stats / activity log / admin, 10 provider membership. Every new endpoint with an id goes into `IdorMatrixTest`.
 3. Then the web and mobile UIs. Owner: test Google sign-in on the web (localhost) when convenient.
 4. Open product questions for the non-sport types (Q45–Q49) in `docs/09-open-questions.md` before the steps that touch them (search, applications, course space).
 

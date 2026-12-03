@@ -20,7 +20,7 @@ tests {
 }
 
 docs {
-  Returns the account: {id, accountType, email, emailVerified, firstName, lastName, birthDate, status, hasPassword, createdAt}. Never returns secrets. Self or admin only; allowed with an unverified email.
+  Returns the account: {id, accountType, email, emailVerified, firstName, lastName, phone, birthDate, status, hasPassword, homeCityId, homeCityName, homeDistrictId, homeDistrictName, homeNeighborhoodId, homeNeighborhoodName, createdAt} (phone and home location are null when unset). Never returns secrets. Self or admin only; allowed with an unverified email.
 
   Errors: 401 UNAUTHENTICATED; 403 FORBIDDEN (someone else's id); 404 NOT_FOUND.
 }

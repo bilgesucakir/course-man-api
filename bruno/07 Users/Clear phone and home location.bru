@@ -1,0 +1,32 @@
+meta {
+  name: Clear phone and home location
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/profile
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "firstName": "{{firstName}}",
+    "lastName": "{{lastName}}"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("phone and home location are cleared", function () {
+    expect(res.body.phone).to.equal(null);
+    expect(res.body.homeCityId).to.equal(null);
+  });
+}
+
+docs {
+  The update is a full replace, so leaving out phone and the home location ids clears them.
+}
