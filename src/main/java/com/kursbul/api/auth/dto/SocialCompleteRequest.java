@@ -15,13 +15,13 @@ public record SocialCompleteRequest(
         @NotNull SignUpAccountType accountType,
         @NotBlank @Size(max = 20) @Pattern(regexp = "^[A-Za-z0-9._-]*$") String acceptedTermsVersion,
         @NotBlank @Size(max = 20) @Pattern(regexp = "^[A-Za-z0-9._-]*$") String acceptedPrivacyVersion,
-        @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}<>]*$") String firstName,
-        @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}<>]*$") String lastName,
+        @NotBlank @Size(max = 100) @Pattern(regexp = Text.PERSON_NAME) String firstName,
+        @NotBlank @Size(max = 100) @Pattern(regexp = Text.PERSON_NAME) String lastName,
         @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}]*$") String deviceLabel) {
 
     public SocialCompleteRequest {
-        firstName = Text.trim(firstName);
-        lastName = Text.trim(lastName);
+        firstName = Text.normalizeName(firstName);
+        lastName = Text.normalizeName(lastName);
         deviceLabel = Text.trimToNull(deviceLabel);
     }
 

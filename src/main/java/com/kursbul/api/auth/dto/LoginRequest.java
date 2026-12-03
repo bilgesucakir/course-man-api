@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record LoginRequest(
-        @NotBlank @Email @Size(max = 254) String email,
+        @NotBlank @Email @Pattern(regexp = Text.EMAIL) @Size(max = 254) String email,
         @NotBlank @Size(max = 128) String password,
         @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}]*$") String deviceLabel) {
 

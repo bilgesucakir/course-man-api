@@ -60,6 +60,26 @@ Sign-up body: `email, password, firstName, lastName, birthDate (yyyy-MM-dd), acc
 - Disabled account with the **correct** password: 403 `ACCOUNT_DISABLED` (wrong password stays 401 `INVALID_CREDENTIALS`).
 - The password-reset code is only sent for accounts that have an email-password identity.
 
+## Input rules (all auth requests)
+
+Every request body is checked (`@Valid`); a broken rule gives **400 `VALIDATION_FAILED`** and the error body never repeats the input.
+
+| Field | Rule |
+|---|---|
+| `firstName`, `lastName` (sign-up, social complete) | Required. Trimmed, and runs of spaces (also no-break spaces) become one space. Then 1–100 characters, **starts with a letter**, and only letters (any language, with accents), spaces, `'`, `’`, `-` and `.` (`Text.PERSON_NAME`). So empty, only spaces, digits (`Ali3`), symbols, HTML and invisible characters are refused. |
+| `firstName`, `lastName` (`POST /auth/apple`) | Optional hints from Apple: cleaned the same way, and **dropped (null), not refused**, when they break the rule, so the sign-in never fails over a name. The person types the name on the sign-up form. |
+| `email` (sign-up, login, password reset) | Required, max 254, `@Email` plus one `@`, no spaces and a dot in the domain (`Text.EMAIL`; `a@b` is refused). Trimmed and lower-cased. |
+| `password` / `newPassword` | 10–128 characters, at least one letter and one digit (`WEAK_PASSWORD`); over 128 is `VALIDATION_FAILED`. |
+| `birthDate` | `yyyy-MM-dd` and a real date (`1990-02-30` or `17.05.1990` give 400 `INVALID_REQUEST`), in the past, not before 1900-01-01, and 18+ in Europe/Istanbul (`UNDERAGE`). |
+| `code` | Exactly 6 digits. |
+| `acceptedTermsVersion`, `acceptedPrivacyVersion` | Required, max 20, letters, digits, `.`, `_`, `-`. |
+| `accountType` | `USER` or `PROVIDER_MANAGER` only. |
+| Tokens (`refreshToken`, `idToken`, `identityToken`, `signupToken`, `rawNonce`) | Required where used, with a length cap; then checked cryptographically. |
+| `deviceLabel` | Optional, max 100, no control characters. |
+| Any extra field (`role`, `id`…) | 400 `INVALID_REQUEST`. |
+
+The web client (`kursbul-vue-ui/src/validation.ts`) runs the same rules before sending, so people see the message under the field.
+
 ## Error body and codes
 
 Always `{ "code": "...", "message": "..." }`; messages are fixed texts and never echo input, passwords, tokens or codes.

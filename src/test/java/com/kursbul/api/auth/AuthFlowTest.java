@@ -127,6 +127,33 @@ class AuthFlowTest extends AuthTestBase {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         mvc.perform(postJson("/api/v1/auth/register", registerBody("not-an-email", PASSWORD)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        mvc.perform(postJson("/api/v1/auth/register", registerBody("user@localhost", PASSWORD)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+    }
+
+    @Test
+    void signUpRejectsBlankOrMeaninglessNamesAndImpossibleDates() throws Exception {
+        String[] badNames = {"", "   ", "\u00A0\u00A0", "123", "-Ali", ".", "Ali3", "<b>Ali</b>", "Ali\u200B", "Ali!"};
+        for (String bad : badNames) {
+            String body = json("email", uniqueEmail(), "password", PASSWORD, "firstName", bad, "lastName", "Person",
+                    "birthDate", "1990-05-17", "accountType", "USER", "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+            mvc.perform(postJson("/api/v1/auth/register", body))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        }
+        for (String date : new String[] {"1990-02-30", "17.05.1990", "1899-12-31", java.time.LocalDate.now().plusDays(1).toString()}) {
+            mvc.perform(postJson("/api/v1/auth/register", registerBody(uniqueEmail(), PASSWORD).replace("1990-05-17", date)))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void signUpAcceptsRealNamesAndTidiesSpaces() throws Exception {
+        String email = uniqueEmail();
+        String body = json("email", email, "password", PASSWORD, "firstName", "  Ayşe   Nur ", "lastName", "O\u2019Brien-Çelik",
+                "birthDate", "1990-05-17", "accountType", "USER", "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+        mvc.perform(postJson("/api/v1/auth/register", body)).andExpect(status().isAccepted());
+        assertThat(jdbc.queryForObject("select first_name || '|' || last_name from account where email = ?::citext", String.class, email))
+                .isEqualTo("Ayşe Nur|O\u2019Brien-Çelik");
     }
 
     @Test

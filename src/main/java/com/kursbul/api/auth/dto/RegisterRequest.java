@@ -11,10 +11,10 @@ import java.time.LocalDate;
 
 /** Sign-up body. Only these fields exist: a role or any other extra field makes the request fail with 400. */
 public record RegisterRequest(
-        @NotBlank @Email @Size(max = 254) String email,
+        @NotBlank @Email @Pattern(regexp = Text.EMAIL) @Size(max = 254) String email,
         @NotBlank @Size(max = 128) String password,
-        @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}<>]*$") String firstName,
-        @NotBlank @Size(max = 100) @Pattern(regexp = "^[^\\p{Cntrl}<>]*$") String lastName,
+        @NotBlank @Size(max = 100) @Pattern(regexp = Text.PERSON_NAME) String firstName,
+        @NotBlank @Size(max = 100) @Pattern(regexp = Text.PERSON_NAME) String lastName,
         @NotNull @Past LocalDate birthDate,
         @NotNull SignUpAccountType accountType,
         @NotBlank @Size(max = 20) @Pattern(regexp = "^[A-Za-z0-9._-]*$") String acceptedTermsVersion,
@@ -22,8 +22,8 @@ public record RegisterRequest(
 
     public RegisterRequest {
         email = Text.normalizeEmail(email);
-        firstName = Text.trim(firstName);
-        lastName = Text.trim(lastName);
+        firstName = Text.normalizeName(firstName);
+        lastName = Text.normalizeName(lastName);
     }
 
     @Override
