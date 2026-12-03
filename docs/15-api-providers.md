@@ -49,7 +49,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 ## Provider
 
 Create and update take the same body (`ProviderRequest`); `version` is required on update and ignored on create.
-**Public data (Q60, Q62).** The provider's own `phone` and `email` are shown on the public provider page and the public course page (doc 18), so tell providers in the UI that these are public contact details. `ProviderResponse` has a read-only `active` flag (default true, admins set it later); `active = false` hides the provider and its courses from all public routes, and a request body that contains `active` is a 400.
+**Public data (Q60, Q62).** The provider's own `phone` and `email` are shown on the public provider page and the public course page (doc 18), so tell providers in the UI that these are public contact details. `ProviderResponse` has a read-only `active` flag (default true; admins switch it with `POST /api/v1/admin/providers/{providerId}/deactivate` and `/activate`, step 9b, [doc 23](23-api-admin.md)); `active = false` hides the provider and its courses from all public routes, and a request body that contains `active` is a 400.
 
 | Field | Rule |
 |---|---|

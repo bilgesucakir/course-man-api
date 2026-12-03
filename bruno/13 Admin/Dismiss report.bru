@@ -1,0 +1,25 @@
+meta {
+  name: Dismiss report
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/reports/{{reportId}}/dismiss
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "No problem found." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Closes an OPEN report as dismissed. Same rules as resolve.
+}

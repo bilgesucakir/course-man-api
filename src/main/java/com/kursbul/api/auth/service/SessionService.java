@@ -1,5 +1,7 @@
 package com.kursbul.api.auth.service;
 
+import com.kursbul.api.activitylog.service.ActivityActions;
+import com.kursbul.api.activitylog.service.ActivityLogService;
 import com.kursbul.api.auth.dto.AuthResponse;
 import com.kursbul.api.common.crypto.TokenHasher;
 import com.kursbul.api.common.error.ApiException;
@@ -7,6 +9,8 @@ import com.kursbul.api.config.SecurityProperties;
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.RefreshTokenEntity;
 import com.kursbul.api.entity.account.enums.AccountStatus;
+import com.kursbul.api.entity.account.enums.AccountType;
+import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.account.RefreshTokenRepository;
 import java.security.SecureRandom;
@@ -41,9 +45,11 @@ public class SessionService {
     private final TokenHasher hasher;
     private final SecurityProperties props;
     private final Clock clock;
+    private final ActivityLogService activity;
 
     public SessionService(RefreshTokenRepository refreshTokens, AccountRepository accounts, TokenIssuer tokenIssuer,
-                          TokenHasher hasher, SecurityProperties props, Clock clock) {
+                          TokenHasher hasher, SecurityProperties props, Clock clock, ActivityLogService activity) {
+        this.activity = activity;
         this.refreshTokens = refreshTokens;
         this.accounts = accounts;
         this.tokenIssuer = tokenIssuer;
@@ -56,6 +62,10 @@ public class SessionService {
     @Transactional
     public AuthResponse startSession(UUID accountId, String deviceLabel) {
         AccountEntity account = accounts.findById(accountId).orElseThrow(SessionService::invalidRefresh);
+        if (account.getAccountType() == AccountType.ADMIN) {
+            // "Logins to admin tools" (doc 11), whatever the sign-in method. Ids only.
+            activity.record(accountId, ActorRole.ADMIN, null, accountId, ActivityActions.ADMIN_LOGIN, ActivityActions.TARGET_ACCOUNT, accountId, null);
+        }
         return issue(account, UUID.randomUUID(), deviceLabel);
     }
 

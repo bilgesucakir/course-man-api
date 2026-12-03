@@ -34,5 +34,8 @@ public record RateLimitProperties(
         @DefaultValue("30") int chatMessagesPerAccountPerMinute,
         @DefaultValue("500") int chatMessagesPerAccountPerDay,
         @DefaultValue("20") int chatStartsPerAccountPerDay,
-        @DefaultValue("20") int reportsPerAccountPerDay) {
+        @DefaultValue("20") int reportsPerAccountPerDay,
+        @DefaultValue("60") int beaconPerIp,
+        @DefaultValue("1m") Duration beaconWindow,
+        @DefaultValue("120") int adminPerAccountPerMinute) {
 }

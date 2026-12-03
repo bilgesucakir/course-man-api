@@ -1,0 +1,21 @@
+meta {
+  name: Activity log
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/activity?size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The whole activity log, newest first. Optional: providerId, actorAccountId, subjectAccountId, targetType, targetId, action, actorKind (MANAGER, USER, ADMIN, SYSTEM), from, to (yyyy-MM-dd), page, size (max 100). Reading the log is not logged.
+}

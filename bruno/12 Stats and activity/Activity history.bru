@@ -1,0 +1,21 @@
+meta {
+  name: Activity history
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/activity?size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The provider's history, newest first. Optional query: targetType, targetId (must belong to the provider, else 404 TARGET_NOT_FOUND), actorKind (MANAGER, USER, ADMIN, SYSTEM), from, to, page, size (max 100). OWNER sees all but chat entries; STAFF sees course and application entries only.
+}

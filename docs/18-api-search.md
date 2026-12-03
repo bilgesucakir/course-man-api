@@ -107,7 +107,7 @@ The card always shows the **real** price and billing period (`priceAmount`, `bil
 One place defines it: `PublicVisibility`, included in every public query.
 
 - A course is public only while its status is **`PUBLISHED`**. `DRAFT` and `ARCHIVED` are never returned; a deleted course has no row.
-- A provider is public only while its **`active` flag is true** (admins switch it; default true) **and** it has **at least one manager whose account is `ACTIVE`**. A provider with all managers `DISABLED`, or without any manager, or with `active = false`, is hidden. Its courses disappear with it, from search, the course page and the provider page, and return when it is visible again. The manager still sees it with `active` in `ProviderResponse`. A deleted provider has no row.
+- A provider is public only while its **`active` flag is true** (admins switch it, [doc 23](23-api-admin.md); default true) **and** it has **at least one manager whose account is `ACTIVE`**. A provider with all managers `DISABLED`, or without any manager, or with `active = false`, is hidden. Its courses disappear with it, from search, the course page and the provider page, and return when it is visible again. The manager still sees it with `active` in `ProviderResponse`. A deleted provider has no row.
 - The 404 for a hidden course / provider is **identical** to the 404 for an id that does not exist.
 - **Never returned:** emails and phone numbers of any person (managers, members, users), key people, members, account ids, invitations, internal fields (`status`, `version`, plan). **Public on purpose:** the provider's own contact `phone` / `email` (Q60, see decisions). The **street address, venue label and coordinates** of a venue are returned only when the venue's `show_exact_address` switch is on (Q61); otherwise cards and pages show **neighbourhood, district and city names** and the rounded distance. (Rounding does not stop someone who queries from many chosen points from narrowing a venue down; that is accepted because the venue's district is public anyway, and the rate limit slows it.)
 - Every response is checked in `PublicSearchPrivacyTest` by searching the raw JSON for seeded secrets.
@@ -138,11 +138,19 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 - Paths: `/courses/search`, `/courses/{id}/public`, `/providers/search`, `/providers/{id}/public` (the `/public` suffix keeps them apart from the provider-scoped routes of doc 16).
 - **Provider contact is public (owner decision Q60, 2026-12-03).** The provider's own `phone` and `email` are returned as `contact {phone, email}` on the provider public page and as `providerContact {phone, email}` in the provider block of the course page (never on cards). They are the provider's own public contact, filled in independently of any account: never a manager's or user's account email. The web UI must label them clearly as public contact details, and providers should be told so when they fill them in. Rate limits (public pages 300 per minute per IP) slow scraping.
 - **Exact venue only on switch (Q61).** `exactVenue {label, addressLine, latitude, longitude}` (course card, course page, provider page course cards) and `venues[].exact` (provider page) appear only when the venue has `show_exact_address = true`; otherwise the field is null and no label, address or coordinates are in the body. Distance stays rounded to 0.1 km in both cases.
-- **`provider.active` (Q62).** A new column (default true, set by admins later) is ANDed into public visibility; providers see it read-only in `ProviderResponse` and cannot change it (an `active` field in a request is a 400).
+- **`provider.active` (Q62).** A new column (default true, switched by admins since step 9b, doc 23) is ANDed into public visibility; providers see it read-only in `ProviderResponse` and cannot change it (an `active` field in a request is a 400).
 - `size` above 50 is a 400, `RELEVANCE` without `q` is a 400, `DISTANCE` without a point is a 400.
 - `gender=ALL` means no filter; a sports-only filter (`para`, `tryoutRequired`) restricts results to sports courses.
 - Unknown query parameters are ignored.
 - Price conversion factors as in the price table (52/12 weeks per month, term length from the course dates).
 
 ## Deferred
-- Images, reviews, "featured" placement (not planned), search history / `search_log`, saved searches, `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended, set by admins) is left to the admin step; `active` is the only switch for now.
+- Images, reviews, "featured" placement (not planned), saved searches (a user-visible search history; the anonymous `search_log` is written, see below), `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended) is still not built; `active` (admin switch, doc 23) is the only switch.
+
+## Anonymous tracking (added in step 9a, doc 22)
+
+Both public reads are counted, without any personal data and without changing the answer (a failure of the counting is logged without data and ignored):
+
+- A search (page 0 only, successful answers only) writes **one `search_log` row**: the place resolved to ids (city, district), the branch ids, the age and gender filters, the filters used (names and flags only) and the result count. The `q` text is **not stored**, only `hadText`. No latitude or longitude, no account, no IP.
+- A search adds **one impression** per course card shown (batched upsert into `course_daily_counter`). The public course page adds **one page view**.
+- Two public beacons, `POST /courses/{courseId}/events/contact-tap` and `/apply-start`, count the other two steps of the funnel (doc 22). They are public (POST only), 404 for anything not public, and limited per IP (`beacon-per-ip`, 60 per minute).

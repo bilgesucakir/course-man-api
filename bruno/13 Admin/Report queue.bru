@@ -1,0 +1,25 @@
+meta {
+  name: Report queue
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/reports?status=OPEN&page=0&size=20
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200 && res.body.items.length > 0) { bru.setVar("reportId", res.body.items[0].id); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Open reports first, oldest first. Optional: status (OPEN, RESOLVED, DISMISSED), targetType (MESSAGE, COURSE, PROVIDER), page, size (max 100). Stores the first report as reportId. Admin account only: log in with the admin account's email and password first (see the README).
+}

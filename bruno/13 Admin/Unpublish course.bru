@@ -1,0 +1,25 @@
+meta {
+  name: Unpublish course
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/courses/{{courseId}}/unpublish
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Misleading price." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  A published course goes back to DRAFT and is put on admin hold: the provider cannot publish it again (409 COURSE_ON_ADMIN_HOLD) until you release the hold. 409 INVALID_COURSE_STATE if not published. The note is shown to the provider's team: no personal data.
+}

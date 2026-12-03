@@ -1,0 +1,25 @@
+meta {
+  name: Release course hold
+  type: http
+  seq: 15
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/courses/{{courseId}}/release-hold
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Price fixed." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Clears the admin hold of a course (409 COURSE_NOT_ON_HOLD). The course stays a draft; the provider publishes it again itself.
+}

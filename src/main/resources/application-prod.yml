@@ -47,3 +47,8 @@ management:
   endpoint:
     health:
       show-details: never
+
+kursbul:
+  stats:
+    # The nightly job: search_log into demand_daily, then the retention delete (docs/22-api-stats-and-activity.md).
+    jobs-enabled: true

@@ -1,0 +1,150 @@
+package com.kursbul.api.admin;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.kursbul.api.support.AdminTestBase;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * Every route under /api/v1/admin (API step 9b, doc 23): no token is 401, a user and a provider manager (also the owner of the very
+ * provider in the path) are 403 and change nothing, an admin gets 404 for ids that do not exist. The list of routes is compared with
+ * the routes the application really registers, so a new admin route cannot be added without being added here.
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class AdminAccessMatrixTest extends AdminTestBase {
+
+    private record Route(String method, String template, String body, boolean byId) {
+        String key() {
+            return method + " " + template.replaceAll("\\{[^}]*}", "{}");
+        }
+    }
+
+    private static final List<Route> ROUTES = List.of(
+            new Route("GET", "/api/v1/admin/reports", null, false),
+            new Route("GET", "/api/v1/admin/reports/{r}", null, true),
+            new Route("POST", "/api/v1/admin/reports/{r}/resolve", "{}", true),
+            new Route("POST", "/api/v1/admin/reports/{r}/dismiss", "{}", true),
+            new Route("POST", "/api/v1/admin/providers/{p}/deactivate", "{}", true),
+            new Route("POST", "/api/v1/admin/providers/{p}/activate", "{}", true),
+            new Route("GET", "/api/v1/admin/providers/{p}", null, true),
+            new Route("POST", "/api/v1/admin/accounts/{a}/suspend", "{}", true),
+            new Route("POST", "/api/v1/admin/accounts/{a}/reactivate", "{}", true),
+            new Route("GET", "/api/v1/admin/accounts/{a}", null, true),
+            new Route("POST", "/api/v1/admin/accounts/lookup", "{\"email\":\"somebody@example.test\"}", false),
+            new Route("POST", "/api/v1/admin/courses/{c}/release-hold", "{}", true),
+            new Route("POST", "/api/v1/admin/courses/{c}/unpublish", "{}", true),
+            new Route("POST", "/api/v1/admin/messages/{m}/remove", "{}", true),
+            new Route("GET", "/api/v1/admin/activity", null, false));
+
+    private Login admin;
+    private Login user;
+    private Org org;
+    private Login victim;
+    private String courseId;
+    private String reportId;
+    private String messageId;
+
+    @BeforeEach
+    void fixture() throws Exception {
+        if (admin != null) {
+            return;
+        }
+        admin = admin();
+        user = plainUser();
+        org = org();
+        courseId = course(org, "ART", null);
+        victim = plainUser();
+        String[] thread = startThread(victim, org, "Matrix message");
+        messageId = thread[1];
+        reportId = reportBy(victim, "PROVIDER", org.providerId(), "Matrix report");
+    }
+
+    private String url(Route r, String report, String provider, String account, String course, String message) {
+        return r.template().replace("{r}", report).replace("{p}", provider).replace("{a}", account).replace("{c}", course).replace("{m}", message);
+    }
+
+    private String realUrl(Route r) {
+        return url(r, reportId, org.providerId(), victim.accountId(), courseId, messageId);
+    }
+
+    private String randomUrl(Route r) {
+        return url(r, random(), random(), random(), random(), random());
+    }
+
+    @Test
+    void theRouteListHasEveryAdminRouteTheApplicationRegisters() {
+        Set<String> registered = new TreeSet<>();
+        for (RequestMappingHandlerMapping mapping : context.getBeansOfType(RequestMappingHandlerMapping.class).values()) {
+            for (RequestMappingInfo info : mapping.getHandlerMethods().keySet()) {
+                if (info.getPathPatternsCondition() == null) {
+                    continue;
+                }
+                for (String pattern : info.getPathPatternsCondition().getPatternValues()) {
+                    if (pattern.startsWith("/api/v1/admin")) {
+                        for (RequestMethod m : info.getMethodsCondition().getMethods()) {
+                            registered.add(m.name() + " " + pattern.replaceAll("\\{[^}]*}", "{}"));
+                        }
+                    }
+                }
+            }
+        }
+        Set<String> tested = new TreeSet<>();
+        ROUTES.forEach(r -> tested.add(r.method() + " " + r.template().replaceAll("\\?.*", "").replaceAll("\\{[^}]*}", "{}")));
+        assertThat(registered).as("admin routes registered in the application").isNotEmpty();
+        assertThat(tested).isEqualTo(registered);
+    }
+
+    @Test
+    void withoutATokenEveryAdminRouteIs401() throws Exception {
+        for (Route r : ROUTES) {
+            assertThat(call(r.method(), null, realUrl(r), r.body()).getResponse().getStatus()).as("no token: " + r.key()).isEqualTo(401);
+        }
+        // A garbage token as well.
+        assertThat(mvc.perform(getReq("/api/v1/admin/reports").header("Authorization", "Bearer not-a-token")).andReturn().getResponse().getStatus()).isEqualTo(401);
+    }
+
+    @Test
+    void aUserAndAProviderManagerGet403OnEveryAdminRouteAndNothingChanges() throws Exception {
+        List<Login> callers = new ArrayList<>(List.of(user, victim, org.owner(), org.staff()));
+        for (Login who : callers) {
+            for (Route r : ROUTES) {
+                for (String url : List.of(realUrl(r), randomUrl(r))) {
+                    var result = call(r.method(), who, url, r.body());
+                    assertThat(result.getResponse().getStatus()).as(r.key() + " by " + who.email() + " on " + url).isEqualTo(403);
+                    assertThat(read(result.getResponse().getContentAsString(), "$.code")).isEqualTo("FORBIDDEN");
+                }
+            }
+        }
+        // Nothing moved: the report is open, the provider and account active, the course published, the message intact.
+        assertThat(jdbc.queryForObject("select status from report where id = ?::uuid", String.class, reportId)).isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("select active from provider where id = ?::uuid", Boolean.class, org.providerId())).isTrue();
+        assertThat(jdbc.queryForObject("select status from account where id = ?::uuid", String.class, victim.accountId())).isEqualTo("ACTIVE");
+        assertThat(jdbc.queryForObject("select status from course where id = ?::uuid", String.class, courseId)).isEqualTo("PUBLISHED");
+        assertThat(jdbc.queryForObject("select body from message where id = ?::uuid", String.class, messageId)).isEqualTo("Matrix message");
+        assertThat(count("select count(*) from activity_log where actor_role = 'ADMIN' and target_id in (?::uuid, ?::uuid, ?::uuid)",
+                reportId, messageId, courseId)).isZero();
+    }
+
+    @Test
+    void anAdminGets404ForIdsThatDoNotExistAndTheListsWork() throws Exception {
+        for (Route r : ROUTES) {
+            var result = call(r.method(), admin, randomUrl(r), r.body());
+            if (r.byId()) {
+                assertThat(result.getResponse().getStatus()).as("admin on random id: " + r.key()).isEqualTo(404);
+            } else if (r.template().contains("lookup")) {
+                assertThat(result.getResponse().getStatus()).as(r.key()).isEqualTo(404); // no such email
+            } else {
+                assertThat(result.getResponse().getStatus()).as(r.key()).isEqualTo(200);
+            }
+        }
+    }
+}

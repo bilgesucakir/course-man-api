@@ -1,0 +1,25 @@
+meta {
+  name: Report detail
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/admin/reports/{{reportId}}
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  if (res.status === 200) { bru.setVar("reportTargetId", res.body.targetId); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The report with its target: a message with up to 5 messages before and after from the same thread, a course, or a provider. Every view is written to the activity log.
+}

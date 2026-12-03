@@ -12,7 +12,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 - **Replies show the provider's name.** The manager who wrote a message is stored (`sender_account_id`, for the provider's own records) but never shown: the user sees `providerName` and `side: PROVIDER`.
 - **Block:** when **either** side has blocked, **nobody** can send (409 `CONVERSATION_BLOCKED`), including the start routes. Reading old messages stays possible, and so does reporting a message. Only the side that blocked can unblock: the user's `unblock` clears only `user_blocked_at`, the provider's only `provider_blocked_at` (so a thread blocked by both stays blocked until both unblock). The provider's block belongs to the provider, not to one manager: any manager can lift it. Block and unblock are idempotent.
 - **Inactive provider:** while `provider.active = false` (admin switch) sending is 409 `CONVERSATION_UNAVAILABLE` for both sides; reading stays.
-- **Admins have no access in this step** (403 on every chat route, like the application routes). The admin side of reports comes in step 9.
+- **Admins have no access to the chat routes** (403 on every chat route, like the application routes). The admin reads a message only as part of a report ([doc 23](23-api-admin.md): the reported message with up to 5 messages before and after it, every view logged) and can replace a message body with a removal marker. Step 9b built the report queue and the actions.
 
 ## Endpoints
 
@@ -99,10 +99,10 @@ Limits (in memory, per instance, like doc 13; all configurable under `kursbul.ra
 - `reason`: required, trimmed, 1 to 500 characters (400 `VALIDATION_FAILED`).
 - **`MESSAGE`:** the reporter must be able to read it: the user of its thread, or a member of the thread's provider (one query, `MessageRepository.isReadableBy`). Anyone else, an admin included, gets the same 404 `MESSAGE_NOT_FOUND` as for a missing id. A blocked thread can still be reported. Message text is **not copied** into the report.
 - **`COURSE` / `PROVIDER`:** must be publicly visible (same 404 `COURSE_NOT_FOUND` / `PROVIDER_NOT_FOUND` as for a missing one).
-- **One OPEN report per reporter and target:** 409 `ALREADY_REPORTED` (checked first, so a duplicate does not use up the quota; the partial unique index of V15 catches a race). Once the report is closed (`RESOLVED` / `DISMISSED`, step 9) the reporter can report again.
+- **One OPEN report per reporter and target:** 409 `ALREADY_REPORTED` (checked first, so a duplicate does not use up the quota; the partial unique index of V15 catches a race). Once the report is closed (`RESOLVED` / `DISMISSED`, by an admin, doc 23) the reporter can report again.
 - 20 reports per account per day (429).
 - Account deletion: `reporter_account_id` is set to null (schema, doc 12): the report stays for the admin without a reporter. (Open: free text may hold personal data; see doubts in the step report.)
-- **Not built:** the admin queue, resolving, notifying the reporter, and any action on a reported provider or message: step 9.
+- **Admin handling (step 9b, doc 23):** the queue, detail, resolve and dismiss are built; closing a report does not act on the target (provider switch, suspension, course takedown and message removal are separate admin actions). **Not built:** notifying the reporter of the outcome.
 
 ## Privacy (doc 07)
 
@@ -137,7 +137,7 @@ Nothing is stored for it. The first provider reply of a thread is derivable from
 - Images and files in messages (they would go through the upload checks and R2).
 - Editing and deleting a single message, "delete conversation" for one side.
 - Retention of old threads and a deletion job.
-- Admin read access, the report queue and reviews (step 9 and later).
+- Admin read access to chats (only through a report, doc 23) and reviews (later).
 - Provider-wide shared read marks and assignment of a thread to one manager.
 
 ## IDOR protection (doc 17 rules, applied)

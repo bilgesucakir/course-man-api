@@ -1,0 +1,25 @@
+meta {
+  name: Deactivate provider
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/providers/{{providerId}}/deactivate
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Under review after reports." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Hides the provider and its courses from search and public pages and stops sending in its chat threads (409 CONVERSATION_UNAVAILABLE). The note is shown to the provider's team in its history. 409 PROVIDER_ALREADY_INACTIVE when it is already off.
+}

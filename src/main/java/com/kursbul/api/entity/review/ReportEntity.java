@@ -51,6 +51,18 @@ public class ReportEntity extends CreatedEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    /** The admin's short note when the report was closed (V16). Internal, never shown to the reporter. */
+    @Column(name = "resolution_note", length = 500)
+    private String resolutionNote;
+
+    public String getResolutionNote() {
+        return resolutionNote;
+    }
+
+    public void setResolutionNote(String resolutionNote) {
+        this.resolutionNote = resolutionNote;
+    }
+
     public AccountEntity getReporterAccount() {
         return reporterAccount;
     }

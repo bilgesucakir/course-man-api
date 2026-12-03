@@ -1,0 +1,25 @@
+meta {
+  name: Activate provider
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/providers/{{providerId}}/activate
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Review finished." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Switches the provider back on. 409 PROVIDER_ALREADY_ACTIVE when it is already on.
+}

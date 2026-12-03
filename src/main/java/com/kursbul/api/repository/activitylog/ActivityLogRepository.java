@@ -3,12 +3,13 @@ package com.kursbul.api.repository.activitylog;
 import com.kursbul.api.entity.activitylog.ActivityLogEntity;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for {@link ActivityLogEntity}. */
-public interface ActivityLogRepository extends JpaRepository<ActivityLogEntity, Long> {
+public interface ActivityLogRepository extends JpaRepository<ActivityLogEntity, Long>, JpaSpecificationExecutor<ActivityLogEntity> {
 
     /**
      * Account deletion (doc 07): removes the entries where the account is the actor or the subject, and the entries

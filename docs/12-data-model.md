@@ -297,6 +297,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | instructor_count | smallint | |
 | instructor_names | varchar(300) | |
 | published_at, created_at, updated_at, version | | |
+| admin_hold_at, admin_hold_note | timestamptz, varchar(500) | **V17.** Admin takedown hold ([doc 23](23-api-admin.md)): while `admin_hold_at` is set the provider cannot publish the course (409 `COURSE_ON_ADMIN_HOLD`). The note is shown to the provider's team, never to the public |
 
 ### Course children
 - `course_sub_branch` (course_id cascade, sub_branch_id), PK both
@@ -406,8 +407,8 @@ The "Upcoming events" list in Kurslarım is a query: events of all courses where
 - The provider page average is a query (or a cached `rating_avg`, `rating_count` on course / provider if needed).
 
 ### `report`
-Reports of reviews, chat messages, or wrong info. **API step 8 ([doc 21](21-api-chat-and-reports.md)):** `REVIEW` is refused until reviews exist; **V15** adds the partial unique index `uq_report_open_per_reporter_target (reporter_account_id, target_type, target_id) WHERE status = 'OPEN'` (one open report per reporter and target).
-| id, reporter_account_id (set null), target_type (`REVIEW` \| `MESSAGE` \| `COURSE` \| `PROVIDER`), target_id uuid, reason varchar(500), status (`OPEN` \| `RESOLVED` \| `DISMISSED`), resolved_by, resolved_at, created_at |
+Reports of reviews, chat messages, or wrong info. **API step 9b ([doc 23](23-api-admin.md)):** **V16** adds `resolution_note varchar(500)` (the admin's internal note when closing; never shown to the reporter). **API step 8 ([doc 21](21-api-chat-and-reports.md)):** `REVIEW` is refused until reviews exist; **V15** adds the partial unique index `uq_report_open_per_reporter_target (reporter_account_id, target_type, target_id) WHERE status = 'OPEN'` (one open report per reporter and target).
+| id, reporter_account_id (set null), target_type (`REVIEW` \| `MESSAGE` \| `COURSE` \| `PROVIDER`), target_id uuid, reason varchar(500), status (`OPEN` \| `RESOLVED` \| `DISMISSED`), resolved_by, resolved_at, resolution_note varchar(500) (V16), created_at |
 
 ---
 
@@ -465,7 +466,7 @@ The API increments these with an `INSERT … ON CONFLICT DO UPDATE` (batched in 
 Anonymous searches, for demand insights.
 | id bigserial, occurred_at, city_id, district_id, branch_ids int[], age smallint, gender, filters jsonb (which filters were used, incl. disability filters), result_count int |
 
-- Aggregated nightly into `demand_daily` (below). **Raw rows deleted after 90 days** (Q-DM6).
+- Aggregated nightly into `demand_daily` (below). **Raw rows deleted after 30 days by default** (`kursbul.stats.search-log-retention-days`; built in step 9a, doc 22). The `q` text, the coordinates, the user and the IP are never stored (a `hadText` flag in `filters` only).
 - Minimum group size (5) is applied when stats are **shown**, not when stored.
 
 ### `demand_daily`
@@ -540,7 +541,7 @@ Anonymous aggregates (counters, demand stats) stay. They contain no personal dat
 - ✅ **Q-DM3.** Course deleted → its applications stay visible to the user as "Course deleted" (2-year retention).
 - ✅ **Q-DM4.** One chat thread per user–provider pair.
 - ✅ **Q-DM5.** Manager accounts stay after provider deletion. The owner can open a new provider (one at a time).
-- ✅ **Q-DM6. Retention of technical data:** notification list 90 days, raw search log 90 days (summaries kept), export files 24 h.
+- ✅ **Q-DM6. Retention of technical data:** notification list 90 days, raw search log 30 days by default, configurable (summaries kept), export files 24 h.
 - ✅ **Q-DM7.** Applicant gender male / female only.
 - ✅ **Q-DM8. Provider deleted:** its applications are **deleted** (as in doc 07), and users are notified. This is intentionally different from deleting a single course (Q-DM3), where applications stay as "Course deleted".
 

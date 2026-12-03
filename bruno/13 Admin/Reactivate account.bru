@@ -1,0 +1,25 @@
+meta {
+  name: Reactivate account
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/accounts/{{targetAccountId}}/reactivate
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Resolved." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Lifts the suspension; the person logs in again (old sessions stay revoked).
+}

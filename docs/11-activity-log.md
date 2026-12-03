@@ -1,6 +1,6 @@
 # 11: Activity Log (history of changes)
 
-> **Built so far:** the `ActivityLogService`, written in the same transaction as the change, for providers, members, locations ([doc 15](15-api-providers.md)) and courses ([doc 16](16-api-courses.md)); auth events as in [doc 13](13-auth.md). Entries hold names of changed fields only, no values. **To be built:** application, course space, export and admin entries; the read endpoints (history views); the 2-year cleanup job. The examples below are written with sports courses but apply to every course type.
+> **Built so far:** the `ActivityLogService`, written in the same transaction as the change, for providers, members, locations ([doc 15](15-api-providers.md)) and courses ([doc 16](16-api-courses.md)); auth events as in [doc 13](13-auth.md). Entries hold names of changed fields only, no values. **Step 9a:** the provider history endpoint (`GET /providers/{providerId}/activity`, [doc 22](22-api-stats-and-activity.md)). **Step 9b ([doc 23](23-api-admin.md)):** admin entries (`ADMIN_LOGIN`, report handling, provider / account / course / message moderation, views of a report, an account and a provider, the account lookup) and the admin view of the whole log (`GET /admin/activity`). **To be built:** export entries, the 2-year cleanup job. Users see nothing, so there is no user-side history. The examples below are written with sports courses but apply to every course type.
 
 **Every meaningful action is recorded** (decided 2026-11-28): by users, by providers and by platform admins. It works like a changelog or audit trail: who did what, to what, and when. Used for:
 - history views for providers and the admin (a course's change history, what happened to an application)
@@ -35,7 +35,7 @@
 | **Export made** | "Exported applicant list of *Volleyball 8–12* (health fields: excluded)" |
 
 ### Admin / system actions
-- Moderation actions, deletions on request, logins to admin tools
+- Moderation actions, deletions on request, logins to admin tools. **Built (doc 23):** every admin action and every single view of a report, account or provider is recorded with actor role `ADMIN` (ids and fixed words only; the notes of provider-scoped actions are shown to that provider's team); admin logins as `ADMIN_LOGIN`. Deletions on request by an admin are not built.
 - System events: e.g. an automatic status change, if any
 
 ## Who sees what (decided 2026-11-28)

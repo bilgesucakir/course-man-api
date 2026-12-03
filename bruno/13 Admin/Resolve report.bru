@@ -1,0 +1,25 @@
+meta {
+  name: Resolve report
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/admin/reports/{{reportId}}/resolve
+  body: json
+  auth: inherit
+}
+
+body:json {
+  { "note": "Checked with the provider." }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Closes an OPEN report as resolved (409 REPORT_NOT_OPEN otherwise). The note is optional, at most 500 characters, internal and must hold no personal data. Does not act on the reported thing: use the actions below for that.
+}

@@ -2,7 +2,7 @@
 
 Providers pay for Kursbul (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
 
-> **Status: to be built (API step 9).** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
+> **Status: provider side built (API step 9a, [doc 22](22-api-stats-and-activity.md)): overview, funnel, applications, who-applies and demand stats, the anonymous tracking behind them and the nightly aggregation. To be built (step 9b): exports, the admin views, plan gating (a no-op check point exists), hours of peak demand, grade demand for Egitim.** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
 
 **Stats are about courses, not people** (decided 2026-11-28). They answer the questions a club asks itself, never "who is this person":
 - Are our courses full? (accepted students vs capacity, per course)
