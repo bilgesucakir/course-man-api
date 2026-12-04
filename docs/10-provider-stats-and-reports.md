@@ -2,7 +2,7 @@
 
 Providers pay for Kursbul (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
 
-> **Status: provider side built (API step 9a, [doc 22](22-api-stats-and-activity.md)): overview, funnel, applications, who-applies and demand stats, the anonymous tracking behind them and the nightly aggregation. To be built (step 9b): exports, the admin views, plan gating (a no-op check point exists), hours of peak demand, grade demand for Egitim.** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
+> **Status: provider side built (API step 9a, [doc 22](22-api-stats-and-activity.md)): overview, funnel, applications, who-applies and demand stats, the anonymous tracking behind them and the nightly aggregation. Exports built in step 9c ([doc 24](24-api-exports.md)): applicant list (Excel), raw stats (Excel), summary report (PDF). The admin views are built ([doc 23](23-api-admin.md)). Still open: the emailed monthly report, plan gating (a no-op check point exists), hours of peak demand, grade demand for Egitim.** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
 
 **Stats are about courses, not people** (decided 2026-11-28). They answer the questions a club asks itself, never "who is this person":
 - Are our courses full? (accepted students vs capacity, per course)
@@ -72,7 +72,7 @@ Built from **anonymous search data** across the platform, not tied to any user:
 | **PDF** | Fixed, nice-looking, easy to share with a club board, sponsor or municipality | Not editable, more work to design | **Summary report** (monthly / season) |
 | **Word (.docx)** | Editable | Poor for numbers and tables; nobody analyses data in Word | ❌ not recommended |
 
-✅ **Decided (2026-11-28): Excel for data, PDF for the summary report. No Word.**
+✅ **Decided (2026-11-28): Excel for data, PDF for the summary report. No Word.** **Built (2026-12-04, [doc 24](24-api-exports.md)):** report types 1 to 3 below, as synchronous downloads. The emailed report (4) is not built yet. Libraries: Apache POI 6.0.0 and OpenPDF 3.0.7, checked on OSV.
 
 ### Report types (draft)
 1. **Applicant / student list per course** (Excel): name, age (or grade), guardian contact, status, date. Like a class roster.
@@ -88,7 +88,7 @@ Built from **anonymous search data** across the platform, not tied to any user:
   - Only owner / staff of that provider, only for their own courses (ownership checks as always).
   - Before exporting, a warning: the provider becomes responsible (data controller) for the exported file under KVKK.
   - **Health-related fields** (height and weight for sports courses, support needs) are **left out by default**. Including them needs an explicit extra choice.
-  - Every export is **logged** in the activity log (doc 11).
+  - Every export is **logged** in the activity log (doc 11). **Built:** `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), health fields only with `includeHealth=true`, 30 exports an hour per account, log entries `EXPORT_APPLICANTS` / `EXPORT_STATS` / `EXPORT_SUMMARY` with counts and flags only, text that looks like a formula is stored as plain text (doc 24).
 - Deleted users' data disappears from future stats and exports. Past aggregates without personal data can stay.
 - Store privacy answers must mention usage analytics (Apple "usage data") once we track views.
 
@@ -99,7 +99,7 @@ Every provider pays, and users never pay. Which stats and exports each plan incl
 ## 5. Technical notes (for phase 2–3)
 
 - An `events` / `metrics` table (or a separate analytics store) for impressions, views and taps. Nightly aggregation into summary tables, so dashboards don't scan raw events.
-- Excel: Apache POI. PDF: e.g. OpenPDF. **Check the licence and vulnerabilities before adding them** (dependency rule in CLAUDE.md). iText is AGPL, so avoid it unless licensed.
+- Excel: Apache POI (**poi-ooxml 6.0.0 in use**). PDF: OpenPDF (**3.0.7 in use**, Cp1254 built-in Helvetica for Turkish). **Check the licence and vulnerabilities before adding them** (dependency rule in CLAUDE.md). iText is AGPL, so avoid it unless licensed.
 - Large exports run as background jobs, then the file is downloaded or emailed.
 - Charts in the web app (Vue chart library, decide later).
 

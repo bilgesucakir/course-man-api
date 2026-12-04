@@ -1,0 +1,26 @@
+meta {
+  name: Stats xlsx
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/exports/stats.xlsx
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~from: 2026-11-01
+  ~to: 2026-11-30
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The dashboard numbers as an Excel file: course overview, funnel per course and per month, applications, who applies (groups under 5 are written as "<5"). Same numbers as the JSON stats. No personal data. Optional from / to (default last 30 days, max 400). OWNER or STAFF only.
+}

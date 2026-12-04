@@ -112,6 +112,7 @@ public class SecurityConfig {
             config.setAllowedOrigins(origins);
             config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
             config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+            config.setExposedHeaders(List.of("Content-Disposition")); // the file name of the exports (doc 24)
             config.setAllowCredentials(false);
             config.setMaxAge(3600L);
             source.registerCorsConfiguration("/**", config);

@@ -19,7 +19,9 @@ public class StatsEntitlements {
         FUNNEL,
         APPLICATIONS,
         WHO_APPLIES,
-        DEMAND_INSIGHTS
+        DEMAND_INSIGHTS,
+        /** The Excel and PDF exports (doc 24). */
+        EXPORTS
     }
 
     /** Currently always allows. */

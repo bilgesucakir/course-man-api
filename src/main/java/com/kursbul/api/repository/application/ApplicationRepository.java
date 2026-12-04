@@ -40,6 +40,9 @@ public interface ApplicationRepository extends JpaRepository<ApplicationEntity, 
     /** Is the account a member of the course space (an application in this status, normally ACCEPTED)? */
     boolean existsByAccount_IdAndCourse_IdAndStatus(UUID accountId, UUID courseId, ApplicationStatus status);
 
+    /** The applicant list export (doc 24): the applications of a course in the given statuses, oldest first. */
+    List<ApplicationEntity> findByCourse_IdAndStatusInOrderBySubmittedAtAscIdAsc(UUID courseId, Collection<ApplicationStatus> statuses);
+
     /** The member list of the staff side (the caller has already checked that the provider owns the course). */
     Page<ApplicationEntity> findByCourse_IdAndStatus(UUID courseId, ApplicationStatus status, Pageable pageable);
 

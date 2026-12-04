@@ -1,0 +1,30 @@
+meta {
+  name: Applicants xlsx
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/exports/applicants.xlsx
+  body: none
+  auth: inherit
+}
+
+params:query {
+  acknowledgeKvkk: true
+  ~includeHealth: false
+  ~statuses: ACCEPTED,SUBMITTED
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("is an attachment", function () {
+    expect(res.headers.get("content-disposition")).to.contain("attachment");
+  });
+}
+
+docs {
+  The applicant / student list of one course as an Excel file. acknowledgeKvkk=true is REQUIRED (the app shows the warning that the provider becomes the data controller of the file); without it: 400 KVKK_ACKNOWLEDGEMENT_REQUIRED. includeHealth=true adds height and weight (sports) and the support needs text (default false). statuses: comma separated ApplicationStatus values, default all. OWNER or STAFF of the provider only; a foreign course is 404; 30 exports an hour per account (429). Save the response body to open it (Bruno shows the raw bytes).
+}
