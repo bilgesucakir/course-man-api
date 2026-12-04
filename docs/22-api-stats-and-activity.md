@@ -1,6 +1,6 @@
 # 22. API: tracking, provider stats and activity history
 
-Status: built (branch `feature/admin`, API step 9a). Requirements: [10-provider-stats-and-reports.md](10-provider-stats-and-reports.md), [11-activity-log.md](11-activity-log.md). Data: [12-data-model.md](12-data-model.md) section 13 (`course_daily_counter`, `search_log`, `demand_daily`, `activity_log`). **No migration was needed**, the tables existed since V1. The admin tools are step 9b ([doc 23](23-api-admin.md)); exports and real plan gating are still open.
+Status: built (branch `feature/admin`, API step 9a). Requirements: [10-provider-stats-and-reports.md](10-provider-stats-and-reports.md), [11-activity-log.md](11-activity-log.md). Data: [12-data-model.md](12-data-model.md) section 13 (`course_daily_counter`, `search_log`, `demand_daily`, `activity_log`). **No migration was needed**, the tables existed since V1. The admin tools are step 9b ([doc 23](23-api-admin.md)); exports are built in step 9c ([doc 24](24-api-exports.md)); real plan gating is still open.
 
 Provider routes need a logged-in account that is **OWNER or STAFF of the provider** in the path (`@access.isProviderMember`). A manager of another provider gets 403, an admin gets 403 (no admin access in this step), no token 401. JSON only, no `/me`.
 
@@ -116,7 +116,7 @@ Who sees what (doc 11): **OWNER** sees every entry of the provider except chat a
 
 - Hours of peak demand: `demand_daily` has no hourly data (days only).
 - Demand by grade for Egitim: `demand_daily` has no grade column; needs a schema change.
-- Exports, admin stats and real plan gating (still open). The admin views, report handling and moderation actions are built: [doc 23](23-api-admin.md).
+- Exports are built in [doc 24](24-api-exports.md). Admin stats and real plan gating (still open). The admin views, report handling and moderation actions are built: [doc 23](23-api-admin.md).
 - The 2-year `activity_log` cleanup job.
 - User-side history (doc 11: users see nothing).
 

@@ -63,6 +63,20 @@
             <artifactId>bcprov-jdk18on</artifactId>
             <version>1.87</version>
         </dependency>
+        <!-- Excel exports (writing only, never parses uploaded files). Pinned on purpose: the owner approved this version
+             (OSV check 2026-12-04, docs/24-api-exports.md). -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>6.0.0</version>
+        </dependency>
+        <!-- PDF summary report (writing only: no signing, no HTML/XML parsing). Pinned on purpose: the owner approved this
+             version (OSV check 2026-12-04, docs/24-api-exports.md). -->
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>3.0.7</version>
+        </dependency>
         <!-- OpenAPI docs + Swagger UI. Pinned on purpose: the owner checked this version (OSV 2026-12-02). Off unless the
              local profile enables it (docs/13-auth.md, "API docs (Swagger)"). -->
         <dependency>

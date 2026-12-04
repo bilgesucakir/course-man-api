@@ -45,6 +45,11 @@ public final class ActivityActions {
     public static final String CONVERSATION_UNBLOCKED = "CONVERSATION_UNBLOCKED";
     public static final String REPORT_CREATED = "REPORT_CREATED";
 
+    // Exports (doc 24). The details hold counts and flags only, never a value from the file.
+    public static final String EXPORT_APPLICANTS = "EXPORT_APPLICANTS";
+    public static final String EXPORT_STATS = "EXPORT_STATS";
+    public static final String EXPORT_SUMMARY = "EXPORT_SUMMARY";
+
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
 

@@ -1,6 +1,6 @@
 # Kursbul API: Bruno collection
 
-A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`, chat and reports in `11 Chat and reports`, provider stats, activity history and the public beacons in `12 Stats and activity`, platform admin tools in `13 Admin`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
+A [Bruno](https://www.usebruno.com) collection (plain-text `.bru` files) for manual testing of the Kursbul API: auth, account, social sign-in, identities and reference data. Provider requests are in `06 Providers`, profile and branch interests in `07 Users`, public course and provider search in `08 Search` (no token needed), applications in `09 Applications`, the course space, inbox and notification preferences in `10 Course space`, chat and reports in `11 Chat and reports`, provider stats, activity history and the public beacons in `12 Stats and activity`, platform admin tools in `13 Admin`, provider exports (Excel, PDF) in `14 Exports`. Request shapes come from `docs/13-auth.md`, `docs/14-api-reference-data.md` and the controllers/DTOs. This repo is public: only fake `example.com` addresses and placeholder passwords live here; tokens are secret environment variables and are never written to the files.
 
 ## Setup
 
@@ -117,6 +117,14 @@ Runtime variables, set by the scripts or by you in Bruno's variables tab (never 
 Reports: `Report queue`, `Report detail`, `Resolve report`, `Dismiss report` (closing never acts on the target). Actions: `Deactivate provider`, `Activate provider`, `Suspend account`, `Reactivate account`, `Unpublish course` (puts the course on admin hold), `Release course hold`, `Remove message` (all take an optional `note`, at most 500 characters, no personal data; the note of a provider or course action is shown to that provider's team). Reading: `Activity log`, `Find account by email`, `Get account`, `Get provider`. Single views and every action are written to the activity log. Admin routes are limited to 120 requests a minute per admin account.
 
 Details: `docs/23-api-admin.md`.
+
+## Exports (14 Exports)
+
+No new environment entries. Variables used: `providerId`, `courseId` (your own provider and one of its courses). Environment **local-provider**, OWNER or STAFF (a manager of another provider and admins get 403).
+
+`Applicants xlsx` (needs `acknowledgeKvkk=true`, otherwise 400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`; optional `includeHealth`, `statuses`), `Stats xlsx` and `Summary pdf` (optional `from` / `to`). The answer is a file download (`Content-Disposition: attachment`), so use "Save response" in Bruno to open it. 30 exports an hour per account (429). Every export is written to the activity log (counts and flags only).
+
+Details: `docs/24-api-exports.md`.
 
 ## Google and Apple tokens
 

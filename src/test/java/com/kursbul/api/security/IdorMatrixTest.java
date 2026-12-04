@@ -45,6 +45,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
  * chat and reports (step 8)  accounts/{a}/conversations POST,GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . accounts/{a}/reports POST,GET .
  *                        providers/{p}/conversations GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . providers/{p}/applications/{app}/conversation POST
+ * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
  * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
  * checked for "401 without a token".
  * </pre>
@@ -282,7 +283,10 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET stats applications of a course", "GET", p + "/stats/applications?courseId={course}", null, true),
                 new Route("GET stats who-applies of a course", "GET", p + "/stats/who-applies?courseId={course}", null, true),
                 new Route("GET activity", "GET", p + "/activity", null),
-                new Route("GET activity of a target", "GET", p + "/activity?targetId={course}", null, true));
+                new Route("GET activity of a target", "GET", p + "/activity?targetId={course}", null, true),
+                new Route("GET export applicants", "GET", p + "/courses/{course}/exports/applicants.xlsx?acknowledgeKvkk=true&includeHealth=true", null, true),
+                new Route("GET export stats", "GET", p + "/exports/stats.xlsx", null),
+                new Route("GET export summary", "GET", p + "/exports/summary.pdf", null));
     }
 
     private static String fill(String path, String providerId, Prov children, String memberAccountId) {
@@ -452,7 +456,7 @@ class IdorMatrixTest extends ProviderTestBase {
             expect(problems, "owner1", r, fill(r.path(), p1.id(), p2, p2.owner().accountId()), p1.owner().token(), 404, null, p2.markers());
             checked++;
         }
-        assertThat(checked).isEqualTo(29);
+        assertThat(checked).isEqualTo(30);
         assertThat(problems).isEmpty();
         assertThat(providerSnapshot(p2)).isEqualTo(before2);
         assertThat(providerSnapshot(p1)).isEqualTo(before1);
@@ -511,7 +515,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 "POST invitation", "GET invitations", "DELETE invitation", "PUT service-areas", "POST location", "PUT location", "DELETE location",
                 "POST transit-stop", "DELETE transit-stop");
         Set<String> staffReads = Set.of("GET provider", "GET service-areas", "GET locations", "GET location", "GET transit-stops", "GET courses", "GET course",
-                "GET applications", "GET course applications", "GET application");
+                "GET applications", "GET course applications", "GET application", "GET export applicants", "GET export stats", "GET export summary");
         int refused = 0;
         int read = 0;
         for (Route r : providerRoutes()) {

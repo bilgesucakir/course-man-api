@@ -1,0 +1,26 @@
+meta {
+  name: Summary pdf
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/exports/summary.pdf
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~from: 2026-11-01
+  ~to: 2026-11-30
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The summary report as a PDF (title page, funnel, applications and acceptance, rejection reasons, retention, demand highlights, price context). No personal data, so it can be shared. Optional from / to (default last 30 days, max 400). OWNER or STAFF only.
+}

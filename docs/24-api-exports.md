@@ -1,0 +1,96 @@
+# 24. API: provider exports (Excel and PDF)
+
+Status: built (branch `feature/exports`, API step 9c). Requirements: [10-provider-stats-and-reports.md](10-provider-stats-and-reports.md) sections 2 and 3, [07-privacy-kvkk.md](07-privacy-kvkk.md), [11-activity-log.md](11-activity-log.md). The numbers come from the stats services of [doc 22](22-api-stats-and-activity.md); the application fields are in [doc 19](19-api-applications.md). **No migration was needed** (all exports are synchronous, so the `export_job` table is not used).
+
+All routes need a logged-in account that is **OWNER or STAFF of the provider** in the path (`@access.isProviderMember`). Another provider's manager and an admin get 403, no token 401. No `/me`. The answer is the file itself (synchronous download), not JSON:
+
+- `Content-Type`: `application/vnd.openxmlformats-officedocument.spreadsheetml.sheet` or `application/pdf`.
+- `Content-Disposition: attachment; filename="..."`, an **ASCII-only** name (Turkish letters folded, anything else dropped, at most 40 characters of the course name). CORS exposes `Content-Disposition`, so the web app can read the name.
+- `Cache-Control: no-store`.
+- Errors are the usual JSON bodies (`{code, message}`).
+
+## Endpoints
+
+| Endpoint | File name | Logged as |
+|---|---|---|
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&includeHealth=false&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
+| `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
+| `GET /api/v1/providers/{providerId}/exports/summary.pdf?from=&to=` | `kursbul-ozet-rapor-<from>-<to>.pdf` | `EXPORT_SUMMARY`, target PROVIDER |
+
+`from` / `to` are the same as for the stats (inclusive local days, default the last 30 days, at most 400 days; 400 `INVALID_PERIOD` / `PERIOD_TOO_LONG`). A course that is not the provider's (or does not exist) is **404 `COURSE_NOT_FOUND`**, with the same body for both.
+
+## 1. Applicant list (Excel)
+
+- **`acknowledgeKvkk=true` is required.** The web app shows the warning (the provider becomes the data controller of the file under KVKK) and sends the flag. Missing or false: **400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`**, nothing is read, nothing is logged.
+- `statuses`: comma separated `ApplicationStatus` values; default every status (except `COURSE_DELETED`, which a live course never has). An unknown value is 400.
+- Rows: the applications of the course, oldest first. The sheet "Başvurular" has Turkish headers: `Ad Soyad`, `Yaş` (`Yaş / Sınıf` for Eğitim: the grade as "8. sınıf", "Üniversite" for 13), `Cinsiyet` (**sports courses only**), `Başvuran` (Kendisi / Çocuğu / Diğer), `Veli / vasi adı soyadı`, `Veli / vasi telefonu` (only when the applicant is under 18 and has a guardian), `Başvuranın telefonu`, `Durum`, `Başvuru tarihi`, `Kabul tarihi` (real date cells). The age is the age today.
+- **No account email or account id** is read or written: the rows come from the application only.
+- **Health fields** (`Boy (cm)`, `Kilo (kg)` for sports; `Destek ihtiyacı`, `Destek ihtiyacı açıklaması` for every type) only with `includeHealth=true`. The support-needs text is decrypted here (doc 07). Default off.
+- A second sheet "Bilgi" repeats the KVKK warning in the file and names the course, the date, the row count and whether health data is included (no person is named).
+- Limits: the whole list is built in memory (one course only), no row cap yet.
+
+### Spreadsheet (formula) injection
+
+Text from users (names, guardian names, support needs, the course name) is only ever written as a **string cell**; the code never calls `setCellFormula`. On top of that, a text that starts with `=`, `+`, `-`, `@`, a tab, CR or LF gets a leading apostrophe (`'=HYPERLINK(...)`), so it stays harmless even after "save as CSV". Phone numbers (digits with an optional leading `+`) are the one exception and keep their `+`. Tests check the cell type, the apostrophe, and that the sheet XML has no `<f>` element.
+
+## 2. Stats workbook (Excel)
+
+Calls the same services as `GET .../stats/...` and writes what they return, so the numbers are the same. Sheets:
+
+| Sheet | Content |
+|---|---|
+| `Kurs özeti` | overview: a row per course (capacity, accepted via app, applications, statuses, rejected with the six reasons, left / removed, page views, rank) and a `Toplam` row |
+| `Huni - kurs` | funnel per course: the five steps, the five rates, and the five steps of the previous period; `Toplam` row |
+| `Huni - aylık` | funnel per course and month (month = `YYYY-MM`, cut to the period) and the provider total per month |
+| `Başvuru özeti` | applications by status per course and in total, acceptance rate, rejection reasons, response time (and chat), tryouts (sports, when there are any) |
+| `Ayrılma - aylık` | left and removed per month |
+| `Kimler başvuruyor` | age bands, grades (Eğitim), gender (sports), support-needs count: the **same minimum group size 5** as the JSON: a hidden count is the text **`<5`**, small ranges are merged (doc 22 section 3) |
+
+Overview, funnel and application numbers are not suppressed (as in the JSON stats: the provider sees its own applications anyway). No personal data. The demand insights are in the PDF, not in the workbook.
+
+## 3. Summary report (PDF)
+
+Pages: a title page (provider name, period, date) and then: the funnel (this period, the previous period, rate to page views, a bar per step drawn with plain rectangles), applications and acceptance (statuses, acceptance rate, average first response time, a table per course), rejection reasons, retention by month, demand highlights (top branches, unmet demand, searches per weekday, disability-filter searches; hidden counts are `<5`) and the price context (own price against the district average, "yetersiz veri" when fewer than 5 comparable courses).
+
+- **Turkish text**: the built-in Helvetica with the `Cp1254` (Windows-1254, Turkish) encoding, not embedded. No font file is downloaded or shipped. The test extracts the text and finds ş ğ ı İ ç ö ü.
+- **No personal data**: the generator only receives the aggregate stats responses (funnel, applications, demand); it has no repository, entity or encryption bean (a test checks the fields of `SummaryReportService`). The text and the bytes of the PDF are searched for seeded names, emails and phones in the test. It is therefore safe to share with a board, a sponsor or a municipality, and would be safe to email.
+- No chart library: only tables and bars.
+
+## 4. Rules shared by all three
+
+- **Rate limit**: one budget for all exports of an account, **30 an hour** (`kursbul.rate-limit.exports-per-account-per-hour`, in memory like the other limits; the test profile raises it). The 429 body is the usual `TOO_MANY_REQUESTS` with `Retry-After`. Refused requests (403, 404, 400 before the limiter: missing KVKK flag, bad period) do not use the budget.
+- **Activity log** (doc 11): `EXPORT_APPLICANTS` (target COURSE, details `rowCount`, `includeHealth`, `statuses`), `EXPORT_STATS` and `EXPORT_SUMMARY` (target PROVIDER, details `from`, `to`). Written in the same transaction, only after the file was built; **never a value from the file**. Owners see all of them in the history (doc 22); STAFF see the COURSE entry (staff history is course and application targets only), not the provider ones.
+- **Plan gating**: `StatsEntitlements.requireStats(providerId, StatsFeature.EXPORTS)` is called first by each export (always allows now, like the stats). One place to plug the plan check in.
+- Deleted accounts: their applications are gone from the database, so they are gone from later exports (doc 07).
+
+## 5. Dependencies
+
+Both are pinned and were checked on OSV.dev on 2026-12-04 (no known advisories for these versions).
+
+| Library | Version | Use |
+|---|---|---|
+| `org.apache.poi:poi-ooxml` | 6.0.0 | writing `.xlsx` only; the API never parses an uploaded spreadsheet |
+| `com.github.librepdf:openpdf` | 3.0.7 | writing the PDF only; no signing, no HTML / XML parsing, no BouncyCastle needed. Packages are `org.openpdf.*` (3.x renamed `com.lowagie.*`) |
+
+New transitive artifacts (all from POI): `org.apache.poi:poi`, `poi-ooxml-lite` (6.0.0), `org.apache.xmlbeans:xmlbeans` 5.4.1, `org.apache.commons:commons-math3` 3.6.1, `commons-collections4` 4.6.0, `commons-io` 2.22.0 (was a test-only 2.20.0), `com.zaxxer:SparseBitSet` 1.3, `com.github.virtuald:curvesapi` 1.08; `commons-compress` 1.28.0, `commons-codec` 1.21.0 and `commons-lang3` 3.20.0 move from test to compile scope (same versions); `log4j-api` 2.25.5 was already there. OpenPDF 3.0.7 has no dependencies.
+
+## 6. Decisions made where the docs were silent
+
+- Synchronous downloads only; the `export_job` table is unused (no background or emailed exports).
+- The applicant list default is every status; `statuses` narrows it.
+- Gender is a column for sports only (doc 10: gender is meaningful for sports).
+- The age is "now", not the age at application.
+- One shared rate limit for the three exports, 30 an hour.
+- The workbook is built with POI's in-memory `XSSFWorkbook`, not the streaming `SXSSFWorkbook`: the streaming one writes temporary files with personal data to disk.
+- Column widths are computed from the text, because POI's auto-size needs AWT fonts that a server may not have.
+
+## 7. Not built (and why)
+
+- **Monthly emailed summary** (doc 10 section 2, item 4): needs an opt-in setting per provider (a column or the entitlement tables), a scheduled job and a recipient rule. Not trivial with today's infrastructure, so it is left for a later step. The PDF holds no personal data, so it could be attached later.
+- Background (async) exports through `export_job` for very large lists.
+- CSV (decided against in doc 10; Excel only).
+- Demand insights as a sheet in the stats workbook (they are in the PDF).
+
+## 8. Tests
+
+`ExportsTest` (headers, rows, Turkish text, dates, health columns off and on, KVKK flag, statuses, formula injection incl. the sheet XML, access matrix incl. STAFF, foreign course 404, activity log without data, stats workbook against the JSON stats incl. `<5`, summary PDF validity, Turkish text and no personal data, the generator's fields), `ExportRateLimitTest` (limit of 3, refused requests not counted, per account), `ExportHelpersTest` (formula guard, file names) and the three routes in `IdorMatrixTest` (foreign provider 403, foreign course 404, no token 401, STAFF 200).
