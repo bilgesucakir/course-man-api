@@ -96,6 +96,9 @@ public class ProviderService {
         ProviderEntity p = new ProviderEntity();
         apply(p, n);
         p.setPlan(plan);
+        if (req.monthlySummaryEmail() != null) {
+            p.setMonthlySummaryEmail(req.monthlySummaryEmail());
+        }
         providers.saveAndFlush(p);
 
         ProviderMemberEntity owner = new ProviderMemberEntity();
@@ -160,6 +163,10 @@ public class ProviderService {
         changed(changed, "disabilityOtherText", p.getDisabilityOtherText(), n.disabilityOtherText());
         changed(changed, "staffExperienceText", p.getStaffExperienceText(), n.staffExperienceText());
         changed(changed, "disabilityNotes", p.getDisabilityNotes(), n.disabilityNotes());
+        if (req.monthlySummaryEmail() != null) {
+            changed(changed, "monthlySummaryEmail", p.isMonthlySummaryEmail(), req.monthlySummaryEmail());
+            p.setMonthlySummaryEmail(req.monthlySummaryEmail());
+        }
         apply(p, n);
         // Always touch the row, so every successful update bumps the version, also when only the child lists changed.
         p.setUpdatedAt(clock.instant());
@@ -217,7 +224,7 @@ public class ProviderService {
             }
         }
         ProviderMemberRole myRole = access.roleOf(id, Caller.accountId()).orElse(null);
-        return new ProviderResponse(id, p.getVersion(), !Boolean.FALSE.equals(p.getActive()), p.getProviderType(), p.getName(), p.getDescription(), p.getPhone(),
+        return new ProviderResponse(id, p.getVersion(), !Boolean.FALSE.equals(p.getActive()), p.isMonthlySummaryEmail(), p.getProviderType(), p.getName(), p.getDescription(), p.getPhone(),
                 p.getEmail(), p.getWebsite(), social, p.getWorkingHoursText(),
                 p.getAgeMin() == null ? null : p.getAgeMin().intValue(), p.getAgeMax() == null ? null : p.getAgeMax().intValue(),
                 p.getActivitiesText(), p.getActiveAthleteCount(), p.getWorksWithDisabilities(), p.getDisabilityApproach(), types,

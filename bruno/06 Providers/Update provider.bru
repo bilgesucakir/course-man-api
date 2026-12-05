@@ -32,6 +32,7 @@ body:json {
     "disabilityApproach": "INCLUSIVE",
     "disabilityTypes": ["PHYSICAL", "VISUAL"],
     "staffExperienceText": "Antrenörlerimiz engelli sporcularla çalışma eğitimi almıştır.",
+    "monthlySummaryEmail": true,
     "keyPeople": [
       {
         "name": "Ayşe Yılmaz",
@@ -55,6 +56,6 @@ tests {
 }
 
 docs {
-  FULL replace (a field left out is cleared) and needs the current "version" (taken from "providerVersion"; run "Get provider" first if unsure). Owner or admin only. Stores the new version.
+  FULL replace (a field left out is cleared) and needs the current "version" (taken from "providerVersion"; run "Get provider" first if unsure). Owner or admin only. Stores the new version. "monthlySummaryEmail" (default true) switches the monthly summary PDF email to the owners on or off; left out, it keeps its current value.
   Errors: 400 VERSION_REQUIRED plus the create errors; 403 OWNER_ONLY (STAFF), FORBIDDEN; 409 STALE_VERSION (someone changed it meanwhile: run Get provider).
 }

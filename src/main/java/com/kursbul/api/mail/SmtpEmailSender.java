@@ -1,9 +1,14 @@
 package com.kursbul.api.mail;
 
 import com.kursbul.api.config.MailProperties;
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
 
 /** Sends through SMTP. Active when MAIL_HOST (spring.mail.host) is set. The provider is chosen at deploy time. */
@@ -46,6 +51,22 @@ public class SmtpEmailSender implements EmailSender {
         message.setTo(email.toEmail());
         message.setSubject(EmailTemplates.applicationSubject(email));
         message.setText(EmailTemplates.applicationBody(email));
+        mailSender.send(message);
+    }
+
+    @Override
+    public void sendMonthlySummary(MonthlySummaryEmail email) {
+        MimeMessage message = mailSender.createMimeMessage();
+        try {
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(props.from());
+            helper.setTo(email.toEmail());
+            helper.setSubject(EmailTemplates.monthlySummarySubject(email.month()));
+            helper.setText(EmailTemplates.monthlySummaryBody(email.month()));
+            helper.addAttachment(email.fileName(), new ByteArrayResource(email.pdf()), MonthlySummaryEmail.PDF_CONTENT_TYPE);
+        } catch (MessagingException e) {
+            throw new MailPreparationException("The summary mail could not be built", e);
+        }
         mailSender.send(message);
     }
 }

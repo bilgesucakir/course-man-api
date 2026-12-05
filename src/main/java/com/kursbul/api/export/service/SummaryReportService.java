@@ -90,15 +90,30 @@ public class SummaryReportService {
         StatsPeriod period = StatsPeriod.resolve(from, to, clock);
         limiter.check();
 
+        byte[] bytes = render(provider, period);
+        activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.EXPORT_SUMMARY,
+                ActivityActions.TARGET_PROVIDER, providerId, StatsExportService.periodDetails(period));
+        return new ExportFile(bytes, ExportNames.summary(period.from(), period.to()), ExportFile.PDF);
+    }
+
+    /**
+     * The same PDF for the monthly email job (doc 24): no caller, no rate limit and no export log entry (the job writes its
+     * own). Passes the same plan gating point as a download. The period is chosen by the job (a whole calendar month).
+     */
+    @Transactional(readOnly = true)
+    public ExportFile summaryForJob(UUID providerId, StatsPeriod period) {
+        ProviderEntity provider = access.load(providerId);
+        entitlements.requireStats(providerId, StatsFeature.EXPORTS);
+        return new ExportFile(render(provider, period), ExportNames.summary(period.from(), period.to()), ExportFile.PDF);
+    }
+
+    private byte[] render(ProviderEntity provider, StatsPeriod period) {
+        UUID providerId = provider.getId();
         FunnelResponse fu = funnel.funnel(providerId, period.from(), period.to(), ALL_COURSES, Granularity.MONTH);
         ApplicationStatsResponse ap = applications.applications(providerId, period.from(), period.to(), ALL_COURSES);
         DemandResponse de = demand.demand(providerId, period.from(), period.to());
         LocalDate today = com.kursbul.api.common.time.StatsDays.today(clock);
-
-        byte[] bytes = new Report(provider.getName(), period, today).build(fu, ap, de);
-        activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.EXPORT_SUMMARY,
-                ActivityActions.TARGET_PROVIDER, providerId, StatsExportService.periodDetails(period));
-        return new ExportFile(bytes, ExportNames.summary(period.from(), period.to()), ExportFile.PDF);
+        return new Report(provider.getName(), period, today).build(fu, ap, de);
     }
 
     /** One PDF being written. */

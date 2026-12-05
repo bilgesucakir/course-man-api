@@ -17,6 +17,7 @@ public record ProviderResponse(
         UUID id,
         int version,
         boolean active,
+        boolean monthlySummaryEmail,
         ProviderType providerType,
         String name,
         String description,

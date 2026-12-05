@@ -100,6 +100,7 @@ Who sees what (doc 11): **OWNER** sees every entry of the provider except chat a
 | `kursbul.stats.search-log-retention-days` | 30 |
 | `kursbul.stats.catch-up-days` | 3 |
 | `kursbul.stats.aggregation-cron` | `0 30 3 * * *` |
+| `kursbul.stats.monthly-summary-cron` | `0 0 6 1 * *` (the monthly summary email, [doc 24](24-api-exports.md) section 7; runs only when `jobs-enabled` is true) |
 | `kursbul.rate-limit.beacon-per-ip` / `beacon-window` | 60 / 1 minute |
 
 ## 6. Decisions made where the docs were silent

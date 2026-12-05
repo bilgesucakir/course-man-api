@@ -2,6 +2,11 @@
 # Tests must not need real credentials or network access.
 
 # DEVELOPMENT ONLY secrets (public, in this repo). The app refuses to start with them on profile "prod".
+# Never real email from tests, even when a local .env sets MAIL_HOST: an empty host means the logging sender.
+spring:
+  mail:
+    host: ""
+
 kursbul:
   security:
     jwt-secret: ${JWT_SECRET:ZGV2LW9ubHktand0LXNlY3JldC1OT1QtRk9SLVBST0QtMDAwMQ==}

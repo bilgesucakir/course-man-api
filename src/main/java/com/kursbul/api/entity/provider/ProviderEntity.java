@@ -99,6 +99,18 @@ public class ProviderEntity extends AuditedEntity {
     @Column(name = "active", nullable = false)
     private Boolean active = true;
 
+    /** V18: the provider wants the monthly summary PDF by email (sent to its OWNER accounts). Default on. */
+    @Column(name = "monthly_summary_email", nullable = false)
+    private boolean monthlySummaryEmail = true;
+
+    public boolean isMonthlySummaryEmail() {
+        return monthlySummaryEmail;
+    }
+
+    public void setMonthlySummaryEmail(boolean monthlySummaryEmail) {
+        this.monthlySummaryEmail = monthlySummaryEmail;
+    }
+
     public Boolean getActive() {
         return active;
     }

@@ -2,7 +2,7 @@
 
 Providers pay for Kursbul (doc 01), so they should **see what they get**. The stats are built from data the platform already has.
 
-> **Status: provider side built (API step 9a, [doc 22](22-api-stats-and-activity.md)): overview, funnel, applications, who-applies and demand stats, the anonymous tracking behind them and the nightly aggregation. Exports built in step 9c ([doc 24](24-api-exports.md)): applicant list (Excel), raw stats (Excel), summary report (PDF). The admin views are built ([doc 23](23-api-admin.md)). Still open: the emailed monthly report, plan gating (a no-op check point exists), hours of peak demand, grade demand for Egitim.** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
+> **Status: provider side built (API step 9a, [doc 22](22-api-stats-and-activity.md)): overview, funnel, applications, who-applies and demand stats, the anonymous tracking behind them and the nightly aggregation. Exports built in step 9c ([doc 24](24-api-exports.md)): applicant list (Excel), raw stats (Excel), summary report (PDF). The admin views are built ([doc 23](23-api-admin.md)). The emailed monthly report is built too (V18, [doc 24](24-api-exports.md) section 7). Still open: plan gating (a no-op check point exists), hours of peak demand, grade demand for Egitim.** The tables are specified in [doc 12](12-data-model.md) section 13. Written for sports and mostly type-neutral. Where a metric only makes sense for sports (tryouts, gender) it is marked. Stats can be broken down by **course type** and **lesson format** (birebir / grup), because a provider (e.g. a school `SCHOOL`) can run courses of several types.
 
 **Stats are about courses, not people** (decided 2026-11-28). They answer the questions a club asks itself, never "who is this person":
 - Are our courses full? (accepted students vs capacity, per course)
@@ -72,13 +72,13 @@ Built from **anonymous search data** across the platform, not tied to any user:
 | **PDF** | Fixed, nice-looking, easy to share with a club board, sponsor or municipality | Not editable, more work to design | **Summary report** (monthly / season) |
 | **Word (.docx)** | Editable | Poor for numbers and tables; nobody analyses data in Word | ❌ not recommended |
 
-✅ **Decided (2026-11-28): Excel for data, PDF for the summary report. No Word.** **Built (2026-12-04, [doc 24](24-api-exports.md)):** report types 1 to 3 below, as synchronous downloads. The emailed report (4) is not built yet. Libraries: Apache POI 6.0.0 and OpenPDF 3.0.7, checked on OSV.
+✅ **Decided (2026-11-28): Excel for data, PDF for the summary report. No Word.** **Built (2026-12-04, [doc 24](24-api-exports.md)):** report types 1 to 3 below, as synchronous downloads. The emailed report (4) is built too (2026-12-04, V18): see [doc 24](24-api-exports.md) section 7 (opt-out setting per provider, default on; sent to the owner accounts on the 1st of each month). Libraries: Apache POI 6.0.0 and OpenPDF 3.0.7, checked on OSV.
 
 ### Report types (draft)
 1. **Applicant / student list per course** (Excel): name, age (or grade), guardian contact, status, date. Like a class roster.
 2. **Monthly or season summary** (PDF): the funnel, applications, acceptance, retention, demand insights, with charts.
 3. **Raw stats export** (Excel): the dashboard numbers per course and month.
-4. Optional: the summary report **emailed automatically** each month.
+4. Optional: the summary report **emailed automatically** each month. **Built:** to the provider's OWNER accounts, default on, switched off with `monthlySummaryEmail` (doc 15, doc 24).
 
 ## 3. Privacy and security (KVKK)
 
