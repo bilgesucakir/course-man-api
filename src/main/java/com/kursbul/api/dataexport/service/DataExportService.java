@@ -15,6 +15,7 @@ import com.kursbul.api.dataexport.dto.DataExportResponse.Application;
 import com.kursbul.api.dataexport.dto.DataExportResponse.BranchInterest;
 import com.kursbul.api.dataexport.dto.DataExportResponse.ChatThread;
 import com.kursbul.api.dataexport.dto.DataExportResponse.Consent;
+import com.kursbul.api.dataexport.dto.DataExportResponse.CourseSpaceRead;
 import com.kursbul.api.dataexport.dto.DataExportResponse.Device;
 import com.kursbul.api.dataexport.dto.DataExportResponse.Guardian;
 import com.kursbul.api.dataexport.dto.DataExportResponse.Health;
@@ -139,8 +140,17 @@ public class DataExportService {
         List<Device> devices = jdbc.query("select platform, created_at, last_seen_at from device_token where account_id = ? order by created_at, id",
                 (rs, n) -> new Device(rs.getString("platform"), instant(rs, "created_at"), instant(rs, "last_seen_at")), accountId);
 
+        List<CourseSpaceRead> spaceReads = jdbc.query("""
+                select 'ANNOUNCEMENT' as item_type, announcement_id as item_id, read_at from announcement_read where account_id = ?
+                union all
+                select 'EVENT' as item_type, event_id as item_id, read_at from event_read where account_id = ?
+                order by read_at, item_id
+                """, (rs, n) -> new CourseSpaceRead(rs.getString("item_type"), rs.getObject("item_id", UUID.class), instant(rs, "read_at")),
+                accountId, accountId);
+
         DataExportResponse out = new DataExportResponse(DataExportResponse.FORMAT_VERSION, clock.instant(), account, profile, identityList, interests,
-                applicationList, consentList, preferences, notificationList, threads, reportList, blocks.list(accountId), sessionList, memberships, devices);
+                applicationList, consentList, preferences, notificationList, threads, reportList, blocks.list(accountId), sessionList, memberships, devices,
+                spaceReads);
 
         // Counts per section only: never a value (doc 11).
         Map<String, Object> details = new LinkedHashMap<>();
@@ -152,6 +162,7 @@ public class DataExportService {
         details.put("chatMessages", threads.stream().mapToInt(t -> t.messages().size()).sum());
         details.put("reports", reportList.size());
         details.put("sessions", sessionList.size());
+        details.put("courseSpaceReads", spaceReads.size());
         activity.record(accountId, Caller.isAdmin() ? ActorRole.ADMIN : ActorRole.USER, null, accountId,
                 ActivityActions.ACCOUNT_DATA_EXPORTED, ActivityActions.TARGET_ACCOUNT, accountId, details);
         return out;

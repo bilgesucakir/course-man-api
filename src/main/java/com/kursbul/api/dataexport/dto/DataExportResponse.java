@@ -33,7 +33,8 @@ public record DataExportResponse(
         List<BlockedProviderResponse> blockedProviders,
         List<Session> sessions,
         List<ProviderMembership> providerMemberships,
-        List<Device> devices) {
+        List<Device> devices,
+        List<CourseSpaceRead> courseSpaceReads) {
 
     public static final int FORMAT_VERSION = 1;
 
@@ -103,6 +104,10 @@ public record DataExportResponse(
 
     /** Role and provider name only: never the provider's applicants, courses' participants or other managers. */
     public record ProviderMembership(UUID providerId, String providerName, String role, Instant joinedAt) {
+    }
+
+    /** The account's own "read" marks in a course space: {@code itemType} is ANNOUNCEMENT or EVENT, with the item id and the time. */
+    public record CourseSpaceRead(String itemType, UUID itemId, Instant readAt) {
     }
 
     /** A push registration: platform and dates, never the token. */

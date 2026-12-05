@@ -9,6 +9,7 @@ These are the **only public endpoints besides auth** (doc 13). They are read onl
 | Endpoint | Answer |
 |---|---|
 | `GET /api/v1/courses/search?...` | 200 `{items, page, size, totalElements, totalPages}`; `items` are **course cards** |
+| `GET /api/v1/courses/map?...` | 200 `{pins, pinCount, courseCount, truncated}`: the same filters plus one area, see "Courses on a map" |
 | `GET /api/v1/courses/{courseId}/public` | 200 public course page (card fields + details). **404 `COURSE_NOT_FOUND`** for anything that is not public, with the same body as an id that does not exist |
 | `GET /api/v1/providers/search?q=&providerTypes=&cityId=&districtId=&page=&size=` | 200 page of **provider cards** (name order) |
 | `GET /api/v1/providers/{providerId}/public` | 200 public provider page with its published courses as cards (newest first, at most 50, `publishedCourseCount` is the total). **404 `PROVIDER_NOT_FOUND`** for a provider that is not active, same body as a missing id |
@@ -112,9 +113,47 @@ One place defines it: `PublicVisibility`, included in every public query.
 - **Never returned:** emails and phone numbers of any person (managers, members, users), key people, members, account ids, invitations, internal fields (`status`, `version`, plan). **Public on purpose:** the provider's own contact `phone` / `email` (Q60, see decisions). The **street address, venue label and coordinates** of a venue are returned only when the venue's `show_exact_address` switch is on (Q61); otherwise cards and pages show **neighbourhood, district and city names** and the rounded distance. (Rounding does not stop someone who queries from many chosen points from narrowing a venue down; that is accepted because the venue's district is public anyway, and the rate limit slows it.)
 - Every response is checked in `PublicSearchPrivacyTest` by searching the raw JSON for seeded secrets.
 
+## Courses on a map (`GET /api/v1/courses/map`)
+
+Added in the map reads step (branch `feature/map-reads`). Public like the search: no token (a token is ignored), GET only, read only, on the public list in `SecurityConfig`. No migration. Code: `search.service.CourseMapService`; the filters live in `search.service.CourseFilters` (with `SqlWhere`), **one piece used by both the list search and the map**, so a filter can never mean something else on the map; `search.dto.CourseMapResponse`, `MapBoundsRequest`; limits in `config.MapProperties`. Tests: `search/MapTest`, `search/MapLimitsTest` and the map entries of `security/PublicSearchPrivacyTest`.
+
+### Request
+
+- **Filters:** every parameter of the course search table above, with the same meaning (the same request object, `CourseSearchRequest`, and the same code). Ignored on the map: `sort`, `page`, `size` and `includeOnline` (online courses are never on a map). `online=true` is 400 `ONLINE_NOT_ON_MAP`. The checks of the search (`INVALID_RANGE`, a text over 100 characters, bad values) apply too.
+- **Area: exactly one of these forms:**
+
+| Form | Parameters | Limits |
+|---|---|---|
+| Near a point | `lat`, `lng`, `radiusKm` | radius 0.1 to 50 km, default 10 (as in the search); `lat` without `lng` is 400 `LOCATION_INCOMPLETE` |
+| A place ("courses in my district") | `districtId`, or `cityId` (`neighborhoodId` is accepted too) | a whole city can reach the cap below |
+| A bounding box (the user panned the map) | `minLat`, `minLng`, `maxLat`, `maxLng`, all four | `min` below `max` (else 400 `INVALID_RANGE`); **at most 1.5 degrees high and 2.0 degrees wide** (about 165 x 170 km; else 400 `AREA_TOO_LARGE`); the values are in the world range (else `VALIDATION_FAILED`); only part of the box is 400 `BOUNDS_INCOMPLETE` |
+
+No area is 400 `AREA_REQUIRED`; two forms together (a point and a district, a box and a city) is 400 `AREA_AMBIGUOUS`.
+
+### Answer
+
+```json
+{ "pins": [ { "lat": 41.0, "lng": 29.0, "courseCount": 3,
+              "courses": [ { "id", "name", "providerName", "type", "branch": {id, slug, nameTr, nameEn}, "customBranchName", "free", "monthlyPrice" } ] } ],
+  "pinCount": 1, "courseCount": 3, "truncated": false }
+```
+
+- A course entry is a list row: `monthlyPrice` is the monthly figure of the search card (doc 18 "Price", null when free or when no conversion is possible); the rest is on the course page. No provider id, no schedule, no address, no contact data.
+- **Only precise locations are on the map (owner decision 2026-12-05).** A course is on the map only when its venue has `show_exact_address = true` and a real point of its own. A venue that hides its address is **not on the map at all**: no approximate pin, no district centre. Its courses stay in the normal search list (the client shows them there). So the map never shows or computes anything about a hidden address; the point of a pin is the venue's real point, which the provider chose to publish.
+- **A venue without coordinates is left out too.** `location.geo` is never null; when the provider gave no coordinates it holds the district centre. A venue whose point lies within 1 m of its district's centroid (`ST_DWithin(l.geo, d.centroid, 1)`) is treated as "no coordinates" and is not on the map. This is a heuristic; a later `location.has_coordinates` flag would replace it (a venue really standing on the centroid would be left off the map, which is harmless).
+- **Area forms are tested against the real venue point** (only exact venues are candidates): a near-me radius, a box, or a district / city all find only exact venues. A box around a hidden venue or around the district centre finds nothing for them.
+- **Grouping.** Courses at the same pin point (same latitude and longitude) become one pin with `courseCount` and the first **10** courses (`courses`); `courseCount` is the true number.
+- **What is not on the map:** courses whose venue hides its address, venues without coordinates (see above), and courses without a venue point: `ONLINE`, `TO_BE_AGREED`, `CLIENT_HOME` and `OUTDOORS` (the search can find the last two through service areas, but they have no point). Draft and archived courses and hidden providers are left out by `PublicVisibility`, as everywhere.
+- **The cap.** At most **300 pins** and **1000 courses** per answer (`kursbul.map.max-pins`, `kursbul.map.max-courses`). Courses are read nearest first (near a point) or newest first; when more exist, the rest is dropped and **`truncated` is true** (the client says "zoom in or add filters"). The counts in a truncated answer are the counts of the courses that were read. So one call cannot dump the catalogue, and nothing pages (no `page` parameter).
+
+### Rate limit and tracking
+
+- **60 requests per minute per IP**, its own bucket `map-ip` (`kursbul.rate-limit.map-per-ip`, window `public-read-window`; the test profile raises it): panning and zooming send bursts of requests, so the map does not share the search budget (120 per minute), and a map client cannot use up the search of the same IP. 429 `TOO_MANY_REQUESTS` with `Retry-After`.
+- **Not counted (decided).** A map answer writes no `search_log` row and no impression. Reasons: a pan or zoom is not a search (the demand data of doc 22 would be filled with one row per finger move), impressions are "a card was shown in a result list" and a pin shows only a count and a short list, and the "stay anonymous and cheap" rule is easiest to keep by writing nothing. The funnel after the map is still counted: opening a course page is a page view, and the contact and apply beacons work as before. A later `map_views` counter per district is possible if the owner wants "x people looked at the map of your district"; it would hold no coordinates and no text, like the other tracking.
+
 ## Rate limits
 
-Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 120 per minute** (`search-per-ip`, course and provider search share it), **public pages 300 per minute** (`public-read-per-ip`), window `public-read-window` (1 minute). Over the limit: 429 `TOO_MANY_REQUESTS` with `Retry-After`.
+Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 120 per minute** (`search-per-ip`, course and provider search share it), **map 60 per minute** (`map-per-ip`), **public pages 300 per minute** (`public-read-per-ip`), window `public-read-window` (1 minute). Over the limit: 429 `TOO_MANY_REQUESTS` with `Retry-After`.
 
 ## Performance
 
@@ -124,7 +163,7 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 
 | Status | Codes |
 |---|---|
-| 400 | `VALIDATION_FAILED` (a bad number, enum, date, size, text longer than 100 characters), `LOCATION_INCOMPLETE`, `SORT_NEEDS_LOCATION`, `SORT_NEEDS_QUERY`, `INVALID_RANGE`, `INVALID_REQUEST` (bad id in the path) |
+| 400 | `VALIDATION_FAILED` (a bad number, enum, date, size, text longer than 100 characters), `LOCATION_INCOMPLETE`, `SORT_NEEDS_LOCATION`, `SORT_NEEDS_QUERY`, `INVALID_RANGE`, `INVALID_REQUEST` (bad id in the path). Map only: `AREA_REQUIRED`, `AREA_AMBIGUOUS`, `BOUNDS_INCOMPLETE`, `AREA_TOO_LARGE`, `ONLINE_NOT_ON_MAP` |
 | 404 | `COURSE_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
 | 429 | `TOO_MANY_REQUESTS` |
 
@@ -149,7 +188,7 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 
 ## Anonymous tracking (added in step 9a, doc 22)
 
-Both public reads are counted, without any personal data and without changing the answer (a failure of the counting is logged without data and ignored):
+Both public reads (search and course page; **not the map**, see "Courses on a map") are counted, without any personal data and without changing the answer (a failure of the counting is logged without data and ignored):
 
 - A search (page 0 only, successful answers only) writes **one `search_log` row**: the place resolved to ids (city, district), the branch ids, the age and gender filters, the filters used (names and flags only) and the result count. The `q` text is **not stored**, only `hadText`. No latitude or longitude, no account, no IP.
 - A search adds **one impression** per course card shown (batched upsert into `course_daily_counter`). The public course page adds **one page view**.

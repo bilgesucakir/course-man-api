@@ -29,6 +29,7 @@ kursbul:
     hash-concurrency: 8
     hash-wait: 5s
     search-per-ip: 100000
+    map-per-ip: 100000
     public-read-per-ip: 100000
     beacon-per-ip: 100000
     admin-per-account-per-minute: 100000

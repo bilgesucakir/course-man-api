@@ -98,7 +98,13 @@ public abstract class SearchTestBase extends ProviderTestBase {
     /** Like {@link #venue} but with showExactAddress switched on or off. */
     protected String venueShown(Login owner, String providerId, int districtId, double lat, double lon, boolean showExact,
                                 String address, String label) throws Exception {
-        String body = locationBody(districtId, lat, lon, false, ALL_ANSWERS, null).replace("Test Sokak 1", address).replace("Main hall", label);
+        return venueShown(owner, providerId, districtId, lat, lon, showExact, false, address, label);
+    }
+
+    /** Like {@link #venueShown} and the venue may be the primary one (a course can only be published when the provider has a primary venue). */
+    protected String venueShown(Login owner, String providerId, int districtId, double lat, double lon, boolean showExact, boolean primary,
+                                String address, String label) throws Exception {
+        String body = locationBody(districtId, lat, lon, primary, ALL_ANSWERS, null).replace("Test Sokak 1", address).replace("Main hall", label);
         body = "{\"showExactAddress\":" + showExact + "," + body.substring(1);
         MvcResult r = postAs(owner, "/api/v1/providers/" + providerId + "/locations", body);
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);

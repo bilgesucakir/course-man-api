@@ -26,6 +26,8 @@ A private area for each course. The provider can open it, and once an applicatio
 
 Every new announcement or event sends a notification to members.
 
+**"x people read this"** (decided 2026-12-05, built, [doc 20](20-api-course-space.md) "Read marks"): when a member reads an announcement or event it is marked read, once per account (opening the detail marks it; list-only clients mark with an explicit call). The provider staff see **how many** members read each item and how many members there are (`readCount`, `audienceCount`), **never who**. Members see no counts. The marks are the member's own data: deleted with the account, included in "download my data".
+
 ## Events: a tab inside the course space (decided 2026-11-28)
 
 Events are **not a separate public page**. They live as a tab in each course space, so only that course's members and its provider staff see them.

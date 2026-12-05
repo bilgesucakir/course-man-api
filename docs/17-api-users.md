@@ -85,7 +85,8 @@ Shape (`formatVersion` 1; new fields may be added, a changed meaning raises the 
   "blockedProviders": [ { "providerId", "providerName", "conversationId", "blockedAt" } ],
   "sessions": [ { "id", "createdAt", "lastUsedAt", "deviceLabel", "current" } ],
   "providerMemberships": [ { "providerId", "providerName", "role", "joinedAt" } ],
-  "devices": [ { "platform", "createdAt", "lastSeenAt" } ] }
+  "devices": [ { "platform", "createdAt", "lastSeenAt" } ],
+  "courseSpaceReads": [ { "itemType": "ANNOUNCEMENT|EVENT", "itemId", "readAt" } ] }
 ```
 
 - There is **no separate applicant record** in the data model: the applicant is inside each application. The health data is **decrypted** (it is the person's own data).

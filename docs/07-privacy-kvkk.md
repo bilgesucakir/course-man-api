@@ -12,7 +12,7 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 - Delete the user account and personal profile.
 - **Delete all of their applications.** Applications hold personal data (often a child's), so they go with the account.
 - **Delete their activity log entries** (doc 11).
-- Remove them from course spaces. Decide what happens to anything they posted there.
+- Remove them from course spaces. Decide what happens to anything they posted there. Their **read marks** ("x people read this", doc 20) are deleted with the account (database cascade); the provider's counts drop by one and never named them.
 - Providers lose access to those applications. Open: is the provider notified ("an applicant deleted their account")?
 
 ### Provider deletion

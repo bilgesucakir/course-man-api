@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
  * exactly like one that does not exist: 404 COURSE_NOT_FOUND, so existence is not leaked.
  */
 @Service
-public class PublicCourseService {
+public class    PublicCourseService {
 
     private final CourseCardQueries queries;
 
