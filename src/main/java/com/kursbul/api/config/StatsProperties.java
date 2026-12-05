@@ -11,11 +11,13 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param searchLogRetentionDays raw search_log rows older than this many days are deleted (default 30; keep it above catchUpDays)
  * @param catchUpDays          how many finished days the nightly job (re)aggregates, so a missed night is made up
  * @param aggregationCron      Spring cron (seconds first), evaluated in the Europe/Istanbul time zone
+ * @param monthlySummaryCron   Spring cron of the monthly summary email job (default: 06:00 on the 1st of each month, Europe/Istanbul). Runs only when jobsEnabled
  */
 @ConfigurationProperties("kursbul.stats")
 public record StatsProperties(
         @DefaultValue("false") boolean jobsEnabled,
         @DefaultValue("30") int searchLogRetentionDays,
         @DefaultValue("3") int catchUpDays,
-        @DefaultValue("0 30 3 * * *") String aggregationCron) {
+        @DefaultValue("0 30 3 * * *") String aggregationCron,
+        @DefaultValue("0 0 6 1 * *") String monthlySummaryCron) {
 }

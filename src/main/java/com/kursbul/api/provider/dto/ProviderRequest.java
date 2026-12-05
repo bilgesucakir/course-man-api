@@ -17,6 +17,7 @@ import java.util.Set;
 /**
  * Create and full update of a provider (doc 15). Only the fields below are accepted; the owner, the plan, the logo and
  * the ids come from the server. {@code version} is required on update and ignored on create.
+ * Monthly summary email: {@code monthlySummaryEmail} is optional; left out (null) it keeps the current value (true on create).
  * Phone and website rules, the disability rules and "key people only for CLUB / SCHOOL" are checked in the service.
  */
 public record ProviderRequest(
@@ -39,5 +40,6 @@ public record ProviderRequest(
         @Size(max = 200) String disabilityOtherText,
         @Size(max = 2000) String staffExperienceText,
         @Size(max = 2000) String disabilityNotes,
-        @Size(max = 20) List<@Valid KeyPersonRequest> keyPeople) {
+        @Size(max = 20) List<@Valid KeyPersonRequest> keyPeople,
+        Boolean monthlySummaryEmail) {
 }

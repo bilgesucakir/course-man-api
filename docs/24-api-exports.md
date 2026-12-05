@@ -1,6 +1,6 @@
 # 24. API: provider exports (Excel and PDF)
 
-Status: built (branch `feature/exports`, API step 9c). Requirements: [10-provider-stats-and-reports.md](10-provider-stats-and-reports.md) sections 2 and 3, [07-privacy-kvkk.md](07-privacy-kvkk.md), [11-activity-log.md](11-activity-log.md). The numbers come from the stats services of [doc 22](22-api-stats-and-activity.md); the application fields are in [doc 19](19-api-applications.md). **No migration was needed** (all exports are synchronous, so the `export_job` table is not used).
+Status: built (branch `feature/exports`, API step 9c). Requirements: [10-provider-stats-and-reports.md](10-provider-stats-and-reports.md) sections 2 and 3, [07-privacy-kvkk.md](07-privacy-kvkk.md), [11-activity-log.md](11-activity-log.md). The numbers come from the stats services of [doc 22](22-api-stats-and-activity.md); the application fields are in [doc 19](19-api-applications.md). **The downloads need no migration** (all exports are synchronous, so the `export_job` table is not used). The monthly emailed summary (section 7) adds **V18**.
 
 All routes need a logged-in account that is **OWNER or STAFF of the provider** in the path (`@access.isProviderMember`). Another provider's manager and an admin get 403, no token 401. No `/me`. The answer is the file itself (synchronous download), not JSON:
 
@@ -76,7 +76,7 @@ New transitive artifacts (all from POI): `org.apache.poi:poi`, `poi-ooxml-lite` 
 
 ## 6. Decisions made where the docs were silent
 
-- Synchronous downloads only; the `export_job` table is unused (no background or emailed exports).
+- Synchronous downloads only; the `export_job` table is unused (no background exports). The emailed summary has its own small table (section 7).
 - The applicant list default is every status; `statuses` narrows it.
 - Gender is a column for sports only (doc 10: gender is meaningful for sports).
 - The age is "now", not the age at application.
@@ -84,13 +84,30 @@ New transitive artifacts (all from POI): `org.apache.poi:poi`, `poi-ooxml-lite` 
 - The workbook is built with POI's in-memory `XSSFWorkbook`, not the streaming `SXSSFWorkbook`: the streaming one writes temporary files with personal data to disk.
 - Column widths are computed from the text, because POI's auto-size needs AWT fonts that a server may not have.
 
-## 7. Not built (and why)
+## 7. Monthly emailed summary (built, V18)
 
-- **Monthly emailed summary** (doc 10 section 2, item 4): needs an opt-in setting per provider (a column or the entitlement tables), a scheduled job and a recipient rule. Not trivial with today's infrastructure, so it is left for a later step. The PDF holds no personal data, so it could be attached later.
+The summary PDF of the **previous calendar month** is emailed to each provider's owners on the 1st of the month (doc 10 section 2, item 4). Code: `MonthlySummaryJob` (schedule), `MonthlySummaryService` (who is due), `MonthlySummarySender` (one provider, one transaction), and `SummaryReportService.summaryForJob` (the same PDF as the download, without a caller, rate limit or `EXPORT_SUMMARY` entry).
+
+- **Setting**: `provider.monthly_summary_email boolean not null default true` (V18). **On by default** (the owner wants it). It is `monthlySummaryEmail` in `ProviderResponse` (members and admins see it) and an **optional** boolean in `ProviderRequest`: left out (null) on update it keeps the current value (the update is otherwise a full replace, but old clients must not switch the report back on by accident); on create it defaults to true. Edited with the normal provider update, so **OWNER or ADMIN only** (STAFF get 403 `OWNER_ONLY`, like every provider setting). The change is logged as the field name `monthlySummaryEmail` in `PROVIDER_UPDATED`.
+- **Recipients: the OWNER accounts** of the provider whose account is `ACTIVE` (not suspended) and whose email is **verified**. Staff do not get it. **Not the provider's public contact email** (`provider.email`): that address is public, may be a shared inbox or belong to someone who is not a manager, and is not tied to an account that can switch the mail off or be suspended; the owner accounts are verified people who can read the provider's stats anyway. Each owner gets one mail (an individual provider has one).
+- **Who is due**: `provider.active`, the setting on, at least one course that is `PUBLISHED` or `ARCHIVED`, no row yet in `monthly_summary_sent` for the month, and at least one recipient. Inactive providers (admin switch, Q62) are skipped.
+- **Schedule**: `kursbul.stats.monthly-summary-cron`, default `0 0 6 1 * *` (06:00 on the 1st, Europe/Istanbul). Runs only when `kursbul.stats.jobs-enabled=true` (the same switch as the nightly job: off by default and in tests, on in prod). Tests call `MonthlySummaryService.run(month)` directly.
+- **Period**: the whole previous calendar month, `from` the 1st `to` the last day, in Istanbul time (`StatsDays`), so the report of November is sent on 1 December.
+- **Idempotent**: table `monthly_summary_sent(provider_id, month, sent_at)`, primary key `(provider_id, month)`, `month` is the first day of the reported month, cascade on provider delete. (`export_job` was not reused: it describes a file a person requested, with a requester and a storage key.) The row is claimed with `insert ... on conflict do nothing` in the provider's transaction, so a rerun, or a second instance, sends nothing twice; if no owner could be mailed the exception rolls the claim back and the next run tries again. If a provider has two owners and only one mail fails, the provider counts as sent (the failed owner does not get a retry, so the other owner is never mailed twice).
+- **Failures**: one provider per transaction; an exception is caught per provider and logged with **the provider id and the exception class only** (never the address, the message or the PDF). The other providers are still sent.
+- **Email** (`EmailSender.sendMonthlySummary(MonthlySummaryEmail)`, added to the interface; the other methods are unchanged): subject `Kursbul aylık özetiniz: Kasım 2026`, a short Turkish text with English below (like the other templates), the PDF attached (`kursbul-ozet-rapor-<from>-<to>.pdf`, `application/pdf`), and a line on how to switch it off (provider settings, "Aylık özet e-postası"). The text holds no provider name, number or person. `SmtpEmailSender` builds a multipart `MimeMessage` with `MimeMessageHelper` (no new library: `spring-boot-starter-mail` is already used); `LoggingEmailSender` logs `summary report for provider <id>: <n> bytes`, never content.
+- **Plan gating**: the job goes through `StatsEntitlements.requireStats(providerId, StatsFeature.EXPORTS)` (always allows now). When plans are enforced, a provider without the right is skipped by the job like a 403 download.
+- **Activity log**: one `MONTHLY_SUMMARY_SENT` per provider and month, actor role `SYSTEM` (no actor account), target PROVIDER, details `{month: "2026-11", recipients: 2}`. Owners see it in the provider history (doc 22); STAFF do not (provider target).
+- **Privacy**: the PDF has aggregate numbers only (section 3). The mail never carries an applicant, guardian or account value; the activity entry has no address.
+
+## 8. Not built (and why)
+
 - Background (async) exports through `export_job` for very large lists.
 - CSV (decided against in doc 10; Excel only).
 - Demand insights as a sheet in the stats workbook (they are in the PDF).
 
-## 8. Tests
+## 9. Tests
 
-`ExportsTest` (headers, rows, Turkish text, dates, health columns off and on, KVKK flag, statuses, formula injection incl. the sheet XML, access matrix incl. STAFF, foreign course 404, activity log without data, stats workbook against the JSON stats incl. `<5`, summary PDF validity, Turkish text and no personal data, the generator's fields), `ExportRateLimitTest` (limit of 3, refused requests not counted, per account), `ExportHelpersTest` (formula guard, file names) and the three routes in `IdorMatrixTest` (foreign provider 403, foreign course 404, no token 401, STAFF 200).
+`ExportsTest` (headers, rows, Turkish text, dates, health columns off and on, KVKK flag, statuses, formula injection incl. the sheet XML, access matrix incl. STAFF, foreign course 404, activity log without data, stats workbook against the JSON stats incl. `<5`, summary PDF validity, Turkish text and no personal data, the generator's fields), `ExportRateLimitTest` (limit of 3, refused requests not counted, per account), `ExportHelpersTest` (formula guard, file names) $1
+
+`MonthlySummaryTest` (owners only: not staff, suspended, unverified or the public contact email; skips setting off, no course, draft-only and inactive providers; an archived course counts; PDF valid and for the previous month; rerun sends nothing, next month does; one failing provider does not block the others and is retried; the setting is on by default, visible, owner-only to edit, kept when left out; no applicant, guardian or address in mail, PDF or log) and `SmtpMonthlySummaryTest` (multipart message with the PDF attachment, mocked mail sender).

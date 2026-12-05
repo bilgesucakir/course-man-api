@@ -49,6 +49,8 @@ public final class ActivityActions {
     public static final String EXPORT_APPLICANTS = "EXPORT_APPLICANTS";
     public static final String EXPORT_STATS = "EXPORT_STATS";
     public static final String EXPORT_SUMMARY = "EXPORT_SUMMARY";
+    /** The monthly summary email job (doc 24). Actor role SYSTEM; the details hold the month and the number of owners mailed. */
+    public static final String MONTHLY_SUMMARY_SENT = "MONTHLY_SUMMARY_SENT";
 
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";

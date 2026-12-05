@@ -14,4 +14,7 @@ public interface EmailSender {
 
     /** Sends a short application notice (doc 05, "Notifications for applications"). Throws a runtime exception when the mail could not be handed over. */
     void sendApplicationNotice(ApplicationNoticeEmail email);
+
+    /** Sends the monthly summary PDF as an attachment (doc 24). Throws a runtime exception when the mail could not be handed over. */
+    void sendMonthlySummary(MonthlySummaryEmail email);
 }

@@ -37,4 +37,9 @@ public class LoggingEmailSender implements EmailSender {
     public void sendApplicationNotice(ApplicationNoticeEmail email) {
         log.info("application notice {} for account {}", email.kind(), email.accountId());
     }
+
+    @Override
+    public void sendMonthlySummary(MonthlySummaryEmail email) {
+        log.info("summary report for provider {}: {} bytes", email.providerId(), email.pdf().length);
+    }
 }

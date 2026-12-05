@@ -109,4 +109,26 @@ public final class EmailTemplates {
         };
         return tr + "\n\n---\n\n" + en + "\n\nKursbul";
     }
+    private static final String[] MONTHS_TR = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};
+    private static final String[] MONTHS_EN = {"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"};
+
+    /** "Kasım 2026": the month name in Turkish and the year. */
+    public static String monthLabel(java.time.YearMonth month) {
+        return MONTHS_TR[month.getMonthValue() - 1] + " " + month.getYear();
+    }
+
+    public static String monthlySummarySubject(java.time.YearMonth month) {
+        return "Kursbul aylık özetiniz: " + monthLabel(month);
+    }
+
+    /** No provider name, no numbers and no person in the text: the figures are in the attached PDF only. */
+    public static String monthlySummaryBody(java.time.YearMonth month) {
+        String tr = "Kursbul aylık özetiniz: " + monthLabel(month)
+                + "\nEkteki PDF, sağlayıcı sayfanızın bu aya ait özet raporudur. Rapor yalnızca toplu sayılar içerir; kimsenin adı veya iletişim bilgisi yer almaz."
+                + "\nBu e-postayı almak istemiyorsanız sağlayıcı sayfanızın ayarlarından \"Aylık özet e-postası\" seçeneğini kapatabilirsiniz.";
+        String en = "Your Kursbul monthly summary: " + MONTHS_EN[month.getMonthValue() - 1] + " " + month.getYear()
+                + "\nThe attached PDF is the summary report of your provider page for this month. It holds totals only; no one's name or contact details.\n"
+                + "If you do not want this email, turn off \"Monthly summary email\" in your provider page settings.";
+        return tr + "\n\n---\n\n" + en + "\n\nKursbul";
+    }
 }

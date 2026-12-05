@@ -4,6 +4,7 @@ import com.kursbul.api.entity.account.enums.OneTimeCodePurpose;
 import com.kursbul.api.mail.ApplicationNoticeEmail;
 import com.kursbul.api.mail.CodeEmail;
 import com.kursbul.api.mail.EmailSender;
+import com.kursbul.api.mail.MonthlySummaryEmail;
 import com.kursbul.api.mail.ProviderInvitationEmail;
 import java.util.List;
 import java.util.Optional;
@@ -68,5 +69,34 @@ public class CapturingEmailSender implements EmailSender {
 
     public long noticeCount(String email, ApplicationNoticeEmail.Kind kind) {
         return notices.stream().filter(e -> e.toEmail().equalsIgnoreCase(email) && e.kind() == kind).count();
+    }
+
+    private final List<MonthlySummaryEmail> summaries = new CopyOnWriteArrayList<>();
+    private final java.util.Set<String> failingSummaryRecipients = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public void sendMonthlySummary(MonthlySummaryEmail email) {
+        if (failingSummaryRecipients.contains(email.toEmail().toLowerCase())) {
+            throw new IllegalStateException("simulated mail failure");
+        }
+        summaries.add(email);
+    }
+
+    /** Makes every monthly summary to this address fail until {@link #stopFailingSummaries}. */
+    public void failSummariesTo(String email) {
+        failingSummaryRecipients.add(email.toLowerCase());
+    }
+
+    public void stopFailingSummaries() {
+        failingSummaryRecipients.clear();
+    }
+
+    /** Every monthly summary sent to this address for this month, oldest first. */
+    public List<MonthlySummaryEmail> summaries(String email, java.time.YearMonth month) {
+        return summaries.stream().filter(e -> e.toEmail().equalsIgnoreCase(email) && e.month().equals(month)).toList();
+    }
+
+    public List<MonthlySummaryEmail> summaries(String email) {
+        return summaries.stream().filter(e -> e.toEmail().equalsIgnoreCase(email)).toList();
     }
 }

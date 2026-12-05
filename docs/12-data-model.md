@@ -137,6 +137,7 @@ KVKK consents with the version of the text the person agreed to (docs 07, 11).
 | logo_image_id | FK → image, nullable | |
 | plan_id | FK → plan NOT NULL | Default plan in the first release |
 | active | boolean NOT NULL default true | Q62: admin switch, ANDed into public visibility; read-only for providers (V12) |
+| monthly_summary_email | boolean NOT NULL default true | **V18.** The provider's owners get the PDF summary report by email each month ([doc 24](24-api-exports.md) section 7). Default on; editable by OWNER or admin with the provider update |
 | created_at, updated_at, version | | |
 
 **Branches offered** are **derived** from the provider's courses (not stored), so they can't drift.
@@ -487,6 +488,11 @@ Nightly summary of `search_log`, kept long-term (no personal data). Feeds "what 
 | UNIQUE (day, city_id, district_id, branch_id, age_band, gender, used_disability_filter) | | Postgres 15+ `NULLS NOT DISTINCT`, so null districts / branches don't create duplicates |
 
 Index: `(district_id, day)` and `(branch_id, day)`.
+
+### `monthly_summary_sent` (V18)
+| provider_id (cascade), month date, sent_at timestamptz |
+
+Primary key `(provider_id, month)`; `month` is the first day of the reported calendar month (CHECK day = 1). One row means that month's summary email was sent for the provider, so a job rerun sends nothing twice. No personal data, no address. Deleted with the provider.
 
 ### `export_job`
 | id, provider_id (cascade), requested_by (set null), kind (`APPLICANT_LIST_XLSX` \| `STATS_XLSX` \| `SUMMARY_PDF`), course_id, include_health boolean, status, storage_key, created_at, completed_at, expires_at |

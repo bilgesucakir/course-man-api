@@ -68,8 +68,9 @@ Create and update take the same body (`ProviderRequest`); `version` is required 
 | `staffExperienceText`, `disabilityNotes` | at most 2000 |
 | (consistency) | approach, types and other-text without `worksWithDisabilities = true`: 400 `DISABILITY_INFO_INCONSISTENT`. There is no "none" approach in the enum: "no disability work" means `worksWithDisabilities` false or empty |
 | `keyPeople` | at most 20 `{name (required), title, phone, email}`, **only for `CLUB` and `SCHOOL`** (400 `KEY_PEOPLE_NOT_ALLOWED` otherwise). The list is replaced as a whole |
+| `monthlySummaryEmail` | optional boolean, **default true** (V18): the provider's owners get the PDF summary report by email on the 1st of each month ([doc 24](24-api-exports.md) section 7). **Left out on update it keeps its value** (the one exception to the full replace). Read in every `ProviderResponse`; only an OWNER or an admin can change it (STAFF: 403 `OWNER_ONLY`, like every provider field). The mail goes to the owner accounts, never to the public `email` of the provider |
 
-The update is a **full replace**: a field left out is cleared (the disability fields and the key people included). Not part of it: plan (always `DEFAULT` for now), logo (images are not built yet, `logoImageId` is always null), locations and service areas (own endpoints).
+The update is a **full replace**: a field left out is cleared (the disability fields and the key people included), except `monthlySummaryEmail`, which keeps its value when left out. Not part of it: plan (always `DEFAULT` for now), logo (images are not built yet, `logoImageId` is always null), locations and service areas (own endpoints).
 
 The response also has `myRole` (the caller's own role, null for an admin who is not a member), `planCode`, `createdAt`, `updatedAt` and **`completeness`**:
 
