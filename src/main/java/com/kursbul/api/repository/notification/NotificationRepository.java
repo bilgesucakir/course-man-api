@@ -2,6 +2,7 @@ package com.kursbul.api.repository.notification;
 
 import com.kursbul.api.entity.notification.NotificationEntity;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
@@ -13,6 +14,10 @@ import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for {@link NotificationEntity}. Every lookup is scoped by the account of the path. */
 public interface NotificationRepository extends JpaRepository<NotificationEntity, UUID> {
+
+    /** Every notification of the account, newest first (only for "download my data"; the list endpoints are paged). */
+    @Query("select n from NotificationEntity n where n.account.id = :accountId order by n.createdAt desc, n.id desc")
+    List<NotificationEntity> findByAccountOrdered(@Param("accountId") UUID accountId);
 
     Page<NotificationEntity> findByAccount_Id(UUID accountId, Pageable pageable);
 

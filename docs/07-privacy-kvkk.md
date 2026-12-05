@@ -6,7 +6,7 @@ The platform targets Turkey, so it has to comply with **KVKK** (Kişisel Veriler
 
 ## Right to deletion
 
-When a **user** or a **provider** asks for their data to be deleted, it has to be deleted. **Built so far** ([doc 13](13-auth.md), [doc 15](15-api-providers.md)): account deletion and provider deletion (owner, with re-authentication). Deleting applications, course spaces and chats comes with the steps that create them (API steps 6–8); the 2-year retention jobs are **to be built**.
+When a **user** or a **provider** asks for their data to be deleted, it has to be deleted. **Built so far** ([doc 13](13-auth.md), [doc 15](15-api-providers.md)): account deletion and provider deletion (owner, with re-authentication). Deleting applications, course spaces and chats comes with the steps that create them (API steps 6–8); the **nightly clean-up job** (below, `RetentionService`) and the **"download my data" export** (`GET /accounts/{accountId}/data-export`, [doc 17](17-api-users.md)). Reports a person filed are deleted with the account ([doc 21](21-api-chat-and-reports.md)).
 
 ### User deletion
 - Delete the user account and personal profile.
@@ -63,14 +63,31 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 - The user sees **all** their applications in Başvurularım, including rejected and withdrawn ones.
 - **Rejected and withdrawn applications are deleted automatically 2 years after their final status** (same 2 years as the activity log), with a nightly job. If the account is deleted earlier, they go immediately.
 - Accepted, left and removed applications are kept while the account exists, since they're the user's course history.
+- **Built (2026-12-05):** the job treats `REJECTED`, `WITHDRAWN` and `COURSE_DELETED` as ended (doc 12 gives `COURSE_DELETED` the same 2 years; current code never sets it). The 2 years count from `final_status_at` (from `updated_at` if that is empty).
 - ✅ Confirmed by the owner (Q25c, 2026-11-30).
+
+## Nightly clean-up job (built 2026-12-05)
+
+`retention.service.RetentionService`, started by `RetentionJob` every night at **04:15 Europe/Istanbul**, only when `kursbul.stats.jobs-enabled=true` (the same switch as the other jobs). Periods and size are in `kursbul.retention.*` (`ended-applications` 2y, `notifications` 90d, `activity-log` 2y, `chat-threads` 2y, `expired-codes` 1d, `batch-size` 1000, `cron`).
+
+| What | Deleted when | Children |
+|---|---|---|
+| Ended applications (`REJECTED`, `WITHDRAWN`, `COURSE_DELETED`) | 2 years after they ended | health row, consent rows (foreign key cascade), activity log entries about the application |
+| Notifications | 90 days after creation | none |
+| Activity log entries | 2 years after `occurred_at` | none |
+| Chat threads | 2 years after the **last message** (creation time if there is none) | messages and read marks (cascade) |
+| Expired one-time codes (and the pending new address of an email change) | 1 day after they expired | none |
+
+Every table is deleted in batches of about 1000 rows per statement, in a loop, each batch in its own transaction. A failing step is logged (counts only) and does not stop the others. Each run writes **one** activity log entry `RETENTION_RUN` (actor role `SYSTEM`, details: the counts only), also when nothing was deleted. The service can be called with a given "now" (`run(Instant)`), which is how the tests work. Accepted, left, removed and open applications are never deleted by the job.
+
+**Doc conflicts found:** none on the periods (07, 11 and 12 all say 2 years / 90 days). Additions that the docs did not say: chat threads after 2 years (owner decision 2026-12-04), the purge of expired codes, and `COURSE_DELETED`.
 
 ## Must-haves (draft)
 
 - Privacy notice (*aydınlatma metni*) shown at sign-up and on the application form
 - Explicit consent checkboxes where needed
 - Provider data access limited to applications to its own courses
-- Data export on request ("give me my data")
+- Data export on request ("give me my data"): **built**, `GET /accounts/{accountId}/data-export` ([doc 17](17-api-users.md))
 - Encryption in transit (HTTPS) and at rest (DB provider)
 - Data-retention policy: activity log 2 years, rejected / withdrawn applications auto-deleted after 2 years
 - Terms of use stating that providers are responsible for their listings

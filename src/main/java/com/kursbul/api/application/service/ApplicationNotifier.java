@@ -57,7 +57,7 @@ public class ApplicationNotifier {
         toApplicant(a, NotificationType.APPLICATION_STATUS, Kind.SUBMITTED, null, null);
         for (AccountEntity manager : managers(providerId)) {
             inApp(manager, NotificationType.NEW_APPLICATION, payload(a, providerId, ApplicationStatus.SUBMITTED));
-            mail(new ApplicationNoticeEmail(manager.getId(), manager.getEmail(), Kind.NEW_APPLICATION, a.getCourseNameSnapshot(), null, null));
+            mail(new ApplicationNoticeEmail(manager.getId(), manager.getEmail(), Kind.NEW_APPLICATION, a.getCourseNameSnapshot(), null, null, manager.getLanguage()));
         }
     }
 
@@ -102,7 +102,7 @@ public class ApplicationNotifier {
         AccountEntity account = a.getAccount();
         UUID providerId = a.getCourse() == null ? null : a.getCourse().getProvider().getId();
         inApp(account, type, payload(a, providerId, a.getStatus()));
-        mail(new ApplicationNoticeEmail(account.getId(), account.getEmail(), kind, a.getCourseNameSnapshot(), tryoutAt, tryoutPlace));
+        mail(new ApplicationNoticeEmail(account.getId(), account.getEmail(), kind, a.getCourseNameSnapshot(), tryoutAt, tryoutPlace, account.getLanguage()));
     }
 
     private List<AccountEntity> managers(UUID providerId) {

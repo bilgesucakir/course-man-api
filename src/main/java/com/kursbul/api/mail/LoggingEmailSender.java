@@ -24,6 +24,8 @@ public class LoggingEmailSender implements EmailSender {
             case RESET_PASSWORD -> "password reset";
             case DELETE_ACCOUNT -> "account deletion";
             case DELETE_PROVIDER -> "provider deletion";
+            case EMAIL_CHANGE_OLD -> "email change (current address)";
+            case EMAIL_CHANGE_NEW -> "email change (new address)";
         };
         log.info("{} code for account {}: {}", label, email.accountId(), email.code());
     }
@@ -36,6 +38,11 @@ public class LoggingEmailSender implements EmailSender {
     @Override
     public void sendApplicationNotice(ApplicationNoticeEmail email) {
         log.info("application notice {} for account {}", email.kind(), email.accountId());
+    }
+
+    @Override
+    public void sendEmailChanged(EmailChangedEmail email) {
+        log.info("email changed notice for account {}", email.accountId());
     }
 
     @Override

@@ -116,7 +116,7 @@ public class AuthService {
     void sendCode(UUID accountId, String email, OneTimeCodePurpose purpose) {
         try {
             codes.issueIfAllowed(accountId, purpose)
-                    .ifPresent(code -> emailSender.sendCode(new CodeEmail(accountId, email, purpose, code)));
+                    .ifPresent(code -> emailSender.sendCode(new CodeEmail(accountId, email, purpose, code, null)));
         } catch (RuntimeException e) {
             log.warn("Could not send {} code for account {}: {}", purpose, accountId, e.getClass().getSimpleName());
         }

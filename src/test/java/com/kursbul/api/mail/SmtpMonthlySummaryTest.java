@@ -30,7 +30,7 @@ class SmtpMonthlySummaryTest {
         SmtpEmailSender smtp = new SmtpEmailSender(sender, new MailProperties("no-reply@example.test"));
 
         byte[] pdf = "%PDF-1.4 test".getBytes(StandardCharsets.ISO_8859_1);
-        smtp.sendMonthlySummary(new MonthlySummaryEmail(UUID.randomUUID(), "owner@example.test", YearMonth.of(2026, 11), "ozet.pdf", pdf));
+        smtp.sendMonthlySummary(new MonthlySummaryEmail(UUID.randomUUID(), "owner@example.test", YearMonth.of(2026, 11), "ozet.pdf", pdf, com.kursbul.api.entity.account.enums.AccountLanguage.TR));
 
         ArgumentCaptor<MimeMessage> sent = ArgumentCaptor.forClass(MimeMessage.class);
         verify(sender).send(sent.capture());

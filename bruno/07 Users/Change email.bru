@@ -1,0 +1,28 @@
+meta {
+  name: Change email
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/email-change
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "newEmail": "new-address@example.test",
+    "currentPassword": "{{password}}"
+  }
+}
+
+tests {
+  test("status is 202", function () {
+    expect(res.status).to.equal(202);
+  });
+}
+
+docs {
+  Step 1: a 6-digit code goes to the NEW address. 202 with the same text whether or not the address is already used. Re-authentication: currentPassword, or code (from "Email change code") for accounts without a password. Errors: 400 REAUTHENTICATION_REQUIRED, VALIDATION_FAILED; 403 REAUTHENTICATION_FAILED, EMAIL_NOT_VERIFIED; 429 CODE_COOLDOWN, TOO_MANY_REQUESTS.
+}

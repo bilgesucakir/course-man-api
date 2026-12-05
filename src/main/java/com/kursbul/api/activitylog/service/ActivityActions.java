@@ -52,6 +52,14 @@ public final class ActivityActions {
     /** The monthly summary email job (doc 24). Actor role SYSTEM; the details hold the month and the number of owners mailed. */
     public static final String MONTHLY_SUMMARY_SENT = "MONTHLY_SUMMARY_SENT";
 
+    /** The nightly KVKK clean-up (doc 07). Actor role SYSTEM; the details hold the counts of what was deleted, nothing else. */
+    public static final String RETENTION_RUN = "RETENTION_RUN";
+
+    public static final String ACCOUNT_EMAIL_CHANGED = "ACCOUNT_EMAIL_CHANGED";
+    public static final String ACCOUNT_SESSION_REVOKED = "ACCOUNT_SESSION_REVOKED";
+    /** "Download my data" (doc 17). The details hold counts per section, never a value. */
+    public static final String ACCOUNT_DATA_EXPORTED = "ACCOUNT_DATA_EXPORTED";
+
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
 
@@ -83,4 +91,5 @@ public final class ActivityActions {
     public static final String TARGET_CONVERSATION = "CONVERSATION";
     public static final String TARGET_MESSAGE = "MESSAGE";
     public static final String TARGET_REPORT = "REPORT";
+    public static final String TARGET_SESSION = "SESSION";
 }

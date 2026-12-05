@@ -64,7 +64,7 @@ public class PasswordResetService {
         }
         try {
             codes.issueIfAllowed(account.get().getId(), OneTimeCodePurpose.RESET_PASSWORD).ifPresent(code ->
-                    emailSender.sendCode(new CodeEmail(account.get().getId(), account.get().getEmail(), OneTimeCodePurpose.RESET_PASSWORD, code)));
+                    emailSender.sendCode(new CodeEmail(account.get().getId(), account.get().getEmail(), OneTimeCodePurpose.RESET_PASSWORD, code, account.get().getLanguage())));
         } catch (RuntimeException e) {
             log.warn("Could not send password reset code for account {}: {}", account.get().getId(), e.getClass().getSimpleName());
         }

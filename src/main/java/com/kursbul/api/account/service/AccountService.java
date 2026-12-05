@@ -95,6 +95,10 @@ public class AccountService {
                 Arrays.asList(idOf(a.getHomeCity()), idOf(a.getHomeDistrict()), idOf(a.getHomeNeighborhood())),
                 Arrays.asList(idOf(home.city()), idOf(home.district()), idOf(home.neighborhood())));
 
+        if (req.language() != null) {
+            changed(changed, "language", a.getLanguage(), req.language());
+            a.setLanguage(req.language());
+        }
         a.setFirstName(req.firstName());
         a.setLastName(req.lastName());
         a.setPhone(phone);
@@ -146,7 +150,7 @@ public class AccountService {
                 idOf(city), city == null ? null : city.getName(),
                 idOf(district), district == null ? null : district.getName(),
                 idOf(neighborhood), neighborhood == null ? null : neighborhood.getName(),
-                a.getCreatedAt());
+                a.getLanguage(), a.getCreatedAt());
     }
 
     /** A Turkish mobile number in any usual notation to {@code +905XXXXXXXXX}; null for blank; 400 INVALID_PHONE otherwise. */

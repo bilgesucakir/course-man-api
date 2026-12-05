@@ -1,0 +1,27 @@
+meta {
+  name: Download my data
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/data-export
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("is an attachment", function () {
+    expect(res.headers["content-disposition"]).to.contain("kursbul-verilerim-");
+  });
+  test("has a format version", function () {
+    expect(res.body.formatVersion).to.equal(1);
+  });
+}
+
+docs {
+  Everything the account owns as one JSON file (kursbul-verilerim-YYYY-MM-DD.json): account, profile, sign-in methods, interests, applications with health data, consents, notifications, chat threads (the provider side by name only), reports, blocks, sessions, provider memberships. Self only (403 for others, admin included). 5 per day per account (429 TOO_MANY_REQUESTS, Retry-After). Never holds password hashes, tokens or codes.
+}

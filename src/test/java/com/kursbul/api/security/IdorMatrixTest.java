@@ -45,6 +45,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
  * chat and reports (step 8)  accounts/{a}/conversations POST,GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . accounts/{a}/reports POST,GET .
  *                        providers/{p}/conversations GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . providers/{p}/applications/{app}/conversation POST
+ * account settings (KVKK step)  accounts/{a}/sessions GET . /sessions/{sessionId} DELETE . /email-change/code POST . /email-change POST .
+ *                        /email-change/confirm POST . /blocks GET . /data-export GET
  * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
  * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
  * checked for "401 without a token".
@@ -1127,6 +1129,73 @@ class IdorMatrixTest extends ProviderTestBase {
         }
     }
 
+    // ---------------------------------------------------------------- 5e. account settings (sessions, email change, blocks, data export)
+
+    private List<Route> settingsRoutes() {
+        String a = "/api/v1/accounts/{a}";
+        return List.of(
+                new Route("GET sessions", "GET", a + "/sessions", null),
+                new Route("DELETE session", "DELETE", a + "/sessions/{sess}", null, true),
+                new Route("POST email-change/code", "POST", a + "/email-change/code", null),
+                new Route("POST email-change", "POST", a + "/email-change", "{\"newEmail\":\"intruder@example.test\",\"currentPassword\":\"" + PASSWORD + "\"}"),
+                new Route("POST email-change/confirm", "POST", a + "/email-change/confirm", "{\"code\":\"123456\"}"),
+                new Route("GET blocks", "GET", a + "/blocks", null),
+                new Route("GET data-export", "GET", a + "/data-export", null));
+    }
+
+    private String sessionIdOf(Login who) throws Exception {
+        return read(send(who.token(), "GET", "/api/v1/accounts/" + who.accountId() + "/sessions", null).getResponse().getContentAsString(), "$[0].id");
+    }
+
+    private static String settingsFill(String path, String accountId, String sessionId) {
+        return path.replace("{a}", accountId).replace("{sess}", sessionId);
+    }
+
+    @Test
+    void settingsRoutesOnAnotherAccountIdAreRefusedForUsersAndAdmins() throws Exception {
+        String bSession = sessionIdOf(userB);
+        String before = accountSnapshot(userB);
+        List<String> problems = new ArrayList<>();
+        Set<String> secrets = Set.of(userB.email(), bSession);
+        for (Route r : settingsRoutes()) {
+            String url = settingsFill(r.path(), userB.accountId(), bSession);
+            expect(problems, "userA", r, url, userA.token(), 403, "FORBIDDEN", secrets);
+            // These routes are self only: an admin is refused as well, also on the read routes.
+            expect(problems, "admin", r, url, admin.token(), 403, "FORBIDDEN", secrets);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+        assertThat(sessionIdOf(userB)).isEqualTo(bSession);
+        // B's own token still works: the session was not ended.
+        assertThat(send(userB.token(), "GET", "/api/v1/accounts/" + userB.accountId(), null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    void myAccountIdWithAForeignOrRandomSessionIdIs404AndTheOtherSessionSurvives() throws Exception {
+        String bSession = sessionIdOf(userB);
+        String before = accountSnapshot(userB);
+        Route r = new Route("DELETE session", "DELETE", "/api/v1/accounts/{a}/sessions/{sess}", null, true);
+        List<String> problems = new ArrayList<>();
+        expect(problems, "userA", r, settingsFill(r.path(), userA.accountId(), bSession), userA.token(), 404, "SESSION_NOT_FOUND", Set.of(userB.email()));
+        expect(problems, "userA (random id)", r, settingsFill(r.path(), userA.accountId(), UUID.randomUUID().toString()), userA.token(), 404, "SESSION_NOT_FOUND", Set.of());
+        assertThat(problems).isEmpty();
+        assertThat(accountSnapshot(userB)).isEqualTo(before);
+        assertThat(sessionIdOf(userB)).isEqualTo(bSession);
+        // A's list never shows B's session.
+        assertThat(send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + "/sessions", null).getResponse().getContentAsString()).doesNotContain(bSession);
+    }
+
+    @Test
+    void settingsReadRoutesWorkForTheOwner() throws Exception {
+        // Positive control: the same GET routes with the right id are not refused, so the refusals above are not vacuous.
+        for (Route r : settingsRoutes()) {
+            if (r.method().equals("GET")) {
+                MvcResult res = send(userB.token(), "GET", settingsFill(r.path(), userB.accountId(), "x"), null);
+                assertThat(res.getResponse().getStatus()).as(r.name()).isEqualTo(200);
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- 6. no token
 
     @Test
@@ -1137,6 +1206,9 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         for (Route r : providerRoutes()) {
             expect(problems, "anonymous", r, fill(r.path(), p2.id(), p2, p2.owner().accountId()), null, 401, "UNAUTHENTICATED", p2.markers());
+        }
+        for (Route r : settingsRoutes()) {
+            expect(problems, "anonymous", r, settingsFill(r.path(), userB.accountId(), UUID.randomUUID().toString()), null, 401, "UNAUTHENTICATED", Set.of(userB.email()));
         }
         ensureSpaces();
         for (Route r : spaceAccountRoutes()) {

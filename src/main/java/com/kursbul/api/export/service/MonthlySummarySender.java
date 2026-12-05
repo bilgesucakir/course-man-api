@@ -2,6 +2,7 @@ package com.kursbul.api.export.service;
 
 import com.kursbul.api.activitylog.service.ActivityActions;
 import com.kursbul.api.activitylog.service.ActivityLogService;
+import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.mail.EmailSender;
 import com.kursbul.api.mail.MonthlySummaryEmail;
@@ -44,14 +45,22 @@ public class MonthlySummarySender {
         this.clock = clock;
     }
 
+    /** An owner to mail: the address is used only to deliver and never logged. */
+    private record Recipient(String email, AccountLanguage language) {
+        @Override
+        public String toString() {
+            return "Recipient[hidden]";
+        }
+    }
+
     /** @return true when the report was sent, false when there was nothing to do (already sent, or no owner to send to) */
     @Transactional
     public boolean send(UUID providerId, YearMonth month) {
-        List<String> recipients = jdbc.queryForList("""
-                select a.email::text from provider_member m join account a on a.id = m.account_id
+        List<Recipient> recipients = jdbc.query("""
+                select a.email::text as email, a.language from provider_member m join account a on a.id = m.account_id
                 where m.provider_id = ? and m.role = 'OWNER' and a.status = 'ACTIVE' and a.email_verified_at is not null
                 order by m.created_at, a.id
-                """, String.class, providerId);
+                """, (rs, i) -> new Recipient(rs.getString("email"), AccountLanguage.valueOf(rs.getString("language"))), providerId);
         if (recipients.isEmpty()) {
             return false;
         }
@@ -65,9 +74,10 @@ public class MonthlySummarySender {
         ExportFile pdf = reports.summaryForJob(providerId, new StatsPeriod(month.atDay(1), month.atEndOfMonth()));
         int delivered = 0;
         RuntimeException lastFailure = null;
-        for (String to : recipients) {
+        for (Recipient to : recipients) {
             try {
-                mail.sendMonthlySummary(new MonthlySummaryEmail(providerId, to, month, pdf.fileName(), pdf.bytes()));
+                // Each owner gets the mail text in their own language (the PDF is the same Turkish report for everyone).
+                mail.sendMonthlySummary(new MonthlySummaryEmail(providerId, to.email(), month, pdf.fileName(), pdf.bytes(), to.language()));
                 delivered++;
             } catch (RuntimeException e) {
                 lastFailure = e;

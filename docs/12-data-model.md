@@ -74,6 +74,7 @@ One row per person. **One account = one type** (doc 01).
 | phone | varchar(20) | E.164 format |
 | birth_date | date NOT NULL | 18+ check at sign-up (`CHECK` can't do "today", so it's validated in the service) |
 | status | varchar | `ACTIVE` \| `DISABLED` (admin) |
+| language | varchar(2) NOT NULL default `TR` | **V19.** `TR` \| `EN` (`ck_account_language`). The language of every email to this account, one language only. Set through the profile update (doc 17) |
 | token_version | int NOT NULL default 0 | Bumped on password change / "log out everywhere", which invalidates old access tokens |
 | home_city_id, home_district_id, home_neighborhood_id | FK, nullable | Users: location preference (search default + "course near you" notifications). Mahalle optional |
 | created_at, updated_at | | |
@@ -97,8 +98,10 @@ How the account signs in. One account can have several (email + Google, doc 08).
 | id, account_id (cascade), **token_hash** (never the token itself; HMAC-SHA256 of the token with a server pepper), family_id (for rotation / reuse detection), expires_at, revoked_at, created_at, **used_at** (set when rotated; V8), **device_label** varchar(100) (optional, client supplied; V8) |
 
 ### `one_time_code`
-Email verification and password reset (login checklist §6).
-| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD` \| `DELETE_ACCOUNT` \| `DELETE_PROVIDER`; added in V8 and V9), code_hash, expires_at, used_at, failed_attempts |
+Email verification, password reset, deletions and email change (login checklist §6).
+| id, account_id (cascade), purpose (`VERIFY_EMAIL` \| `RESET_PASSWORD` \| `DELETE_ACCOUNT` \| `DELETE_PROVIDER`; added in V8 and V9; `EMAIL_CHANGE_OLD` \| `EMAIL_CHANGE_NEW` in V19), code_hash, expires_at, used_at, failed_attempts, **new_email** citext (V19, only for `EMAIL_CHANGE_NEW`: the address the code was made for; cleared when the code is used) |
+
+**V19 (KVKK and settings step, 2026-12-05)** also adds the indexes `ix_one_time_code_expires_at (expires_at)` and `ix_conversation_last_message_at (last_message_at)` for the clean-up job. **Sessions are not a table:** a session is a `refresh_token` family (`family_id`); it is active while its newest token is unused, not revoked and not expired. No IP is stored anywhere.
 
 ### `device_token`
 Push notification targets.
@@ -533,7 +536,9 @@ Files are kept for **24 h** in R2 (Q-DM6), then deleted. Every export also write
 | **User account** | auth identities, tokens, devices, consents, preferences, **applications + application_health**, reviews, conversations + messages, notifications, **activity log entries (actor or subject)** |
 | **Provider** | members (the manager accounts stay, as accounts without a provider), locations, courses (+ children), **all applications to its courses** (+ users notified), announcements, events, reviews of its courses, conversations, images (+ R2 objects), counters, export jobs, **its activity log** |
 | **Course** | schedule, fees, sub-branches, disability types, announcements, events, reviews, counters. **Applications stay for the user** as `COURSE_DELETED` (snapshot names, health row deleted) |
-| **Rejected / withdrawn application** | auto-deleted 2 years after `final_status_at` (+ its health row and log entries) |
+| **Rejected / withdrawn application** | auto-deleted 2 years after `final_status_at` (+ its health row, consents and log entries). Built 2026-12-05 (`RetentionService`, doc 07); `COURSE_DELETED` counts as ended too |
+| **Notification / chat thread** | notification after 90 days; chat thread (+ messages) 2 years after its last message (same job) |
+| **Reports the account filed** | open ones deleted with the account; closed ones kept without the reporter (reporter null, reason replaced by a fixed text), only the admin's resolution history stays |
 | **Activity log entries** | auto-deleted after 2 years |
 
 Anonymous aggregates (counters, demand stats) stay. They contain no personal data.

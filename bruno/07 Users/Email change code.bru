@@ -1,0 +1,21 @@
+meta {
+  name: Email change code
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/email-change/code
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 202", function () {
+    expect(res.status).to.equal(202);
+  });
+}
+
+docs {
+  Only for accounts WITHOUT a password (Google / Apple only): sends an EMAIL_CHANGE_OLD code to the CURRENT address. It goes in the "code" field of "Change email". Accounts with a password use currentPassword instead (409 PASSWORD_REAUTH_REQUIRED here).
+}

@@ -10,6 +10,10 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13), exc
 |---|---|---|
 | `GET /api/v1/accounts/{accountId}` | self, admin | 200 account (now with phone and home location) |
 | `PUT /api/v1/accounts/{accountId}/profile` | **self only** (an admin gets 403) | 200 account |
+| `GET /api/v1/accounts/{accountId}/data-export` | **self only** | 200 JSON attachment, see "Data export" |
+| `GET /api/v1/accounts/{accountId}/sessions`, `DELETE .../sessions/{sessionId}` | **self only** | list / 204 (doc 13 "Settings") |
+| `POST .../email-change/code`, `POST .../email-change`, `POST .../email-change/confirm` | **self only** | 202 / 202 / 204 (doc 13 "Settings") |
+| `GET /api/v1/accounts/{accountId}/blocks` | **self only** | 200 `[{providerId, providerName, conversationId, blockedAt}]` |
 | `GET /api/v1/accounts/{accountId}/branch-interests` | self, admin | 200 `[{id, slug, nameTr, nameEn, type}]` |
 | `PUT /api/v1/accounts/{accountId}/branch-interests` `{branchIds}` | **self only** | 200 the new list |
 
@@ -25,6 +29,7 @@ The profile update lives under `/profile` (not on `PUT /accounts/{accountId}`) s
   "homeCityId": 34, "homeCityName": "İstanbul",
   "homeDistrictId": 1, "homeDistrictName": "…",
   "homeNeighborhoodId": null, "homeNeighborhoodName": null,
+  "language": "TR",
   "createdAt": "…"
 }
 ```
@@ -34,7 +39,8 @@ The profile update lives under `/profile` (not on `PUT /accounts/{accountId}`) s
 
 ```json
 { "firstName": "Ayşe", "lastName": "Yılmaz", "phone": "0532 123 45 67",
-  "homeCityId": 34, "homeDistrictId": 1, "homeNeighborhoodId": null }
+  "homeCityId": 34, "homeDistrictId": 1, "homeNeighborhoodId": null,
+  "language": "EN" }
 ```
 
 It is a **full replace** (like the provider update, doc 15): a field left out is cleared. The names are required, so only the phone and the home location can be cleared. There is **no `version`**: only the owner of the account edits it, so last write wins.
@@ -44,6 +50,7 @@ It is a **full replace** (like the provider update, doc 15): a field left out is
 | `firstName`, `lastName` | Required. **Same as sign-up** (doc 13, "Input rules"): trimmed, runs of spaces collapsed, 1 to 100 characters, starts with a letter, then letters, spaces, `'`, `’`, `-`, `.` (`Text.PERSON_NAME`). 400 `VALIDATION_FAILED` otherwise |
 | `phone` | Optional. A **Turkish mobile number** in any usual notation: `0532 123 45 67`, `+90 532 123 4567`, `+90 (532) 123-45-67`, `0090 532 …`, `5321234567`. Stored as **E.164 `+905XXXXXXXXX`** (`ProviderRules.normalizePhone`, plus "must start with 5"). Blank or missing clears it. Landlines (`0212 …`), foreign numbers and anything else: 400 `INVALID_PHONE`. Longer than 30 characters: 400 `VALIDATION_FAILED` |
 | `homeCityId`, `homeDistrictId` | **Go together** (both or none): 400 `HOME_LOCATION_INCOMPLETE` if only one (or only the neighbourhood) is given. The city must exist (400 `UNKNOWN_CITY`); the district must belong to that city (400 `UNKNOWN_DISTRICT`) |
+| `language` | Optional, `TR` or `EN` (400 otherwise). **Unlike the other fields, left out or `null` keeps the current language** (a client that does not know the setting cannot reset it). It is the language of all emails to the account (doc 13). A change shows as `language` in the `fields` of the activity entry |
 | `homeNeighborhoodId` | Optional. Must belong to that district (400 `UNKNOWN_NEIGHBORHOOD`) |
 | all three home ids missing or `null` | Clears the home location |
 | `email`, `birthDate`, `accountType`, `status`, `id`, `tokenVersion`… | **Not in the body**: sending them is 400 `INVALID_REQUEST` (nothing is silently ignored) |
@@ -51,6 +58,40 @@ It is a **full replace** (like the provider update, doc 15): a field left out is
 - Any account type may set its phone and home location (a provider manager has them too); the home location is only *used* for users (search default, "a course near you" notifications, later steps).
 - **Nothing security-related changes**: no token version bump, no session is revoked. Changing the name does not change tokens.
 - The phone number is personal data: never logged. The activity log entry `ACCOUNT_PROFILE_UPDATED` (actor role `USER`, subject = the account) holds **field names only** (`{"fields": ["firstName", "phone"]}`), never values.
+
+## Data export (KVKK, "download my data")
+
+`GET /api/v1/accounts/{accountId}/data-export`: self only (an admin gets 403, nobody can export another account), verified email. Answers 200 `application/json` as an **attachment** named `kursbul-verilerim-YYYY-MM-DD.json` (date in Europe/Istanbul), `Cache-Control: no-store`. **5 per day per account** (`kursbul.rate-limit.data-exports-per-account-per-day`, 429 `TOO_MANY_REQUESTS` with `Retry-After`). No re-authentication (the access token is enough; an owner decision). Activity entry `ACCOUNT_DATA_EXPORTED` with section counts only.
+
+Shape (`formatVersion` 1; new fields may be added, a changed meaning raises the version):
+
+```json
+{ "formatVersion": 1, "exportedAt": "…",
+  "account": { "id", "accountType", "email", "emailVerifiedAt", "language", "createdAt" },
+  "profile": { "firstName", "lastName", "phone", "birthDate", "homeCity", "homeDistrict", "homeNeighborhood" },
+  "identities": [ { "provider": "EMAIL_PASSWORD|GOOGLE|APPLE", "email", "createdAt", "lastUsedAt" } ],
+  "branchInterests": [ { "branchId", "slug", "nameTr", "nameEn" } ],
+  "applications": [ { "id", "status", "courseId", "courseName", "providerName",
+      "applicant": { "firstName", "lastName", "birthDate", "gender", "phone", "grade" }, "relationship",
+      "guardian": { … }, "notes", "healthWarningsAcknowledgedAt",
+      "health": { "heightCm", "weightKg", "hasSupportNeeds", "supportNeedsText" },
+      "tryout": { "at", "place", "notes" }, "rejectionReason", "rejectionNote", "removalNote",
+      "submittedAt", "updatedAt", "acceptedAt", "finalStatusAt" } ],
+  "consents": [ { "type", "textVersion", "givenAt", "withdrawnAt", "applicationId" } ],
+  "notificationPreferences": [ { "type", "channel", "enabled" } ],
+  "notifications": [ { "id", "type", "payload", "readAt", "createdAt" } ],
+  "chatThreads": [ { "id", "providerId", "providerName", "courseName", "startedBy", …, "messages": [ { "id", "side", "senderName", "body", "createdAt" } ] } ],
+  "reports": [ { "id", "targetType", "targetId", "reason", "status", "createdAt" } ],
+  "blockedProviders": [ { "providerId", "providerName", "conversationId", "blockedAt" } ],
+  "sessions": [ { "id", "createdAt", "lastUsedAt", "deviceLabel", "current" } ],
+  "providerMemberships": [ { "providerId", "providerName", "role", "joinedAt" } ],
+  "devices": [ { "platform", "createdAt", "lastSeenAt" } ] }
+```
+
+- There is **no separate applicant record** in the data model: the applicant is inside each application. The health data is **decrypted** (it is the person's own data).
+- **Provider side of chat is shown by name only**: a provider message has `side: PROVIDER` and `senderName` = the provider's name, never the manager's name or email. Provider memberships hold the role and the provider name only.
+- **Never in the file:** password hashes, refresh or access tokens, one-time codes, device push tokens, IP addresses (none are stored), other people's accounts, the activity log (users see nothing of it, doc 11) and admin notes on reports.
+- It is built inside one read transaction, in memory. For the data volume of one account that is fine; a file too large for that would need streaming (not planned).
 
 ## Branch interests
 
@@ -105,7 +146,7 @@ Result of the first run: **no hole found**, no service code had to change.
 - **Applicants and applications** (the application form, guardian data): API step 6, doc 05.
 - **Notification preferences** (`notification_preference`) and **device tokens**: with the notification step.
 - **Consent records** edit (marketing consent): with the notification step.
-- Changing the **email** (needs re-verification) and the **birth date** (a support case): not editable through the API. Changing the email address is not planned yet.
+- The **birth date** (a support case) is not editable through the API. The **email** is changed through the email-change routes (doc 13 "Settings"), not through the profile.
 - **Sub-branch interests** and interests for provider-manager accounts: not planned (doc 03 says branches, for users).
 - **Optimistic locking** of the profile (no `version`): only the account owner edits it.
 - "A course near you opened" and "new course in your branch" notifications use these fields later; nothing reads them yet.

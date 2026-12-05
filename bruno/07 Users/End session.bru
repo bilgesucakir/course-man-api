@@ -1,0 +1,21 @@
+meta {
+  name: End session
+  type: http
+  seq: 8
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/sessions/{{sessionId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Ends one session (its refresh tokens stop working; its access token lives at most 15 minutes). Run "List sessions" first. 404 SESSION_NOT_FOUND for an unknown, ended or foreign id.
+}

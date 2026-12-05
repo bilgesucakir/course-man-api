@@ -73,7 +73,7 @@ public class ChatNotifier {
         n.setPayload(payload);
         notifications.saveAndFlush(n);
         if (preferences.isEnabled(recipient.getId(), NotificationType.NEW_MESSAGE, NotificationChannel.EMAIL)) {
-            mail(new ApplicationNoticeEmail(recipient.getId(), recipient.getEmail(), ApplicationNoticeEmail.Kind.NEW_MESSAGE, null, null, null));
+            mail(new ApplicationNoticeEmail(recipient.getId(), recipient.getEmail(), ApplicationNoticeEmail.Kind.NEW_MESSAGE, null, null, null, recipient.getLanguage()));
         }
     }
 

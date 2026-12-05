@@ -20,7 +20,7 @@ Argon2id (Spring `Argon2PasswordEncoder`, Bouncy Castle 1.87): 19 MiB memory, 2 
 
 ## One-time codes
 
-6 digits (SecureRandom), stored as `HMAC-SHA256(pepper)` bound to account + purpose, valid 15 minutes, single use, **5 wrong tries kill the code**, 60 seconds between two codes of the same purpose (429 `CODE_COOLDOWN`; for password reset the cooldown is silent). A new code kills older unused codes of the same purpose (they get `used_at`). Purposes: `VERIFY_EMAIL`, `RESET_PASSWORD`, `DELETE_ACCOUNT`, `DELETE_PROVIDER` (see doc 15). Every failure (wrong, expired, used, none) gives the same `INVALID_OR_EXPIRED_CODE`.
+6 digits (SecureRandom), stored as `HMAC-SHA256(pepper)` bound to account + purpose, valid 15 minutes, single use, **5 wrong tries kill the code**, 60 seconds between two codes of the same purpose (429 `CODE_COOLDOWN`; for password reset the cooldown is silent). A new code kills older unused codes of the same purpose (they get `used_at`). Purposes: `VERIFY_EMAIL`, `RESET_PASSWORD`, `DELETE_ACCOUNT`, `DELETE_PROVIDER` (see doc 15), `EMAIL_CHANGE_OLD` and `EMAIL_CHANGE_NEW` (see "Settings" below). Every failure (wrong, expired, used, none) gives the same `INVALID_OR_EXPIRED_CODE`.
 
 ## Encryption of fields
 
@@ -50,6 +50,8 @@ JSON only (`application/json`), unknown fields are rejected (400). No `/me` URLs
 | Part 2: `POST /auth/google`, `/auth/apple`, `/auth/social/complete`, `/auth/apple/notifications`; `GET, POST, DELETE /accounts/{accountId}/identities...` | see part 2 | see part 2 |
 | `POST /api/v1/accounts/{accountId}/sessions/revoke-all` | self, verified | 204 |
 | `PUT /api/v1/accounts/{accountId}/password` `{currentPassword, newPassword}` | self, verified | 204, revokes all sessions (log in again) |
+| `GET /api/v1/accounts/{accountId}/sessions`, `DELETE .../sessions/{sessionId}` | self, verified | list / 204, see "Settings" |
+| `POST /api/v1/accounts/{accountId}/email-change/code`, `POST .../email-change`, `POST .../email-change/confirm` | self, verified | 202 / 202 / 204, see "Settings" |
 
 Sign-up body: `email, password, firstName, lastName, birthDate (yyyy-MM-dd), accountType (USER | PROVIDER_MANAGER), acceptedTermsVersion, acceptedPrivacyVersion`. `ADMIN`, `role` or any other field gives 400. 18+ is checked against today's date in **Europe/Istanbul**. Email is trimmed and lower-cased. Two `consent_record` rows (`TERMS`, `PRIVACY_NOTICE`) are written with the given versions. An `ADMIN` account is created by hand in the database, never through the API: [setup/admin-account.md](setup/admin-account.md), [doc 23](23-api-admin.md). A sign-in of an admin writes an `ADMIN_LOGIN` activity entry (any method).
 
@@ -112,6 +114,8 @@ In memory, fixed windows, **one instance only** (counters reset on restart and a
 | sign-up: per IP | 10 per hour |
 | refresh: per IP | 120 per minute |
 | public search (course and provider search): per IP | 120 per minute (`search-per-ip`); public course / provider pages 300 per minute (`public-read-per-ip`), see [doc 18](18-api-search.md) |
+| email change request and `/code` (buckets `email-change-ip` / `email-change-account`): per IP / per account | the resend numbers (10 / 5 per hour); wrong passwords and wrong codes also count in the code-check limit (30 / 10 per 15 min) |
+| data export (`data-exports-per-account-per-day`) | 5 per 24 h per account (429 with `Retry-After`) |
 | password hashing concurrency | 3, wait 300 ms, then 503 |
 
 Password change counts against the login limits. Accounts are never locked: the limit only slows down.
@@ -207,8 +211,21 @@ Rules: the provider email does not have to match the account email. Subject owne
 
 All optional. Tests ignore these settings (they are blanked in `PostgisTestBase`).
 
+## Settings: email change, sessions, language (2026-12-05)
+
+**Email change** (self, verified; no `/me`):
+1. `POST /accounts/{id}/email-change/code` (only for accounts **without** a password, else 409 `PASSWORD_REAUTH_REQUIRED`): an `EMAIL_CHANGE_OLD` code goes to the CURRENT address.
+2. `POST /accounts/{id}/email-change` `{newEmail, currentPassword?, code?}`: re-authentication with the password, or for a password-less account (Google / Apple only) with the `EMAIL_CHANGE_OLD` code (400 `REAUTHENTICATION_REQUIRED`, 403 `REAUTHENTICATION_FAILED`). A 6-digit `EMAIL_CHANGE_NEW` code goes to the **new** address. **202 with the same text whether or not the new address is already in use** (also for the account's own address): the code row is made the same way (same 60 s cooldown, same attempt counter), only the mail is not sent for a taken address, so nobody can know that code. The one thing that still differs is mail delivery time, as at sign-up.
+3. `POST /accounts/{id}/email-change/confirm` `{code}` (204): if the code is right and the address is still free the email changes and is marked **verified** (the code reached it); the `EMAIL_PASSWORD` identity's subject follows the new email (so the old address can register again); **every other session is revoked**; the token version is bumped; the OLD address gets a notice with the new address masked (`a***@e***.com`) and a pointer to info@kursbul.app. A taken address, a wrong, expired or used code all answer the same 400 `INVALID_OR_EXPIRED_CODE`. The access token of the calling session stops working too (token version), so the client's next call answers 401 once and refreshes as usual; the confirm does not return a new token.
+- **Linked Google / Apple identities stay linked**: they are found by the provider's own subject, not by email, so they keep working even when their provider email differs from the new address. Their `provider_email` is not changed.
+- Unverified accounts cannot change their email (all these routes need a verified email). A typo at sign-up therefore needs support or a new sign-up (open question).
+
+**Sessions**: the access token has a `sid` claim (the refresh token family). `GET /accounts/{id}/sessions` returns `[{id, createdAt, lastUsedAt, deviceLabel, current}]`, one row per active family, newest first. `deviceLabel` is what the client sent at login / refresh (max 100 characters); **clients should send a coarse label** ("iOS app", "Web"), no user agent is parsed, **no IP is stored**. `DELETE /accounts/{id}/sessions/{sessionId}` ends that session's refresh tokens (its access token still works until it expires, at most 15 minutes) and answers 204; an id of another account or an unknown or ended one is the same 404 `SESSION_NOT_FOUND`. Logout, revoke-all and password change end sessions as before. Activity entries: `ACCOUNT_SESSION_REVOKED`, `ACCOUNT_EMAIL_CHANGED` (ids only).
+
+**Language**: `account.language` is `TR` (default) or `EN`, set through the profile update (doc 17). Every email to an account (codes except sign-up, invitations to an existing account, application and chat notices, the monthly summary text) is written in that one language. Where no account exists yet, the text stays **bilingual** (Turkish, a separator, English): the sign-up verification code, and an invitation to an address without an account. The monthly summary mail is per owner; the PDF itself stays Turkish.
+
 ## Not done / open
-- Old expired refresh tokens and used codes are not purged yet (needs a scheduled job).
+- Old expired **refresh tokens** are not purged yet. Expired one-time codes are purged by the nightly clean-up job (doc 07).
 - No check of passwords against leaked-password lists.
 - Mail sending is synchronous and untested against a real SMTP server (tests never do).
 - Terms / privacy versions are stored as given (up to 20 characters); there is no list of valid versions yet.

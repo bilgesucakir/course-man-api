@@ -1,0 +1,32 @@
+meta {
+  name: Set language
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/profile
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "firstName": "{{firstName}}",
+    "lastName": "{{lastName}}",
+    "language": "EN"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("language is EN", function () {
+    expect(res.body.language).to.equal("EN");
+  });
+}
+
+docs {
+  Same route as "Update profile" (a full replace of the profile): language is TR or EN and is the language of every email to the account. A language left out keeps the current one; anything else is 400 VALIDATION_FAILED. Note that phone and home location are cleared when left out, like in "Update profile".
+}

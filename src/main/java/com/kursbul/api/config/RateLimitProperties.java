@@ -38,5 +38,6 @@ public record RateLimitProperties(
         @DefaultValue("60") int beaconPerIp,
         @DefaultValue("1m") Duration beaconWindow,
         @DefaultValue("120") int adminPerAccountPerMinute,
-        @DefaultValue("30") int exportsPerAccountPerHour) {
+        @DefaultValue("30") int exportsPerAccountPerHour,
+        @DefaultValue("5") int dataExportsPerAccountPerDay) {
 }

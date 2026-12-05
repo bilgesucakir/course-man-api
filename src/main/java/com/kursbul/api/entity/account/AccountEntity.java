@@ -17,6 +17,7 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import java.time.Instant;
 import java.time.LocalDate;
+import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.entity.account.enums.AccountStatus;
 import com.kursbul.api.entity.account.enums.AccountType;
 
@@ -54,6 +55,11 @@ public class AccountEntity extends AuditedEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     private AccountStatus status;
+
+    /** The language of the emails this account gets (V19). */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "language", nullable = false, length = 2)
+    private AccountLanguage language = AccountLanguage.TR;
 
     @Column(name = "token_version", nullable = false)
     private Integer tokenVersion = 0;
@@ -141,6 +147,14 @@ public class AccountEntity extends AuditedEntity {
 
     public void setStatus(AccountStatus status) {
         this.status = status;
+    }
+
+    public AccountLanguage getLanguage() {
+        return language;
+    }
+
+    public void setLanguage(AccountLanguage language) {
+        this.language = language;
     }
 
     public Integer getTokenVersion() {
