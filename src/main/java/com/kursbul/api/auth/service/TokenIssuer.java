@@ -34,7 +34,8 @@ public class TokenIssuer {
         this.props = props;
     }
 
-    public AccessToken issueAccessToken(AccountEntity account) {
+    /** @param sessionId the refresh token family this token belongs to (claim {@code sid}), so the API can tell which session is "current" */
+    public AccessToken issueAccessToken(AccountEntity account, UUID sessionId) {
         Instant now = clock.instant();
         Instant expires = now.plus(props.accessTokenTtl());
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -45,6 +46,7 @@ public class TokenIssuer {
                 .id(UUID.randomUUID().toString())
                 .claim(JwtConfig.CLAIM_USE, JwtConfig.USE_ACCESS)
                 .claim("tv", account.getTokenVersion())
+                .claim(JwtConfig.CLAIM_SESSION, sessionId.toString())
                 .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

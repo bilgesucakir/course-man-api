@@ -1,0 +1,27 @@
+meta {
+  name: Confirm email change
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/email-change/confirm
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "code": "123456"
+  }
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Step 2: the code from the new address. The email is changed and verified, every other session ends, and the old address gets a notice. Your own access token stops working too: call refresh, then continue. 400 INVALID_OR_EXPIRED_CODE for every failure (wrong, expired, used, address taken meanwhile).
+}

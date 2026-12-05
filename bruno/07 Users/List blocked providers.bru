@@ -1,0 +1,24 @@
+meta {
+  name: List blocked providers
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/blocks
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("is a list", function () {
+    expect(res.body).to.be.an("array");
+  });
+}
+
+docs {
+  Providers this account blocked in chat: [{providerId, providerName, conversationId, blockedAt}]. To unblock use "11 Chat and reports / Unblock provider" with the conversationId.
+}

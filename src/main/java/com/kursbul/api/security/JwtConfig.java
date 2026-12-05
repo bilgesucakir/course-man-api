@@ -22,6 +22,8 @@ public class JwtConfig {
     /** Claim that says what a token of ours is for. Access tokens and signup tokens share the key, so this keeps them apart. */
     public static final String CLAIM_USE = "use";
     public static final String USE_ACCESS = "access";
+    /** Claim of an access token: the id of the session (refresh token family) it was issued for. Missing on tokens issued before V19. */
+    public static final String CLAIM_SESSION = "sid";
     public static final String USE_SOCIAL_SIGNUP = "social_signup";
 
     @Bean

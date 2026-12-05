@@ -1,12 +1,13 @@
 package com.kursbul.api.account.dto;
 
+import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.entity.account.enums.AccountStatus;
 import com.kursbul.api.entity.account.enums.AccountType;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** What an account looks like to its owner or an admin. No hashes, tokens or codes. Phone (E.164) and home location are null when unset. */
+/** What an account looks like to its owner or an admin. No hashes, tokens or codes. Phone (E.164) and home location are null when unset. {@code language} (TR or EN) is the language of the emails the account gets. */
 public record AccountResponse(
         UUID id,
         AccountType accountType,
@@ -24,5 +25,6 @@ public record AccountResponse(
         String homeDistrictName,
         Integer homeNeighborhoodId,
         String homeNeighborhoodName,
+        AccountLanguage language,
         Instant createdAt) {
 }

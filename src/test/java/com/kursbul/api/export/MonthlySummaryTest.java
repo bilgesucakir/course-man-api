@@ -3,6 +3,7 @@ package com.kursbul.api.export;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kursbul.api.common.time.StatsDays;
+import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.export.service.MonthlySummaryService;
 import com.kursbul.api.export.service.MonthlySummaryService.Result;
 import com.kursbul.api.mail.EmailTemplates;
@@ -110,6 +111,21 @@ class MonthlySummaryTest extends SearchTestBase {
     }
 
     @Test
+    void everyOwnerGetsTheSummaryInTheLanguageOfTheirOwnAccount() throws Exception {
+        Prov p = provider(true);
+        Login english = manager();
+        addMember(p.id(), english.accountId(), "OWNER");
+        mvc.perform(authed(putJson("/api/v1/accounts/" + english.accountId() + "/profile", "{\"firstName\":\"Test\",\"lastName\":\"Person\",\"language\":\"EN\"}"),
+                english.token())).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+
+        YearMonth month = ownMonth();
+        service.run(month);
+
+        assertThat(mail.summaries(p.owner().email(), month)).singleElement().satisfies(e -> assertThat(e.language()).isEqualTo(com.kursbul.api.entity.account.enums.AccountLanguage.TR));
+        assertThat(mail.summaries(english.email(), month)).singleElement().satisfies(e -> assertThat(e.language()).isEqualTo(com.kursbul.api.entity.account.enums.AccountLanguage.EN));
+    }
+
+    @Test
     void skipsProvidersWithTheSettingOffNoCoursesOnlyDraftsAndInactive() throws Exception {
         Prov control = provider(true);
         Prov off = provider(true);
@@ -160,9 +176,9 @@ class MonthlySummaryTest extends SearchTestBase {
         String text = pdfText(email.pdf());
         assertThat(text).contains("Özet Rapor").contains(String.format("Dönem: %02d.%02d.%d - %02d.%02d.%d",
                 from.getDayOfMonth(), from.getMonthValue(), from.getYear(), to.getDayOfMonth(), to.getMonthValue(), to.getYear()));
-        assertThat(EmailTemplates.monthlySummarySubject(previous)).startsWith("Kursbul aylık özetiniz: ")
+        assertThat(EmailTemplates.monthlySummarySubject(previous, AccountLanguage.TR)).startsWith("Kursbul aylık özetiniz: ")
                 .endsWith(String.valueOf(previous.getYear()));
-        assertThat(EmailTemplates.monthlySummaryBody(YearMonth.of(2026, 11))).contains("Kursbul aylık özetiniz: Kasım 2026")
+        assertThat(EmailTemplates.monthlySummaryBody(YearMonth.of(2026, 11), AccountLanguage.TR)).contains("Kursbul aylık özetiniz: Kasım 2026")
                 .contains("Aylık özet e-postası");
     }
 
@@ -286,8 +302,8 @@ class MonthlySummaryTest extends SearchTestBase {
         service.run(month);
 
         MonthlySummaryEmail email = mail.summaries(p.owner().email(), month).get(0);
-        String subject = EmailTemplates.monthlySummarySubject(month);
-        String body = EmailTemplates.monthlySummaryBody(month);
+        String subject = EmailTemplates.monthlySummarySubject(month, null);
+        String body = EmailTemplates.monthlySummaryBody(month, null);
         String pdf = pdfText(email.pdf());
         for (String forbidden : List.of(first, last, guardian, "Gülbahar", "+905551112233", applicant.email(), p.owner().email(), p.contactEmail())) {
             assertThat(subject).doesNotContain(forbidden);

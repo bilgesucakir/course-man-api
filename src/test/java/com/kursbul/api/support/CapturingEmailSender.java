@@ -3,6 +3,7 @@ package com.kursbul.api.support;
 import com.kursbul.api.entity.account.enums.OneTimeCodePurpose;
 import com.kursbul.api.mail.ApplicationNoticeEmail;
 import com.kursbul.api.mail.CodeEmail;
+import com.kursbul.api.mail.EmailChangedEmail;
 import com.kursbul.api.mail.EmailSender;
 import com.kursbul.api.mail.MonthlySummaryEmail;
 import com.kursbul.api.mail.ProviderInvitationEmail;
@@ -14,6 +15,33 @@ import java.util.concurrent.CopyOnWriteArrayList;
 public class CapturingEmailSender implements EmailSender {
 
     private final List<CodeEmail> sent = new CopyOnWriteArrayList<>();
+    private final List<EmailChangedEmail> emailChanged = new CopyOnWriteArrayList<>();
+
+    @Override
+    public void sendEmailChanged(EmailChangedEmail email) {
+        emailChanged.add(email);
+    }
+
+    /** Every "your email was changed" notice sent to this address (the OLD address of the change), oldest first. */
+    public List<EmailChangedEmail> emailChangedNotices(String email) {
+        return emailChanged.stream().filter(e -> e.toEmail().equalsIgnoreCase(email)).toList();
+    }
+
+    /** The newest code mail of this purpose sent to this address (with its language), if any. */
+    public Optional<CodeEmail> lastCodeEmail(String email, OneTimeCodePurpose purpose) {
+        for (int i = sent.size() - 1; i >= 0; i--) {
+            CodeEmail e = sent.get(i);
+            if (e.toEmail().equalsIgnoreCase(email) && e.purpose() == purpose) {
+                return Optional.of(e);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** Every invitation mail sent to this address, oldest first. */
+    public List<ProviderInvitationEmail> invitations(String email) {
+        return invitations.stream().filter(e -> e.toEmail().equalsIgnoreCase(email)).toList();
+    }
 
     @Override
     public void sendCode(CodeEmail email) {

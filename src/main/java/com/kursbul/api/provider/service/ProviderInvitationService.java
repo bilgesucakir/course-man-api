@@ -118,7 +118,7 @@ public class ProviderInvitationService {
         activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.MEMBER_INVITED,
                 ActivityActions.TARGET_INVITATION, inv.getId(), Map.of("role", req.role().name()));
         emailSender.sendProviderInvitation(new ProviderInvitationEmail(providerId, email, provider.getName(), req.role(), token,
-                (int) TTL.toDays()));
+                (int) TTL.toDays(), accounts.findByEmail(email).map(AccountEntity::getLanguage).orElse(null)));
         return toResponse(inv);
     }
 

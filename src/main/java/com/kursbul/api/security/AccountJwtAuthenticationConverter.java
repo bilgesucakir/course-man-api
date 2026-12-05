@@ -56,7 +56,17 @@ public class AccountJwtAuthenticationConverter implements Converter<Jwt, Abstrac
         if (verified) {
             authorities.add(new SimpleGrantedAuthority(EMAIL_VERIFIED_AUTHORITY));
         }
-        return new AccountAuthentication(new AccountPrincipal(account.getId(), account.getAccountType(), verified), authorities);
+        return new AccountAuthentication(new AccountPrincipal(account.getId(), account.getAccountType(), verified, sessionOf(jwt)), authorities);
+    }
+
+    /** The session the token was issued for; null when the claim is missing or unreadable (the token still works, no session is "current"). */
+    private static UUID sessionOf(Jwt jwt) {
+        Object sid = jwt.getClaim(JwtConfig.CLAIM_SESSION);
+        try {
+            return sid == null ? null : UUID.fromString(sid.toString());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static InvalidBearerTokenException invalid() {

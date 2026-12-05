@@ -91,7 +91,7 @@ public class ProviderDeletionService {
         AccountEntity account = accounts.findById(accountId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found."));
         String code = codes.issue(accountId, OneTimeCodePurpose.DELETE_PROVIDER);
-        emailSender.sendCode(new CodeEmail(accountId, account.getEmail(), OneTimeCodePurpose.DELETE_PROVIDER, code));
+        emailSender.sendCode(new CodeEmail(accountId, account.getEmail(), OneTimeCodePurpose.DELETE_PROVIDER, code, account.getLanguage()));
     }
 
     /** Failed attempts are saved (noRollbackFor), so five wrong codes really kill the code. */

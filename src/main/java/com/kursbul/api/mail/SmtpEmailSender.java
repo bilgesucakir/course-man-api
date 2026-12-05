@@ -29,8 +29,8 @@ public class SmtpEmailSender implements EmailSender {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(props.from());
         message.setTo(email.toEmail());
-        message.setSubject(EmailTemplates.subject(email.purpose()));
-        message.setText(EmailTemplates.body(email.purpose(), email.code()));
+        message.setSubject(EmailTemplates.subject(email.purpose(), email.language()));
+        message.setText(EmailTemplates.body(email.purpose(), email.code(), email.language()));
         mailSender.send(message);
     }
 
@@ -39,7 +39,7 @@ public class SmtpEmailSender implements EmailSender {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(props.from());
         message.setTo(email.toEmail());
-        message.setSubject(EmailTemplates.invitationSubject());
+        message.setSubject(EmailTemplates.invitationSubject(email.language()));
         message.setText(EmailTemplates.invitationBody(email));
         mailSender.send(message);
     }
@@ -55,14 +55,24 @@ public class SmtpEmailSender implements EmailSender {
     }
 
     @Override
+    public void sendEmailChanged(EmailChangedEmail email) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(props.from());
+        message.setTo(email.toEmail());
+        message.setSubject(EmailTemplates.emailChangedSubject(email.language()));
+        message.setText(EmailTemplates.emailChangedBody(email));
+        mailSender.send(message);
+    }
+
+    @Override
     public void sendMonthlySummary(MonthlySummaryEmail email) {
         MimeMessage message = mailSender.createMimeMessage();
         try {
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
             helper.setFrom(props.from());
             helper.setTo(email.toEmail());
-            helper.setSubject(EmailTemplates.monthlySummarySubject(email.month()));
-            helper.setText(EmailTemplates.monthlySummaryBody(email.month()));
+            helper.setSubject(EmailTemplates.monthlySummarySubject(email.month(), email.language()));
+            helper.setText(EmailTemplates.monthlySummaryBody(email.month(), email.language()));
             helper.addAttachment(email.fileName(), new ByteArrayResource(email.pdf()), MonthlySummaryEmail.PDF_CONTENT_TYPE);
         } catch (MessagingException e) {
             throw new MailPreparationException("The summary mail could not be built", e);

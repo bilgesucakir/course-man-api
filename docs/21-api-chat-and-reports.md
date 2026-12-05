@@ -101,7 +101,7 @@ Limits (in memory, per instance, like doc 13; all configurable under `kursbul.ra
 - **`COURSE` / `PROVIDER`:** must be publicly visible (same 404 `COURSE_NOT_FOUND` / `PROVIDER_NOT_FOUND` as for a missing one).
 - **One OPEN report per reporter and target:** 409 `ALREADY_REPORTED` (checked first, so a duplicate does not use up the quota; the partial unique index of V15 catches a race). Once the report is closed (`RESOLVED` / `DISMISSED`, by an admin, doc 23) the reporter can report again.
 - 20 reports per account per day (429).
-- Account deletion: `reporter_account_id` is set to null (schema, doc 12): the report stays for the admin without a reporter. (Open: free text may hold personal data; see doubts in the step report.)
+- **Account deletion (changed 2026-12-05, KVKK step):** reports the account filed are handled by `report.service.ReportDeletionListener`. **Open** reports are deleted. **Closed** (resolved / dismissed) reports are kept as the admin's resolution history **without** the reporter: `reporter_account_id` null and `reason` replaced by a fixed text, so the free text (which could hold personal data) is gone. What stays: target type and id, status, the admin's note and the dates. Reports **about** the deleted account's content are untouched (the target has no foreign key): the admin just finds nothing behind the id. Nobody but the admin ever sees them.
 - **Admin handling (step 9b, doc 23):** the queue, detail, resolve and dismiss are built; closing a report does not act on the target (provider switch, suspension, course takedown and message removal are separate admin actions). **Not built:** notifying the reporter of the outcome.
 
 ## Privacy (doc 07)
@@ -130,6 +130,12 @@ Nothing is stored for it. The first provider reply of a thread is derivable from
 - **Plan gating:** the `CHAT` entitlement (doc 12) exists in the schema, but nothing checks entitlements yet (plans come with the billing step), so chat is on for every provider.
 - **Cursor paging by message id**, oldest first in a page, `hasMore` instead of totals.
 - `acceptedAt` on applications comes with this step (V15, doc 19).
+
+## Blocked providers (2026-12-05)
+
+`GET /api/v1/accounts/{accountId}/blocks` (self only) lists the providers the account blocked in chat: `[{providerId, providerName, conversationId, blockedAt}]`, provider by name only. There is one thread per provider, so to **unblock** the client calls the existing `POST /accounts/{accountId}/conversations/{conversationId}/unblock` with `conversationId`; no second unblock route exists.
+
+**Retention:** chat threads and their messages are deleted by the nightly clean-up job 2 years after the last message ([doc 07](07-privacy-kvkk.md)).
 
 ## Not built
 

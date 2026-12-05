@@ -124,7 +124,7 @@ public class SessionService {
         entity.setDeviceLabel(deviceLabel);
         refreshTokens.save(entity);
 
-        TokenIssuer.AccessToken access = tokenIssuer.issueAccessToken(account);
+        TokenIssuer.AccessToken access = tokenIssuer.issueAccessToken(account, familyId);
         return new AuthResponse(access.value(), raw, access.expiresInSeconds(), account.getId(), account.getEmailVerifiedAt() != null);
     }
 

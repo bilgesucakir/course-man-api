@@ -39,6 +39,10 @@ public class OneTimeCodeEntity extends CreatedEntity {
     @Column(name = "used_at")
     private Instant usedAt;
 
+    /** Only for EMAIL_CHANGE_NEW: the address the code was sent to (V19). Cleared when the code is used. */
+    @Column(name = "new_email", columnDefinition = "citext")
+    private String newEmail;
+
     @Column(name = "failed_attempts", nullable = false)
     private Integer failedAttempts = 0;
 
@@ -80,6 +84,14 @@ public class OneTimeCodeEntity extends CreatedEntity {
 
     public void setUsedAt(Instant usedAt) {
         this.usedAt = usedAt;
+    }
+
+    public String getNewEmail() {
+        return newEmail;
+    }
+
+    public void setNewEmail(String newEmail) {
+        this.newEmail = newEmail;
     }
 
     public Integer getFailedAttempts() {

@@ -49,9 +49,21 @@ public class OneTimeCodeService {
                 "CODE_COOLDOWN", "A code was sent a moment ago. Wait a minute before asking for a new one.", RESEND_COOLDOWN.toSeconds()));
     }
 
+    /** Like {@link #issue}, for a code that belongs to an address (EMAIL_CHANGE_NEW): the address is stored with the code. */
+    @Transactional
+    public String issue(UUID accountId, OneTimeCodePurpose purpose, String newEmail) {
+        return issueIfAllowed(accountId, purpose, newEmail).orElseThrow(() -> new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                "CODE_COOLDOWN", "A code was sent a moment ago. Wait a minute before asking for a new one.", RESEND_COOLDOWN.toSeconds()));
+    }
+
     /** Like {@link #issue} but returns empty during the cooldown (for flows that must answer the same either way). */
     @Transactional
     public Optional<String> issueIfAllowed(UUID accountId, OneTimeCodePurpose purpose) {
+        return issueIfAllowed(accountId, purpose, null);
+    }
+
+    @Transactional
+    public Optional<String> issueIfAllowed(UUID accountId, OneTimeCodePurpose purpose, String newEmail) {
         Instant now = clock.instant();
         Optional<OneTimeCodeEntity> latest = codes.findFirstByAccount_IdAndPurposeOrderByCreatedAtDesc(accountId, purpose);
         if (latest.isPresent() && latest.get().getCreatedAt().plus(RESEND_COOLDOWN).isAfter(now)) {
@@ -64,6 +76,7 @@ public class OneTimeCodeService {
         entity.setPurpose(purpose);
         entity.setCodeHash(hash(accountId, purpose, code));
         entity.setExpiresAt(now.plus(TTL));
+        entity.setNewEmail(newEmail);
         codes.save(entity);
         return Optional.of(code);
     }
@@ -88,9 +101,19 @@ public class OneTimeCodeService {
         return entity;
     }
 
-    /** Marks a checked code as used. */
+    /** Marks a checked code as used (and forgets the address stored with it). */
     public void consume(OneTimeCodeEntity entity) {
         entity.setUsedAt(clock.instant());
+        entity.setNewEmail(null);
+    }
+
+    /**
+     * {@link #check} and {@link #consume} in one transaction of its own, for callers that are not transactional themselves.
+     * A wrong code still counts as a failed attempt (the transaction commits although the exception is thrown).
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public void verifyAndConsume(UUID accountId, OneTimeCodePurpose purpose, String code) {
+        consume(check(accountId, purpose, code));
     }
 
     private String hash(UUID accountId, OneTimeCodePurpose purpose, String code) {

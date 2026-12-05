@@ -5,6 +5,7 @@ import com.kursbul.api.common.error.ApiException;
 import com.kursbul.api.config.RateLimitProperties;
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.OneTimeCodeEntity;
+import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.entity.account.enums.OneTimeCodePurpose;
 import com.kursbul.api.mail.CodeEmail;
 import com.kursbul.api.mail.EmailSender;
@@ -71,7 +72,9 @@ public class EmailVerificationService {
 
     private void send(AccountEntity account, OneTimeCodePurpose purpose) {
         String code = codes.issue(account.getId(), purpose);
-        emailSender.sendCode(new CodeEmail(account.getId(), account.getEmail(), purpose, code));
+        // A sign-up code goes to an account whose language was never chosen (the profile needs a verified email), so it stays bilingual.
+        AccountLanguage language = purpose == OneTimeCodePurpose.VERIFY_EMAIL ? null : account.getLanguage();
+        emailSender.sendCode(new CodeEmail(account.getId(), account.getEmail(), purpose, code, language));
     }
 
     private AccountEntity load(UUID accountId) {

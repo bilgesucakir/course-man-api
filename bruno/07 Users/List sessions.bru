@@ -1,0 +1,29 @@
+meta {
+  name: List sessions
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/sessions
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  const other = res.body.find(s => !s.current);
+  if (other) bru.setVar("sessionId", other.id);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("exactly one is current", function () {
+    expect(res.body.filter(s => s.current).length).to.equal(1);
+  });
+}
+
+docs {
+  Active sessions (one per signed-in device): id, createdAt, lastUsedAt, deviceLabel, current. The label is what the client sent at login (send a coarse one like "Web"); no IP is stored. Saves the id of another session in the variable sessionId for "End session".
+}

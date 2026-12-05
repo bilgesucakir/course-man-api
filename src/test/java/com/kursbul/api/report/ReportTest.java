@@ -269,10 +269,13 @@ class ReportTest extends ApplicationTestBase {
     }
 
     @Test
-    void deletingTheReportersAccountKeepsTheReportWithoutAReporter() throws Exception {
+    void deletingTheReportersAccountDeletesItsOpenReportsAndKeepsClosedOnesWithoutAReporter() throws Exception {
         Login u = plainUser();
-        String id = read(ok("POST", u, rBase(u), report("COURSE", courseId, "Evidence"), 201), "$.id");
+        String open = read(ok("POST", u, rBase(u), report("COURSE", courseId, "Evidence"), 201), "$.id");
+        String closed = read(ok("POST", u, rBase(u), report("PROVIDER", org.providerId(), "Personal words"), 201), "$.id");
+        jdbc.update("update report set status = 'DISMISSED', resolved_at = now() where id = ?::uuid", closed);
         ok("DELETE", u, "/api/v1/accounts/" + u.accountId(), "{\"password\":\"" + PASSWORD + "\"}", 204);
-        assertThat(count("select count(*) from report where id = ?::uuid and reporter_account_id is null", id)).isEqualTo(1);
+        assertThat(count("select count(*) from report where id = ?::uuid", open)).isZero();
+        assertThat(count("select count(*) from report where id = ?::uuid and reporter_account_id is null and reason not like '%Personal%'", closed)).isEqualTo(1);
     }
 }
