@@ -4,8 +4,11 @@ import com.kursbul.api.common.web.ClientIp;
 import com.kursbul.api.common.web.PageResponse;
 import com.kursbul.api.config.RateLimitProperties;
 import com.kursbul.api.search.dto.CourseCardResponse;
+import com.kursbul.api.search.dto.CourseMapResponse;
 import com.kursbul.api.search.dto.CourseSearchRequest;
+import com.kursbul.api.search.dto.MapBoundsRequest;
 import com.kursbul.api.search.dto.PublicCourseResponse;
+import com.kursbul.api.search.service.CourseMapService;
 import com.kursbul.api.search.service.CourseSearchService;
 import com.kursbul.api.search.service.PublicCourseService;
 import com.kursbul.api.security.ratelimit.RateLimiter;
@@ -38,14 +41,16 @@ public class PublicCourseController {
     private static final Logger log = LoggerFactory.getLogger(PublicCourseController.class);
 
     private final CourseSearchService search;
+    private final CourseMapService map;
     private final PublicCourseService courses;
     private final TrackingService tracking;
     private final RateLimiter limiter;
     private final RateLimitProperties limits;
 
-    public PublicCourseController(CourseSearchService search, PublicCourseService courses, TrackingService tracking, RateLimiter limiter,
-                                  RateLimitProperties limits) {
+    public PublicCourseController(CourseSearchService search, CourseMapService map, PublicCourseService courses, TrackingService tracking,
+                                  RateLimiter limiter, RateLimitProperties limits) {
         this.search = search;
+        this.map = map;
         this.courses = courses;
         this.tracking = tracking;
         this.limiter = limiter;
@@ -63,6 +68,15 @@ public class PublicCourseController {
             log.warn("Search tracking failed: {}", e.getClass().getSimpleName());
         }
         return result;
+    }
+
+    @Operation(summary = "Pins for a map: the search filters plus one area (near a point, a place or a bounding box). "
+            + "Only venues that show their exact address are on the map (public)")
+    @GetMapping("/map")
+    public CourseMapResponse map(@Valid CourseSearchRequest request, @Valid MapBoundsRequest bounds, HttpServletRequest http) {
+        limiter.check("map-ip", ClientIp.of(http), limits.mapPerIp(), limits.publicReadWindow());
+        // Not counted (no impressions, no search_log): panning and zooming send many requests that are not searches (doc 18).
+        return map.map(request, bounds);
     }
 
     @Operation(summary = "The public page of a published course (404 COURSE_NOT_FOUND for anything not public)")

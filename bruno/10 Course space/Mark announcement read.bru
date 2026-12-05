@@ -1,0 +1,21 @@
+meta {
+  name: Mark announcement read
+  type: http
+  seq: 23
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses/{{courseId}}/announcements/{{announcementId}}/read
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Marks the announcement as read for you, once (a second call changes nothing, still 204). Opening "My course announcement" does the same; this call is for lists that show the whole text and never open the detail. Not accepted in the course: 404 COURSE_NOT_FOUND. The provider only ever sees how many members read it (readCount), never who.
+}

@@ -41,7 +41,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
- *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /events GET . /{evt} GET . accounts/{a}/events GET .
+ *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /{ann}/read POST . /events GET . /{evt} GET . /{evt}/read POST . accounts/{a}/events GET .
  *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
  * chat and reports (step 8)  accounts/{a}/conversations POST,GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . accounts/{a}/reports POST,GET .
  *                        providers/{p}/conversations GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . providers/{p}/applications/{app}/conversation POST
@@ -698,6 +698,8 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET member announcement", "GET", a + "/courses/{course}/announcements/{ann}", null, true),
                 new Route("GET member events", "GET", a + "/courses/{course}/events", null),
                 new Route("GET member event", "GET", a + "/courses/{course}/events/{evt}", null, true),
+                new Route("POST member announcement read", "POST", a + "/courses/{course}/announcements/{ann}/read", null, true),
+                new Route("POST member event read", "POST", a + "/courses/{course}/events/{evt}/read", null, true),
                 new Route("GET upcoming events", "GET", a + "/events", null),
                 new Route("GET notifications", "GET", a + "/notifications", null),
                 new Route("GET unread-count", "GET", a + "/notifications/unread-count", null),
@@ -742,10 +744,19 @@ class IdorMatrixTest extends ProviderTestBase {
                 + agg("select string_agg(to_jsonb(n)::text, '|' order by n.notification_type, n.channel) from notification_preference n where n.account_id = ?::uuid", account.accountId());
     }
 
+    /** The read marks ("x people read this") of all announcements and events of the provider, as text, to compare before and after. */
+    private String readMarks(Prov p) {
+        return agg("select string_agg(to_jsonb(r)::text, '|' order by r.announcement_id, r.account_id) from announcement_read r "
+                + "join announcement x on x.id = r.announcement_id join course c on c.id = x.course_id where c.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(r)::text, '|' order by r.event_id, r.account_id) from event_read r "
+                + "join course_event x on x.id = r.event_id join course c on c.id = x.course_id where c.provider_id = ?::uuid", p.id());
+    }
+
     @Test
     void courseSpaceAccountRoutesOnAnotherAccountIdAreRefused() throws Exception {
         ensureSpaces();
         String before = spaceSnapshot(p2, userB);
+        String readsBefore = readMarks(p2);
         Set<String> secrets = new java.util.HashSet<>(space2.markers());
         secrets.addAll(p2.markers());
         secrets.add(userB.email());
@@ -758,6 +769,7 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         assertThat(problems).isEmpty();
         assertThat(spaceSnapshot(p2, userB)).isEqualTo(before);
+        assertThat(readMarks(p2)).as("nothing was marked read for B by someone else").isEqualTo(readsBefore);
         // Control: the owner of the account gets through on every one of these routes.
         for (Route r : spaceAccountRoutes()) {
             if (r.method().equals("GET")) {
@@ -772,6 +784,7 @@ class IdorMatrixTest extends ProviderTestBase {
         ensureSpaces();
         String beforeB = spaceSnapshot(p2, userB);
         String beforeA = spaceSnapshot(p1, userA);
+        String readsB = readMarks(p2);
         Set<String> secrets = new java.util.HashSet<>(space2.markers());
         secrets.addAll(p2.markers());
         secrets.add(userB.email());
@@ -789,7 +802,7 @@ class IdorMatrixTest extends ProviderTestBase {
                             notFoundCodeOf(r), secrets);
                     // Control: the same route with the right ids.
                     assertThat(send(userA.token(), r.method(), spaceFill(r.path(), userA.accountId(), p1.id(), p1.courseId(), space1), null).getResponse().getStatus())
-                            .as(r.name()).isEqualTo(200);
+                            .as(r.name()).isIn(200, 204);
                     checked++;
                 }
             } else if (r.path().contains("{notif}")) {
@@ -800,9 +813,10 @@ class IdorMatrixTest extends ProviderTestBase {
                 checked++;
             }
         }
-        assertThat(checked).isEqualTo(3);
+        assertThat(checked).isEqualTo(5);
         assertThat(problems).isEmpty();
         assertThat(spaceSnapshot(p2, userB)).isEqualTo(beforeB);
+        assertThat(readMarks(p2)).as("nothing was marked read in P2's space").isEqualTo(readsB);
         assertThat(spaceSnapshot(p1, userA)).isEqualTo(beforeA);
         // A's lists hold only A's content.
         for (String list : List.of("/courses/" + p1.courseId() + "/announcements", "/courses/" + p1.courseId() + "/events", "/events", "/notifications")) {

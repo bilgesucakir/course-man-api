@@ -5,6 +5,8 @@ import com.kursbul.api.common.web.PageResponse;
 import com.kursbul.api.coursespace.dto.AnnouncementResponse;
 import com.kursbul.api.coursespace.dto.EventResponse;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
+import com.kursbul.api.entity.coursespace.AnnouncementEntity;
+import com.kursbul.api.entity.coursespace.CourseEventEntity;
 import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.coursespace.AnnouncementRepository;
 import com.kursbul.api.repository.coursespace.CourseEventRepository;
@@ -28,9 +30,12 @@ public class MemberSpaceService {
     private final ApplicationRepository applications;
     private final AnnouncementRepository announcements;
     private final CourseEventRepository events;
+    private final CourseSpaceReadService reads;
     private final Clock clock;
 
-    public MemberSpaceService(ApplicationRepository applications, AnnouncementRepository announcements, CourseEventRepository events, Clock clock) {
+    public MemberSpaceService(ApplicationRepository applications, AnnouncementRepository announcements, CourseEventRepository events,
+                              CourseSpaceReadService reads, Clock clock) {
+        this.reads = reads;
         this.applications = applications;
         this.announcements = announcements;
         this.events = events;
@@ -44,10 +49,24 @@ public class MemberSpaceService {
                 CourseSpaceMapper::announcement);
     }
 
-    @Transactional(readOnly = true)
+    /** Opening an announcement marks it read for the account (once; a second opening changes nothing). */
+    @Transactional
     public AnnouncementResponse getAnnouncement(UUID accountId, UUID courseId, UUID announcementId) {
         requireMember(accountId, courseId);
-        return announcements.findByIdAndCourse_Id(announcementId, courseId).map(CourseSpaceMapper::announcement)
+        AnnouncementEntity a = findAnnouncement(courseId, announcementId);
+        reads.markAnnouncement(a.getId(), accountId);
+        return CourseSpaceMapper.announcement(a);
+    }
+
+    /** For clients that show the whole text in a list and never open the detail route. Idempotent: 204 every time. */
+    @Transactional
+    public void markAnnouncementRead(UUID accountId, UUID courseId, UUID announcementId) {
+        requireMember(accountId, courseId);
+        reads.markAnnouncement(findAnnouncement(courseId, announcementId).getId(), accountId);
+    }
+
+    private AnnouncementEntity findAnnouncement(UUID courseId, UUID announcementId) {
+        return announcements.findByIdAndCourse_Id(announcementId, courseId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ANNOUNCEMENT_NOT_FOUND", "Announcement not found."));
     }
 
@@ -60,10 +79,24 @@ public class MemberSpaceService {
         return PageResponse.of(result, CourseSpaceMapper::event);
     }
 
-    @Transactional(readOnly = true)
+    /** Opening an event marks it read for the account (once; a second opening changes nothing). */
+    @Transactional
     public EventResponse getEvent(UUID accountId, UUID courseId, UUID eventId) {
         requireMember(accountId, courseId);
-        return events.findByIdAndCourse_Id(eventId, courseId).map(CourseSpaceMapper::event)
+        CourseEventEntity e = findEvent(courseId, eventId);
+        reads.markEvent(e.getId(), accountId);
+        return CourseSpaceMapper.event(e);
+    }
+
+    /** For clients that show events in a list and never open the detail route (and the combined upcoming list). Idempotent. */
+    @Transactional
+    public void markEventRead(UUID accountId, UUID courseId, UUID eventId) {
+        requireMember(accountId, courseId);
+        reads.markEvent(findEvent(courseId, eventId).getId(), accountId);
+    }
+
+    private CourseEventEntity findEvent(UUID courseId, UUID eventId) {
+        return events.findByIdAndCourse_Id(eventId, courseId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "EVENT_NOT_FOUND", "Event not found."));
     }
 

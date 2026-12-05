@@ -125,6 +125,32 @@ class PublicSearchPrivacyTest extends SearchTestBase {
     }
 
     @Test
+    void theMapHasNoPinForAVenueThatHidesItsAddressAndNoPrivateData() throws Exception {
+        int district = districtId(34, 0);
+        // The venue of the visible course hides its address (default): the map has no pin for it at all (it is in the normal list).
+        String body = publicOk("/api/v1/courses/map?q=" + TAG + "&districtId=" + district);
+        assertThat(JsonPath.<Integer>read(body, "$.pinCount")).isZero();
+        assertThat(JsonPath.<List<Object>>read(body, "$.pins")).isEmpty();
+        assertThat(body).doesNotContain("approximate").doesNotContain(TAG + " Gorunen Kurs");
+        assertNoSecrets("map by district", body);
+        assertThat(itemNames(publicOk("/api/v1/courses/search?q=" + TAG + "&size=50"))).containsExactly(TAG + " Gorunen Kurs");
+        assertThat(body).doesNotContain(draftCourse).doesNotContain(archivedCourse).doesNotContain(disabledProviderCourse)
+                .doesNotContain(orphanProviderCourse).doesNotContain(providerId);
+        // Other areas and filters that would reach the hidden courses and the hidden point.
+        for (String query : List.of("lat=40.9876&lng=29.0123&radiusKm=1", "lat=40.98&lng=29.01&radiusKm=50&types=MUSIC,ART",
+                "minLat=40.9&maxLat=41.1&minLng=28.9&maxLng=29.1", "minLat=40.98765&maxLat=40.98766&minLng=29.01234&maxLng=29.01236",
+                "cityId=" + jdbc.queryForObject("select city_id from district where id = ?", Integer.class, district))) {
+            String result = publicOk("/api/v1/courses/map?q=" + TAG + "&" + query);
+            assertNoSecrets("map " + query, result);
+            assertThat(result).doesNotContain(TAG + " Taslak").doesNotContain(TAG + " Arsiv").doesNotContain(TAG + " Askida")
+                    .doesNotContain(TAG + " Sahipsiz");
+        }
+        // A box around the hidden point finds nothing.
+        String tiny = publicOk("/api/v1/courses/map?q=" + TAG + "&minLat=40.98765&maxLat=40.98766&minLng=29.01234&maxLng=29.01236");
+        assertThat(JsonPath.<Integer>read(tiny, "$.pinCount")).isZero();
+    }
+
+    @Test
     void hiddenCoursesAnswerLikeCoursesThatDoNotExist() throws Exception {
         MvcResult missing = publicGet("/api/v1/courses/" + UUID.randomUUID() + "/public");
         assertThat(missing.getResponse().getStatus()).isEqualTo(404);
@@ -201,7 +227,7 @@ class PublicSearchPrivacyTest extends SearchTestBase {
     @Test
     void publicEndpointsDoNotAcceptWrites() throws Exception {
         Login user = plainUser();
-        List<String> urls = List.of("/api/v1/courses/search", "/api/v1/courses/" + visibleCourse + "/public", "/api/v1/providers/search",
+        List<String> urls = List.of("/api/v1/courses/search", "/api/v1/courses/map", "/api/v1/courses/" + visibleCourse + "/public", "/api/v1/providers/search",
                 "/api/v1/providers/" + providerId + "/public");
         for (String url : urls) {
             for (HttpMethod method : List.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE, HttpMethod.PATCH)) {
@@ -279,6 +305,7 @@ class PublicSearchPrivacyTest extends SearchTestBase {
                 "/api/v1/courses/" + visibleCourse,
                 "/api/v1/courses",
                 "/api/v1/courses/search/extra",
+                "/api/v1/courses/map/extra",
                 "/api/v1/courses/" + visibleCourse + "/public/extra",
                 "/api/v1/courses/" + visibleCourse + "/events/contact-tap",
                 "/api/v1/courses/" + visibleCourse + "/events/apply-start",

@@ -2,6 +2,8 @@
 
 Status: built (branch `feature/course-space`, API step 7). Requirements: [06-course-space-events-notifications.md](06-course-space-events-notifications.md), [05-applications.md](05-applications.md) (who is a member), [09-open-questions.md](09-open-questions.md) (Q48: group and one-to-one, every type). Schema: [12-data-model.md](12-data-model.md) sections 2, 8 and 11 (`announcement`, `course_event`, `notification`, `notification_preference`): **no migration was needed**, the tables already existed (V1). Code: `com.kursbul.api.coursespace` (`ProviderCourseSpaceController`, `AccountCourseSpaceController`, `CourseSpaceService`, `MemberSpaceService`, `CourseSpaceNotifier`, `dto`) and `com.kursbul.api.notification` (`NotificationController`, `NotificationService`, `NotificationPreferenceService`, `NotificationPreferences`, `dto`); `ApplicationNotifier` reads the preferences. Tests: `coursespace/CourseSpaceTest` and the routes in `security/IdorMatrixTest`.
 
+**Read marks ("x people read this", added with migration `V20__course_space_reads.sql`, branch `feature/map-reads`):** the tables `announcement_read` and `event_read`, `coursespace.service.CourseSpaceReadService`, the `POST .../read` routes and the counts on the provider side, see "Read marks" below. Tests: `coursespace/CourseSpaceReadsTest` and the routes in `security/IdorMatrixTest`.
+
 Every endpoint needs a logged-in account with a **verified email** (doc 13). JSON only, unknown fields are 400 `INVALID_REQUEST`. No `/me`: the account id or the provider id is in the path and checked on the server (`@access`).
 
 ## Who is in a course space
@@ -46,6 +48,8 @@ A provider that was **deactivated** by an admin (`provider.active = false`) does
 
 Page size 1 to 100 (default 20), page from 0.
 
+Every announcement and event of these answers (lists, one item, and the answer of create and update) also holds **`readCount`** and **`audienceCount`** (numbers, see "Read marks").
+
 **Removing a member** is not a new endpoint: use the existing application action `POST /api/v1/providers/{providerId}/applications/{applicationId}/remove` `{version, note?}` (doc 19) with the `applicationId` of the member list. `ACCEPTED` becomes `REMOVED`, the student gets the usual application notification, and the space is closed to them at once. **Closing the space when the course ends** is archiving the course (`POST .../courses/{courseId}/archive`, doc 16).
 
 ### Member side (`/api/v1/accounts/{accountId}`, self only; an admin gets 403 as well)
@@ -53,9 +57,11 @@ Page size 1 to 100 (default 20), page from 0.
 | Endpoint | Answer |
 |---|---|
 | `GET /courses/{courseId}/announcements?page=&size=` | 200 page, pinned first, then newest |
-| `GET /courses/{courseId}/announcements/{announcementId}` | 200 |
+| `GET /courses/{courseId}/announcements/{announcementId}` | 200. **Marks it read** for the account (once) |
+| `POST /courses/{courseId}/announcements/{announcementId}/read` | 204, no body. Marks it read without opening the detail (for lists that show the whole text). Idempotent: 204 every time |
 | `GET /courses/{courseId}/events?past=false&page=&size=` | 200 page, upcoming (soonest first) or past |
-| `GET /courses/{courseId}/events/{eventId}` | 200 |
+| `GET /courses/{courseId}/events/{eventId}` | 200. **Marks it read** for the account (once) |
+| `POST /courses/{courseId}/events/{eventId}/read` | 204, no body, like the announcement one. Also for events seen only in the combined upcoming list below |
 | `GET /events?from=&page=&size=` | 200 page: the **combined "Upcoming events"** of Kurslarım: events of **every course where the account has an `ACCEPTED` application**, soonest first, each with `courseId` and `courseName`. `from` (ISO time) defaults to now |
 
 Leaving stays `POST /accounts/{accountId}/applications/{applicationId}/leave` (doc 19). The list of courses is `GET /accounts/{accountId}/courses` (Kurslarım, doc 19).
@@ -112,9 +118,31 @@ Per account, notification type and channel (`PUSH`, `EMAIL`). **A missing row is
 - **Security and account mail is never affected**: verification codes, password reset, the account and provider deletion codes and manager invitations do not look at the preferences at all (they are sent by `EmailSender.sendCode` / `sendProviderInvitation`, which never read the table).
 - The `PUSH` switches and `NEW_ANNOUNCEMENT` / `NEW_EVENT` / `NEW_MESSAGE` are stored and returned, and wait for the push step.
 
+## Read marks ("x people read this")
+
+**What it is.** A member (an account with an `ACCEPTED` application) reading an announcement or an event marks it read, **once per account**. The provider side sees **how many**, never who. Members see no counts.
+
+**When an item is marked (decision).** Two triggers, both on the member routes, both once per (item, account):
+1. **Opening the detail** (`GET .../announcements/{id}`, `GET .../events/{id}`) marks it. This is the simple case and needs no extra call from a client that has a detail screen.
+2. **`POST .../read`** marks it without the detail. It is needed because the **list answers already hold the whole text** (`body`, `description`), so a list-only client never calls the detail route. It is a `POST` (a state change, not a read; 204 and no body, 404 for an item the member cannot see). **Listing never marks anything**: a list is loaded in bulk and a long list must not count as "read" for all its items.
+A `GET` that marks is not "safe" in the strict HTTP sense; it was accepted because the mark is idempotent, per account, and invisible to the member. A second opening keeps the first time (`on conflict do nothing`). The combined `GET /accounts/{id}/events` does not mark (it is a list); a client marks the event with the `POST` on its course route, using the `courseId` the list gives.
+
+**Who can mark.** The member check is the one of every member route: no `ACCEPTED` application means 404 `COURSE_NOT_FOUND`, the same body as for a course that does not exist (a stranger, an applicant not accepted yet, a former member, someone else's account id is 403). An item of another course is 404 `ANNOUNCEMENT_NOT_FOUND` / `EVENT_NOT_FOUND`. Staff reading an item never marks it (the staff routes do not write). Nothing is stored for a refused request.
+
+**Counts on the provider side (OWNER and STAFF alike).**
+- `readCount`: how many **accounts** read the item **and are accepted members now**. A member who left or was removed no longer counts, so the number is never larger than the audience.
+- `audienceCount`: how many accounts have an `ACCEPTED` application to the course now (a parent with two accepted children counts once). It is the same number for every item of the course, and members who join later also count: they can read old announcements and events, so the audience is "the members who can read it now", not "who were members when it was posted".
+- Cost: **two queries for a whole list**, however long the page is (one `count ... group by item` over the page's ids, one count of the audience), plus none per row. No N+1.
+- **Never who:** no query that feeds the provider answers returns an account id; the answers hold two numbers per item.
+- The numbers are plain numbers: with small groups ("1 of 2 read") a provider could guess who read it; the same is true for any read receipt, and members are told nothing here because the product decision is that providers see counts only. If the owner wants a minimum group size like the stats (doc 22), hide the numbers below it.
+
+**Data** (`V20`, doc 12): `announcement_read (announcement_id, account_id, read_at)` and `event_read (event_id, account_id, read_at)`, primary key (item, account), foreign keys with `on delete cascade` to the item and to the account (so a deleted announcement, event, course or account takes its marks with it), an index on `account_id`. Two tables instead of one with an "item type" column, so both sides can be real foreign keys. No entities: the SQL is two small statements and the upsert is atomic. A mark is **not an activity log entry** (a reading is not an action on the data of the provider or the account, and it would fill the log); it is also not a notification.
+
+**The account's own marks are in "download my data"** (doc 17): `courseSpaceReads: [{itemType: ANNOUNCEMENT | EVENT, itemId, readAt}]`, oldest first, and the section count is in the export's activity entry.
+
 ## Activity log (doc 11)
 
-`ANNOUNCEMENT_CREATED` / `_UPDATED` / `_DELETED` and `EVENT_CREATED` / `_UPDATED` / `_DELETED` (targets `ANNOUNCEMENT`, `COURSE_EVENT`; actor role `OWNER` or `STAFF`; provider scope = the course's provider). Details hold **ids, flags and counts only**: `{courseId, pinned?, notified?}`. Never a title, body, place or link. Reads and the member list are not logged.
+`ANNOUNCEMENT_CREATED` / `_UPDATED` / `_DELETED` and `EVENT_CREATED` / `_UPDATED` / `_DELETED` (targets `ANNOUNCEMENT`, `COURSE_EVENT`; actor role `OWNER` or `STAFF`; provider scope = the course's provider). Details hold **ids, flags and counts only**: `{courseId, pinned?, notified?}`. Never a title, body, place or link. Reads, read marks and the member list are not logged.
 
 ## Rate limit
 
@@ -125,7 +153,8 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 - The **member list** holds the student's first and last name and the application id: **never the account's email, phone or id**, no guardian, health or application text. (A parent's own account data is never shown to staff.)
 - Announcements and events do not show their author (`author_account_id` is stored for the log and set to null when the account is deleted).
 - Everything in a space is visible only to its members and the provider's staff. Nothing is public and nothing appears in search.
-- Account deletion: the notifications and preferences go with the account (cascade); the posts of a deleted staff account stay with no author.
+- The read counts are numbers only: no account id, name or list of readers (see "Read marks"). Members see no counts.
+- Account deletion: the read marks, the notifications and preferences go with the account (cascade); the posts of a deleted staff account stay with no author.
 
 ## Error codes (new in this step)
 
@@ -142,7 +171,7 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 1. Account routes: `@PreAuthorize("@access.isSelf(#accountId)")` (admins too: 403). Provider routes: `@PreAuthorize("@access.isProviderMember(#providerId)")`. A foreign or random id is **403 `FORBIDDEN`**.
 2. Children are scoped by their parent: the staff side looks a course up with `findByIdAndProvider_Id`, an announcement or event with `findByIdAndCourse_IdAndCourse_Provider_Id`; the member side checks the account's `ACCEPTED` application to the course first and then `findByIdAndCourse_Id`; notifications use `findByIdAndAccount_Id`, `findByAccount_Id`, `countByAccount_IdAndReadAtIsNull` and an update scoped by `account.id`. A foreign id is **404**, the same as a missing one.
 3. Bodies name no owner: `courseId`, `providerId`, `authorAccountId`, `accountId` are unknown fields (400). The author is the caller.
-4. `IdorMatrixTest` covers every new route (11 provider routes, 11 account routes): user A on B's account id and admin 403; A's own account id with B's course id, announcement id, event id and notification id 404 (also random ids); owner1, STAFF of P1, a plain user, an admin and a member on P2's provider id 403 (and owner2 on P1); P1's id with P2's course id 404 and P1's course with P2's announcement or event id 404 (owner and STAFF); no token 401; every answer is searched for the other side's names, titles and places; the other side's announcements, events, notifications and preferences are compared before and after.
+4. `IdorMatrixTest` covers every new route (11 provider routes, 13 account routes; the two `POST .../read` routes are in the same matrix and the read marks of the other side are compared before and after): user A on B's account id and admin 403; A's own account id with B's course id, announcement id, event id and notification id 404 (also random ids); owner1, STAFF of P1, a plain user, an admin and a member on P2's provider id 403 (and owner2 on P1); P1's id with P2's course id 404 and P1's course with P2's announcement or event id 404 (owner and STAFF); no token 401; every answer is searched for the other side's names, titles and places; the other side's announcements, events, notifications and preferences are compared before and after.
 
 ## Decisions where the docs were silent
 
@@ -155,6 +184,7 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 - **"Upcoming"** = not over yet (end, else start, not before now). Combined list: `from` parameter added (default now).
 - **Notifications are not backfilled** and carry ids only.
 - **Rate limit** 60 posts per account per hour, configurable.
+- **Read marks:** opening the detail marks, plus `POST .../read`; the list never marks; counts only for staff; `readCount` counts current members only; no activity log entry; no per-account rate limit on the mark (one cheap `insert ... do nothing`, at most one row per item and account).
 
 ## Not built
 
@@ -164,3 +194,5 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 - Replies, comments and reactions (step 8 chat, or later).
 - Deleting old notifications after 90 days (doc 12, needs the job step).
 - Attachments and images in announcements.
+- **An "unread" flag for the member's own lists** (`read: true / false` per item, or an unread count per course): the data exists (the read tables), the answer does not carry it yet. A client that wants a badge needs it; one grouped query per list would do.
+- Hiding the provider's counts below a minimum group size (doc 22 method), if the owner wants it.

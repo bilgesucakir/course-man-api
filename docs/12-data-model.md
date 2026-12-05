@@ -399,6 +399,11 @@ Why a separate table:
 
 The "Upcoming events" list in Kurslarım is a query: events of all courses where the user has an ACCEPTED application, with `starts_at >= now()`, sorted.
 
+### `announcement_read` and `event_read` (added in V20, doc 20 "Read marks")
+| announcement_id (cascade) / event_id (cascade), account_id (cascade), read_at timestamptz default now(); primary key (item id, account_id); index on account_id |
+
+One row says "this account read this item" (once per account). Two tables so that both sides are real foreign keys. The provider side gets only counts: read by current members (`readCount`) and current members (`audienceCount`, from `application` with `ACCEPTED`), never the account ids.
+
 ---
 
 ## 9. Reviews and reports
@@ -533,9 +538,9 @@ Files are kept for **24 h** in R2 (Q-DM6), then deleted. Every export also write
 
 | When this is deleted… | …these go too |
 |---|---|
-| **User account** | auth identities, tokens, devices, consents, preferences, **applications + application_health**, reviews, conversations + messages, notifications, **activity log entries (actor or subject)** |
+| **User account** | auth identities, tokens, devices, consents, preferences, **applications + application_health**, reviews, conversations + messages, notifications, **course-space read marks (`announcement_read`, `event_read`)**, **activity log entries (actor or subject)** |
 | **Provider** | members (the manager accounts stay, as accounts without a provider), locations, courses (+ children), **all applications to its courses** (+ users notified), announcements, events, reviews of its courses, conversations, images (+ R2 objects), counters, export jobs, **its activity log** |
-| **Course** | schedule, fees, sub-branches, disability types, announcements, events, reviews, counters. **Applications stay for the user** as `COURSE_DELETED` (snapshot names, health row deleted) |
+| **Course** | schedule, fees, sub-branches, disability types, announcements, events (+ their read marks), reviews, counters. **Applications stay for the user** as `COURSE_DELETED` (snapshot names, health row deleted) |
 | **Rejected / withdrawn application** | auto-deleted 2 years after `final_status_at` (+ its health row, consents and log entries). Built 2026-12-05 (`RetentionService`, doc 07); `COURSE_DELETED` counts as ended too |
 | **Notification / chat thread** | notification after 90 days; chat thread (+ messages) 2 years after its last message (same job) |
 | **Reports the account filed** | open ones deleted with the account; closed ones kept without the reporter (reporter null, reason replaced by a fixed text), only the admin's resolution history stays |

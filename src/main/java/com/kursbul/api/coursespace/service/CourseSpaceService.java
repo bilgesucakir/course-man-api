@@ -28,8 +28,10 @@ import com.kursbul.api.security.ratelimit.RateLimiter;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -58,6 +60,7 @@ public class CourseSpaceService {
     private final AccountRepository accounts;
     private final ProviderAccess access;
     private final CourseSpaceNotifier notifier;
+    private final CourseSpaceReadService reads;
     private final ActivityLogService activity;
     private final RateLimiter rateLimiter;
     private final RateLimitProperties limits;
@@ -65,8 +68,9 @@ public class CourseSpaceService {
 
     public CourseSpaceService(AnnouncementRepository announcements, CourseEventRepository events, CourseRepository courses,
                               ApplicationRepository applications, AccountRepository accounts, ProviderAccess access,
-                              CourseSpaceNotifier notifier, ActivityLogService activity, RateLimiter rateLimiter,
-                              RateLimitProperties limits, Clock clock) {
+                              CourseSpaceNotifier notifier, CourseSpaceReadService reads, ActivityLogService activity,
+                              RateLimiter rateLimiter, RateLimitProperties limits, Clock clock) {
+        this.reads = reads;
         this.announcements = announcements;
         this.events = events;
         this.courses = courses;
@@ -85,13 +89,17 @@ public class CourseSpaceService {
     @Transactional(readOnly = true)
     public PageResponse<AnnouncementResponse> listAnnouncements(UUID providerId, UUID courseId, int page, int size) {
         course(providerId, courseId);
-        return PageResponse.of(announcements.findByCourse_Id(courseId, PageRequest.of(page, size, ANNOUNCEMENT_ORDER)), CourseSpaceMapper::announcement);
+        Page<AnnouncementEntity> found = announcements.findByCourse_Id(courseId, PageRequest.of(page, size, ANNOUNCEMENT_ORDER));
+        // Two queries for the whole page (read counts grouped by announcement, and the audience), never one per row.
+        CourseSpaceReadService.Counts counts = reads.announcementCounts(courseId, found.getContent().stream().map(AnnouncementEntity::getId).toList());
+        return PageResponse.of(found, a -> CourseSpaceMapper.announcement(a, counts));
     }
 
     @Transactional(readOnly = true)
     public AnnouncementResponse getAnnouncement(UUID providerId, UUID courseId, UUID announcementId) {
         course(providerId, courseId);
-        return CourseSpaceMapper.announcement(findAnnouncement(providerId, courseId, announcementId));
+        AnnouncementEntity a = findAnnouncement(providerId, courseId, announcementId);
+        return CourseSpaceMapper.announcement(a, reads.announcementCounts(courseId, List.of(a.getId())));
     }
 
     @Transactional
@@ -108,7 +116,7 @@ public class CourseSpaceService {
         details.put("pinned", a.getPinned());
         details.put("notified", notified);
         record(providerId, ActivityActions.ANNOUNCEMENT_CREATED, ActivityActions.TARGET_ANNOUNCEMENT, a.getId(), details);
-        return CourseSpaceMapper.announcement(a);
+        return CourseSpaceMapper.announcement(a, reads.announcementCounts(courseId, List.of(a.getId())));
     }
 
     @Transactional
@@ -120,7 +128,7 @@ public class CourseSpaceService {
         Map<String, Object> details = details(courseId);
         details.put("pinned", a.getPinned());
         record(providerId, ActivityActions.ANNOUNCEMENT_UPDATED, ActivityActions.TARGET_ANNOUNCEMENT, a.getId(), details);
-        return CourseSpaceMapper.announcement(a);
+        return CourseSpaceMapper.announcement(a, reads.announcementCounts(courseId, List.of(a.getId())));
     }
 
     @Transactional
@@ -137,16 +145,18 @@ public class CourseSpaceService {
     @Transactional(readOnly = true)
     public PageResponse<EventResponse> listEvents(UUID providerId, UUID courseId, boolean past, int page, int size) {
         course(providerId, courseId);
-        var result = past
+        Page<CourseEventEntity> result = past
                 ? events.findPast(courseId, clock.instant(), PageRequest.of(page, size, PAST_ORDER))
                 : events.findUpcoming(courseId, clock.instant(), PageRequest.of(page, size, UPCOMING_ORDER));
-        return PageResponse.of(result, CourseSpaceMapper::event);
+        CourseSpaceReadService.Counts counts = reads.eventCounts(courseId, result.getContent().stream().map(CourseEventEntity::getId).toList());
+        return PageResponse.of(result, e -> CourseSpaceMapper.event(e, counts));
     }
 
     @Transactional(readOnly = true)
     public EventResponse getEvent(UUID providerId, UUID courseId, UUID eventId) {
         course(providerId, courseId);
-        return CourseSpaceMapper.event(findEvent(providerId, courseId, eventId));
+        CourseEventEntity e = findEvent(providerId, courseId, eventId);
+        return CourseSpaceMapper.event(e, reads.eventCounts(courseId, List.of(e.getId())));
     }
 
     @Transactional
@@ -162,7 +172,7 @@ public class CourseSpaceService {
         Map<String, Object> details = details(courseId);
         details.put("notified", notified);
         record(providerId, ActivityActions.EVENT_CREATED, ActivityActions.TARGET_EVENT, e.getId(), details);
-        return CourseSpaceMapper.event(e);
+        return CourseSpaceMapper.event(e, reads.eventCounts(courseId, List.of(e.getId())));
     }
 
     @Transactional
@@ -172,7 +182,7 @@ public class CourseSpaceService {
         fill(e, req);
         events.saveAndFlush(e);
         record(providerId, ActivityActions.EVENT_UPDATED, ActivityActions.TARGET_EVENT, e.getId(), details(courseId));
-        return CourseSpaceMapper.event(e);
+        return CourseSpaceMapper.event(e, reads.eventCounts(courseId, List.of(e.getId())));
     }
 
     @Transactional

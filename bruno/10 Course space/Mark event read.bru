@@ -1,0 +1,21 @@
+meta {
+  name: Mark event read
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/courses/{{courseId}}/events/{{eventId}}/read
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Marks the event as read for you, once (204 every time). Opening "My course event" does the same. For events seen in the combined upcoming list, use the courseId of the list item.
+}

@@ -1,0 +1,41 @@
+meta {
+  name: Course map
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/courses/map
+  body: none
+  auth: none
+}
+
+params:query {
+  districtId: {{districtId}}
+  ~cityId: {{cityId}}
+  ~lat: 40.99
+  ~lng: 29.03
+  ~radiusKm: 10
+  ~minLat: 40.95
+  ~minLng: 29.0
+  ~maxLat: 41.05
+  ~maxLng: 29.15
+  ~types: SPORTS
+  ~age: 10
+  ~q: voleybol
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("pins and the truncated flag are there", function () {
+    expect(res.body.pins).to.be.an("array");
+    expect(res.body.truncated).to.be.a("boolean");
+  });
+}
+
+docs {
+  Pins for a map. Public, no token. Takes the same filters as "Course search" (sort, page, size and includeOnline are ignored) and exactly ONE area: a point (lat, lng, radiusKm), a place (districtId or cityId; "courses in my district"), or a bounding box (minLat, minLng, maxLat, maxLng; at most 1.5 x 2.0 degrees). Switch the other area forms off (the ~ lines) or the answer is 400 AREA_AMBIGUOUS; no area is 400 AREA_REQUIRED.
+  Only precise locations are on the map: a course is a pin only when its venue shows its exact address (and has coordinates). Courses whose venue hides its address are not on the map at all; the client shows them in the normal search list. Courses at the same point are one pin with courseCount and the first 10 courses. Online and to-be-agreed courses are not on the map. At most 300 pins / 1000 courses; truncated: true when cut. 60 requests per minute per IP.
+}

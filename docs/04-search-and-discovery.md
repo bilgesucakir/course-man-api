@@ -2,7 +2,7 @@
 
 Filtering is the **most important part** of the user side. Users search **courses** (and can also browse providers), across all five course types (Spor, Sanat, Müzik, El İşi & Hobi, Eğitim).
 
-> **Status: built (API step 5), see [doc 18](18-api-search.md)** for the endpoints, parameters, price normalisation, visibility and privacy rules. Everything in the filter table below is supported. Not built yet: provider contact data on public pages, images, reviews, exact address / map pins.
+> **Status: built (API step 5), see [doc 18](18-api-search.md)** for the endpoints, parameters, price normalisation, visibility and privacy rules. Everything in the filter table below is supported. Not built yet: images, reviews. The map view (below) is built, see [doc 18](18-api-search.md) "Courses on a map".
 
 ## Location
 
@@ -12,6 +12,14 @@ Two ways to search:
 2. **Chosen place.** Without location permission, the user picks a city / district / neighbourhood from a list.
 
 Courses with no physical location (**online**, or "to be arranged" for an individual teacher or PT) need a way to appear in results, e.g. a city-level match. Online (`location_mode = ONLINE`) is allowed for every type and every provider type (doc 16), so there is also an "Online" filter.
+
+## Map view (decided 2026-12-05)
+
+The same courses can be shown **as pins on a map**, with the same filters. Three ways to choose the area: around the user's point, in a district or city (the main use: "courses in my district", from the home district of the profile), or in the part of the map the user panned to (a bounding box). Size limits keep one request small, and one answer holds at most 300 pins / 1000 courses (it says when it was cut).
+
+- **Only precise locations are on the map (decided 2026-12-05).** A pin is the venue's real point, and a course is on the map only if the provider chose to show the exact address (doc 02, Q61) and gave coordinates. Courses whose venue hides its address are **not on the map at all** (no approximate pin, no district centre); they are found in the normal list search, and the client shows them there.
+- Online, "to be agreed", home-visit and outdoor courses have no point and are not on the map (they stay in the list search).
+- Searching with the map is not recorded in the anonymous search statistics (doc 22): panning is not a search.
 
 ## Filters
 

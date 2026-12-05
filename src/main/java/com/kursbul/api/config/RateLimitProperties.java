@@ -27,6 +27,7 @@ public record RateLimitProperties(
         @DefaultValue("300ms") Duration hashWait,
         @DefaultValue("100000") int maxTrackedKeys,
         @DefaultValue("120") int searchPerIp,
+        @DefaultValue("60") int mapPerIp,
         @DefaultValue("300") int publicReadPerIp,
         @DefaultValue("1m") Duration publicReadWindow,
         @DefaultValue("20") int applicationsPerAccountPerDay,
